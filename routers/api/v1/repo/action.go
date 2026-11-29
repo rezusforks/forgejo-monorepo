@@ -10,11 +10,12 @@ import (
 	"fmt"
 	"net/http"
 
-	act_model "code.forgejo.org/forgejo/runner/v12/act/model"
+	act_model "code.forgejo.org/forgejo/runner/v13/act/model"
 	actions_model "forgejo.org/models/actions"
 	"forgejo.org/models/db"
 	secret_model "forgejo.org/models/secret"
 	"forgejo.org/modules/actions"
+	"forgejo.org/modules/log"
 	"forgejo.org/modules/optional"
 	api "forgejo.org/modules/structs"
 	"forgejo.org/modules/util"
@@ -873,64 +874,6 @@ func DispatchWorkflow(ctx *context.APIContext) {
 	}
 }
 
-// ListActionWorkflows returns the workflow files discoverable at the
-// repository's default branch — the discovery surface for DispatchWorkflow
-// (#114: the filename the dispatch API takes was not listable anywhere).
-func ListActionWorkflows(ctx *context.APIContext) {
-	// swagger:operation GET /repos/{owner}/{repo}/actions/workflows repository ListActionWorkflows
-	// ---
-	// summary: List a repository's Action workflows
-	// produces:
-	// - application/json
-	// parameters:
-	// - name: owner
-	//   in: path
-	//   description: owner of the repo
-	//   type: string
-	//   required: true
-	// - name: repo
-	//   in: path
-	//   description: name of the repo
-	//   type: string
-	//   required: true
-	// responses:
-	//   "200":
-	//     "$ref": "#/responses/ListActionWorkflowsResponse"
-
-	commit, err := ctx.Repo().GitRepo.GetCommit(ctx.Repo().Repository.DefaultBranch)
-	if err != nil {
-		ctx.Error(http.StatusInternalServerError, "GetCommit", err)
-		return
-	}
-	workflowDirectory, entries, err := actions.ListWorkflows(commit)
-	if err != nil {
-		ctx.Error(http.StatusInternalServerError, "ListWorkflows", err)
-		return
-	}
-
-	workflows := make([]*api.ActionWorkflow, 0, len(entries))
-	for _, entry := range entries {
-		filename := entry.Name()
-		name := filename
-		if content, err := actions.GetContentFromEntry(entry); err == nil {
-			if wf, err := act_model.ReadWorkflow(bytes.NewReader(content), false); err == nil && wf.Name != "" {
-				name = wf.Name
-			}
-		}
-		workflows = append(workflows, &api.ActionWorkflow{
-			Filename: filename,
-			Name:     name,
-			Path:     workflowDirectory + "/" + filename,
-			State:    "active",
-			HTMLURL:  ctx.Repo().Repository.HTMLURL() + "/actions?workflow=" + filename,
-		})
-	}
-	ctx.JSON(http.StatusOK, &api.ListActionWorkflowsResponse{
-		TotalCount: int64(len(workflows)),
-		Workflows:  workflows,
-	})
-}
-
 // ListActionRuns return a filtered list of ActionRun
 func ListActionRuns(ctx *context.APIContext) {
 	// swagger:operation GET /repos/{owner}/{repo}/actions/runs repository ListActionRuns
@@ -1099,58 +1042,6 @@ func GetActionRun(ctx *context.APIContext) {
 	ctx.JSON(http.StatusOK, convert.ToActionRun(ctx, run, ctx.Doer()))
 }
 
-// GetActionRunByIndex returns a run looked up by its per-repo index — the
-// number the web UI shows and `fj actions runs` prints (index_in_repo), as
-// opposed to the global DB id the {run_id} routes take. Repository-scoped
-// by construction (GetRunByIndex binds repoID), so a leaked index can never
-// resolve a foreign run.
-func GetActionRunByIndex(ctx *context.APIContext) {
-	// swagger:operation GET /repos/{owner}/{repo}/actions/runs/index/{index} repository ActionRun
-	// ---
-	// summary: Get an action run by its index in the repository
-	// produces:
-	// - application/json
-	// parameters:
-	// - name: owner
-	//   in: path
-	//   description: owner of the repo
-	//   type: string
-	//   required: true
-	// - name: repo
-	//   in: path
-	//   description: name of the repo
-	//   type: string
-	//   required: true
-	// - name: index
-	//   in: path
-	//   description: index of the action run in the repository (index_in_repo, as shown in the web UI)
-	//   type: integer
-	//   format: int64
-	//   required: true
-	// responses:
-	//   "200":
-	//     "$ref": "#/responses/ActionRun"
-	//   "404":
-	//     "$ref": "#/responses/notFound"
-
-	run, err := actions_model.GetRunByIndex(ctx, ctx.Repo().Repository.ID, ctx.ParamsInt64(":index"))
-	if err != nil {
-		if errors.Is(err, util.ErrNotExist) {
-			ctx.Error(http.StatusNotFound, "GetRunByIndex", err)
-		} else {
-			ctx.Error(http.StatusInternalServerError, "GetRunByIndex", err)
-		}
-		return
-	}
-
-	if err := run.LoadAttributes(ctx); err != nil {
-		ctx.Error(http.StatusInternalServerError, "LoadAttributes", err)
-		return
-	}
-
-	ctx.JSON(http.StatusOK, convert.ToActionRun(ctx, run, ctx.Doer()))
-}
-
 // DeleteActionRun removes a completed workflow run.
 func DeleteActionRun(ctx *context.APIContext) {
 	// swagger:operation DELETE /repos/{owner}/{repo}/actions/runs/{run_id} repository DeleteActionRun
@@ -1274,34 +1165,14 @@ func CancelActionRun(ctx *context.APIContext) {
 	ctx.Status(http.StatusNoContent)
 }
 
-// ListActionRunJobs return a filtered list of jobs that belong to a single workflow run
-// mapRerunError translates the rerun service errors onto API statuses:
-// a disabled workflow is a policy refusal (403); an invalid or still-active
-// run/job is a state conflict (409); anything else is a server error.
-func mapRerunError(ctx *context.APIContext, err error) {
-	switch {
-	case errors.Is(err, actions_service.ErrRerunWorkflowDisabled):
-		ctx.Error(http.StatusForbidden, "Rerun", err)
-	case errors.Is(err, actions_service.ErrRerunWorkflowInvalid),
-		errors.Is(err, actions_service.ErrRerunWorkflowStillRunning),
-		errors.Is(err, actions_service.ErrRerunJobStillRunning):
-		ctx.Error(http.StatusConflict, "Rerun", err)
-	default:
-		ctx.Error(http.StatusInternalServerError, "Rerun", err)
-	}
-}
-
-// RerunActionRun reruns all jobs of a completed workflow run — the API
-// counterpart of the UI's Re-run button.
+// RerunActionRun reruns a workflow run.
 func RerunActionRun(ctx *context.APIContext) {
 	// swagger:operation POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun repository RerunActionRun
 	// ---
-	// summary: Rerun all jobs of a workflow run
+	// summary: Rerun a finished (succeeded, failed, cancelled or skipped) workflow run.
 	// description: >
-	//   Rerun every job of a completed workflow run as a new attempt. The run
-	//   must have finished (success, failure, cancelled or skipped); a run
-	//   that is still pending or running, or a workflow that has since been
-	//   disabled or become invalid, is refused. Responds with HTTP 204.
+	//   Rerun a particular workflow run. The workflow run must have completed (succeeded, failed, cancelled or skipped) for the
+	//   operation to succeed. Otherwise, an error is returned.
 	// produces:
 	// - application/json
 	// parameters:
@@ -1323,171 +1194,46 @@ func RerunActionRun(ctx *context.APIContext) {
 	//   required: true
 	// responses:
 	//   "204":
-	//     description: Workflow run has been rerun
+	//     description: Workflow rerun has been started
+	//   "400":
+	//     "$ref": "#/responses/error"
 	//   "403":
 	//     "$ref": "#/responses/forbidden"
 	//   "404":
 	//     "$ref": "#/responses/notFound"
-	//   "409":
-	//     "$ref": "#/responses/error"
 
 	run, err := actions_model.GetRunByID(ctx, ctx.ParamsInt64(":run_id"))
 	if err != nil {
 		if errors.Is(err, util.ErrNotExist) {
-			ctx.Error(http.StatusNotFound, "GetRunByID", err)
-		} else {
-			ctx.Error(http.StatusInternalServerError, "GetRunByID", err)
-		}
-		return
-	}
-	if ctx.Repo().Repository.ID != run.RepoID {
-		ctx.Error(http.StatusNotFound, "GetRunByID", util.ErrNotExist)
-		return
-	}
-
-	if _, err := actions_service.RerunAllJobs(ctx, run); err != nil {
-		mapRerunError(ctx, err)
-		return
-	}
-	ctx.Status(http.StatusNoContent)
-}
-
-// RerunFailedActionRun reruns only the failed jobs of a completed workflow
-// run — the API counterpart of the UI's Re-run failed jobs button.
-func RerunFailedActionRun(ctx *context.APIContext) {
-	// swagger:operation POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed repository RerunFailedActionRun
-	// ---
-	// summary: Rerun the failed jobs of a workflow run
-	// description: >
-	//   Rerun only the jobs of a completed workflow run that ended in failure.
-	//   A run without failed jobs is refused with HTTP 409 rather than
-	//   silently re-firing nothing. Responds with HTTP 204.
-	// produces:
-	// - application/json
-	// parameters:
-	// - name: owner
-	//   in: path
-	//   description: owner of the repo
-	//   type: string
-	//   required: true
-	// - name: repo
-	//   in: path
-	//   description: name of the repo
-	//   type: string
-	//   required: true
-	// - name: run_id
-	//   in: path
-	//   description: ID of the workflow run
-	//   type: integer
-	//   format: int64
-	//   required: true
-	// responses:
-	//   "204":
-	//     description: Failed jobs have been rerun
-	//   "403":
-	//     "$ref": "#/responses/forbidden"
-	//   "404":
-	//     "$ref": "#/responses/notFound"
-	//   "409":
-	//     "$ref": "#/responses/error"
-
-	run, err := actions_model.GetRunByID(ctx, ctx.ParamsInt64(":run_id"))
-	if err != nil {
-		if errors.Is(err, util.ErrNotExist) {
-			ctx.Error(http.StatusNotFound, "GetRunByID", err)
-		} else {
-			ctx.Error(http.StatusInternalServerError, "GetRunByID", err)
-		}
-		return
-	}
-	if ctx.Repo().Repository.ID != run.RepoID {
-		ctx.Error(http.StatusNotFound, "GetRunByID", util.ErrNotExist)
-		return
-	}
-
-	jobs, err := actions_model.GetRunJobsByRunID(ctx, run.ID)
-	if err != nil {
-		ctx.Error(http.StatusInternalServerError, "GetRunJobsByRunID", err)
-		return
-	}
-	failed := 0
-	for _, job := range jobs {
-		if job.Status != actions_model.StatusFailure {
-			continue
-		}
-		failed++
-		if _, err := actions_service.RerunJob(ctx, job); err != nil {
-			mapRerunError(ctx, err)
+			ctx.Error(http.StatusNotFound, "GetRunById", err)
 			return
 		}
-	}
-	if failed == 0 {
-		ctx.Error(http.StatusConflict, "RerunFailed", errors.New("no failed jobs to rerun"))
+
+		ctx.Error(http.StatusInternalServerError, "GetRunByID", err)
 		return
 	}
-	ctx.Status(http.StatusNoContent)
-}
 
-// RerunActionJob reruns a single job (and its dependents) of a completed
-// workflow run.
-func RerunActionJob(ctx *context.APIContext) {
-	// swagger:operation POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun repository RerunActionJob
-	// ---
-	// summary: Rerun a single job of a workflow run
-	// description: >
-	//   Rerun the given job and its dependent jobs as a new attempt. The job
-	//   must belong to a completed run and must itself have finished; a job
-	//   that is still running is refused. Responds with HTTP 204.
-	// produces:
-	// - application/json
-	// parameters:
-	// - name: owner
-	//   in: path
-	//   description: owner of the repo
-	//   type: string
-	//   required: true
-	// - name: repo
-	//   in: path
-	//   description: name of the repo
-	//   type: string
-	//   required: true
-	// - name: job_id
-	//   in: path
-	//   description: ID of the job
-	//   type: integer
-	//   format: int64
-	//   required: true
-	// responses:
-	//   "204":
-	//     description: Job has been rerun
-	//   "403":
-	//     "$ref": "#/responses/forbidden"
-	//   "404":
-	//     "$ref": "#/responses/notFound"
-	//   "409":
-	//     "$ref": "#/responses/error"
+	if ctx.Repo().Repository.ID != run.RepoID {
+		ctx.Error(http.StatusNotFound, "GetRunById", util.ErrNotExist)
+		return
+	}
 
-	job, err := actions_model.GetRunJobByID(ctx, ctx.ParamsInt64(":job_id"))
-	if err != nil {
-		if errors.Is(err, util.ErrNotExist) {
-			ctx.Error(http.StatusNotFound, "GetRunJobByID", err)
-		} else {
-			ctx.Error(http.StatusInternalServerError, "GetRunJobByID", err)
+	if _, err = actions_service.RerunAllJobs(ctx, run); err != nil {
+		switch {
+		case errors.Is(err, actions_service.ErrRerunWorkflowStillRunning),
+			errors.Is(err, actions_service.ErrRerunWorkflowInvalid),
+			errors.Is(err, actions_service.ErrRerunWorkflowDisabled):
+			ctx.Error(http.StatusBadRequest, "RerunAllJobs", err)
+		default:
+			ctx.Error(http.StatusInternalServerError, "RerunAllJobs", err)
 		}
 		return
 	}
-	if job.RepoID != ctx.Repo().Repository.ID {
-		ctx.Error(http.StatusNotFound, "GetRunJobByID", util.ErrNotExist)
-		return
-	}
 
-	if _, err := actions_service.RerunJob(ctx, job); err != nil {
-		mapRerunError(ctx, err)
-		return
-	}
 	ctx.Status(http.StatusNoContent)
 }
 
+// ListActionRunJobs return a filtered list of jobs that belong to a single workflow run
 func ListActionRunJobs(ctx *context.APIContext) {
 	// swagger:operation GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs repository ListActionRunJobs
 	// ---
@@ -1546,7 +1292,13 @@ func ListActionRunJobs(ctx *context.APIContext) {
 
 	response := make([]*api.ActionRunJob, 0, len(jobs))
 	for _, job := range jobs {
-		response = append(response, convert.ToActionRunJob(job, nil))
+		convertedJob, err := convert.ToActionRunJob(ctx, job, nil)
+		if err != nil {
+			ctx.Error(http.StatusInternalServerError, "ToActionRunJob", err)
+			return
+		}
+
+		response = append(response, convertedJob)
 	}
 
 	ctx.JSON(http.StatusOK, response)
@@ -1944,7 +1696,81 @@ func GetActionJob(ctx *context.APIContext) {
 		full = actions.FullSteps(task)
 	}
 
-	ctx.JSON(http.StatusOK, convert.ToActionRunJob(job, full))
+	convertedJob, err := convert.ToActionRunJob(ctx, job, full)
+	if err != nil {
+		ctx.Error(http.StatusInternalServerError, "ToActionRunJob", err)
+		return
+	}
+
+	ctx.JSON(http.StatusOK, convertedJob)
+}
+
+// RerunActionJob reruns a completed workflow job and its dependent jobs.
+func RerunActionJob(ctx *context.APIContext) {
+	// swagger:operation POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun repository repoRerunActionJob
+	// ---
+	// summary: Rerun a completed workflow job and its dependent jobs
+	// description: >
+	//   Rerun a particular workflow job and all jobs that depend on it. The workflow job must have completed (succeeded,
+	//   failed, cancelled or skipped) for the operation to succeed. Otherwise, an error is returned.
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: owner
+	//   in: path
+	//   description: owner of the repo
+	//   type: string
+	//   required: true
+	// - name: repo
+	//   in: path
+	//   description: name of the repo
+	//   type: string
+	//   required: true
+	// - name: job_id
+	//   in: path
+	//   description: ID of the workflow job
+	//   type: integer
+	//   format: int64
+	//   required: true
+	// responses:
+	//   "204":
+	//     description: Workflow job rerun has been started
+	//   "400":
+	//     "$ref": "#/responses/error"
+	//   "403":
+	//     "$ref": "#/responses/forbidden"
+	//   "404":
+	//     "$ref": "#/responses/notFound"
+
+	jobID := ctx.ParamsInt64(":job_id")
+
+	job, err := actions_model.GetRunJobByID(ctx, jobID)
+	if err != nil {
+		if errors.Is(err, util.ErrNotExist) {
+			ctx.Error(http.StatusNotFound, "GetRunJobByID", err)
+		} else {
+			ctx.Error(http.StatusInternalServerError, "GetRunJobByID", err)
+		}
+		return
+	}
+	if job.RepoID != ctx.Repo().Repository.ID {
+		ctx.Error(http.StatusNotFound, "GetRunJobByID", util.ErrNotExist)
+		return
+	}
+
+	if _, err = actions_service.RerunJob(ctx, job); err != nil {
+		switch {
+		case errors.Is(err, actions_service.ErrRerunJobStillRunning),
+			errors.Is(err, actions_service.ErrRerunWorkflowInvalid),
+			errors.Is(err, actions_service.ErrRerunWorkflowDisabled):
+			ctx.Error(http.StatusBadRequest, "RerunJob", err)
+		default:
+			ctx.Error(http.StatusInternalServerError, "RerunJob", err)
+		}
+		return
+	}
+
+	ctx.Status(http.StatusNoContent)
 }
 
 // GetActionJobLogs serves plaintext logs for a single action job.
@@ -1958,9 +1784,14 @@ func GetActionJobLogs(ctx *context.APIContext) {
 	//   task). Pass `?attempt=N` to fetch the log for a specific historical
 	//   attempt; the value matches the `attempt` field returned by the job
 	//   listing endpoints. Pass `?step=N` to narrow to a single step (using
-	//   the `number` field from `GET /actions/jobs/{job_id}`).
+	//   the `number` field from `GET /actions/jobs/{job_id}`), `?q=` to
+	//   substring-filter lines, and `?format=ndjson` for NDJSON output (one
+	//   `{time, content}` object per line). When `q` or `format=ndjson` is
+	//   set the response drops `Accept-Ranges` and does not support `Range:`
+	//   since the total length isn't known until the scan finishes.
 	// produces:
 	// - text/plain
+	// - application/x-ndjson
 	// parameters:
 	// - name: owner
 	//   in: path
@@ -1994,13 +1825,38 @@ func GetActionJobLogs(ctx *context.APIContext) {
 	//     the log. Range requests still work over the slice.
 	//   type: integer
 	//   required: false
+	// - name: q
+	//   in: query
+	//   description: >
+	//     Substring filter applied to each line's content (the part after the
+	//     timestamp prefix). Plain string match — regex is not supported.
+	//     Setting `q` drops `Accept-Ranges` and disables `Range:` support;
+	//     the full filtered body is always returned.
+	//   type: string
+	//   required: false
+	// - name: qi
+	//   in: query
+	//   description: Case-insensitive substring match (only meaningful when `q` is set).
+	//   type: boolean
+	//   required: false
+	// - name: format
+	//   in: query
+	//   description: >
+	//     Response shape. `text` (default) returns log content as plaintext
+	//     lines. `ndjson` returns one `{"time":"...","content":"..."}` object
+	//     per emitted line, separated by `\n` (content-type
+	//     `application/x-ndjson`). `format=ndjson` drops `Accept-Ranges` and
+	//     disables `Range:` support.
+	//   type: string
+	//   enum: [text, ndjson]
+	//   required: false
 	// responses:
 	//   "200":
-	//     description: Plaintext log content
+	//     description: Plaintext log content (or NDJSON when `format=ndjson`)
 	//     schema:
 	//       type: string
 	//   "206":
-	//     description: Partial log content (Range request)
+	//     description: Partial log content (Range request; not returned when `q` or `format=ndjson` is set)
 	//     schema:
 	//       type: string
 	//   "401":
@@ -2022,6 +1878,10 @@ func GetActionJobLogs(ctx *context.APIContext) {
 		stepFilter = optional.Some(ctx.FormInt("step"))
 	}
 
+	q := ctx.FormString("q")
+	ignoreCase := ctx.FormBool("qi")
+	asJSON := ctx.FormString("format") == "ndjson"
+
 	reader, filename, modtime, err := actions_service.OpenJobLogReader(ctx, ctx.Repo().Repository, jobID, attempt, stepFilter)
 	if err != nil {
 		switch {
@@ -2036,6 +1896,26 @@ func GetActionJobLogs(ctx *context.APIContext) {
 		return
 	}
 	defer reader.Close()
+
+	// Filtered or JSON output: bypass http.ServeContent (no Range, no
+	// Content-Length) and stream line-by-line via WriteJobLogStream.
+	if q != "" || asJSON {
+		contentType := "text/plain; charset=utf-8"
+		if asJSON {
+			contentType = "application/x-ndjson"
+		}
+		ctx.Resp.Header().Set("Content-Type", contentType)
+		ctx.Resp.Header().Set("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
+		if err := actions_service.WriteJobLogStream(ctx.Resp, reader, actions_service.JobLogFilterOptions{
+			Query:      q,
+			IgnoreCase: ignoreCase,
+			JSON:       asJSON,
+		}); err != nil {
+			// Best-effort — headers may already be flushed, so we can only log.
+			log.Error("WriteJobLogStream job %d: %v", jobID, err)
+		}
+		return
+	}
 
 	ctx.Resp.Header().Set("Accept-Ranges", "bytes")
 	// Pin Content-Type explicitly so http.ServeContent doesn't extension-sniff.
@@ -2118,5 +1998,193 @@ func GetActionRunLogs(ctx *context.APIContext) {
 	if err := actions_service.WriteRunLogsZip(ctx, ctx.Resp, run); err != nil {
 		ctx.Error(http.StatusInternalServerError, "WriteRunLogsZip", err)
 		return
+	}
+}
+func ListActionWorkflows(ctx *context.APIContext) {
+	// swagger:operation GET /repos/{owner}/{repo}/actions/workflows repository ListActionWorkflows
+	// ---
+	// summary: List a repository's Action workflows
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: owner
+	//   in: path
+	//   description: owner of the repo
+	//   type: string
+	//   required: true
+	// - name: repo
+	//   in: path
+	//   description: name of the repo
+	//   type: string
+	//   required: true
+	// responses:
+	//   "200":
+	//     "$ref": "#/responses/ListActionWorkflowsResponse"
+
+	commit, err := ctx.Repo().GitRepo.GetCommit(ctx.Repo().Repository.DefaultBranch)
+	if err != nil {
+		ctx.Error(http.StatusInternalServerError, "GetCommit", err)
+		return
+	}
+	workflowDirectory, entries, err := actions.ListWorkflows(commit)
+	if err != nil {
+		ctx.Error(http.StatusInternalServerError, "ListWorkflows", err)
+		return
+	}
+
+	workflows := make([]*api.ActionWorkflow, 0, len(entries))
+	for _, entry := range entries {
+		filename := entry.Name()
+		name := filename
+		if content, err := actions.GetContentFromEntry(entry); err == nil {
+			if wf, err := act_model.ReadWorkflow(bytes.NewReader(content), false); err == nil && wf.Name != "" {
+				name = wf.Name
+			}
+		}
+		workflows = append(workflows, &api.ActionWorkflow{
+			Filename: filename,
+			Name:     name,
+			Path:     workflowDirectory + "/" + filename,
+			State:    "active",
+			HTMLURL:  ctx.Repo().Repository.HTMLURL() + "/actions?workflow=" + filename,
+		})
+	}
+	ctx.JSON(http.StatusOK, &api.ListActionWorkflowsResponse{
+		TotalCount: int64(len(workflows)),
+		Workflows:  workflows,
+	})
+}
+
+func GetActionRunByIndex(ctx *context.APIContext) {
+	// swagger:operation GET /repos/{owner}/{repo}/actions/runs/index/{index} repository ActionRunByIndex
+	// ---
+	// summary: Get an action run by its index in the repository
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: owner
+	//   in: path
+	//   description: owner of the repo
+	//   type: string
+	//   required: true
+	// - name: repo
+	//   in: path
+	//   description: name of the repo
+	//   type: string
+	//   required: true
+	// - name: index
+	//   in: path
+	//   description: index of the action run in the repository (index_in_repo, as shown in the web UI)
+	//   type: integer
+	//   format: int64
+	//   required: true
+	// responses:
+	//   "200":
+	//     "$ref": "#/responses/ActionRun"
+	//   "404":
+	//     "$ref": "#/responses/notFound"
+
+	run, err := actions_model.GetRunByIndex(ctx, ctx.Repo().Repository.ID, ctx.ParamsInt64(":index"))
+	if err != nil {
+		if errors.Is(err, util.ErrNotExist) {
+			ctx.Error(http.StatusNotFound, "GetRunByIndex", err)
+		} else {
+			ctx.Error(http.StatusInternalServerError, "GetRunByIndex", err)
+		}
+		return
+	}
+
+	if err := run.LoadAttributes(ctx); err != nil {
+		ctx.Error(http.StatusInternalServerError, "LoadAttributes", err)
+		return
+	}
+
+	ctx.JSON(http.StatusOK, convert.ToActionRun(ctx, run, ctx.Doer()))
+}
+
+func RerunFailedActionRun(ctx *context.APIContext) {
+	// swagger:operation POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed repository RerunFailedActionRun
+	// ---
+	// summary: Rerun the failed jobs of a workflow run
+	// description: >
+	//   Rerun only the jobs of a completed workflow run that ended in failure.
+	//   A run without failed jobs is refused with HTTP 409 rather than
+	//   silently re-firing nothing. Responds with HTTP 204.
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: owner
+	//   in: path
+	//   description: owner of the repo
+	//   type: string
+	//   required: true
+	// - name: repo
+	//   in: path
+	//   description: name of the repo
+	//   type: string
+	//   required: true
+	// - name: run_id
+	//   in: path
+	//   description: ID of the workflow run
+	//   type: integer
+	//   format: int64
+	//   required: true
+	// responses:
+	//   "204":
+	//     description: Failed jobs have been rerun
+	//   "403":
+	//     "$ref": "#/responses/forbidden"
+	//   "404":
+	//     "$ref": "#/responses/notFound"
+	//   "409":
+	//     "$ref": "#/responses/error"
+
+	run, err := actions_model.GetRunByID(ctx, ctx.ParamsInt64(":run_id"))
+	if err != nil {
+		if errors.Is(err, util.ErrNotExist) {
+			ctx.Error(http.StatusNotFound, "GetRunByID", err)
+		} else {
+			ctx.Error(http.StatusInternalServerError, "GetRunByID", err)
+		}
+		return
+	}
+	if ctx.Repo().Repository.ID != run.RepoID {
+		ctx.Error(http.StatusNotFound, "GetRunByID", util.ErrNotExist)
+		return
+	}
+
+	jobs, err := actions_model.GetRunJobsByRunID(ctx, run.ID)
+	if err != nil {
+		ctx.Error(http.StatusInternalServerError, "GetRunJobsByRunID", err)
+		return
+	}
+	failed := 0
+	for _, job := range jobs {
+		if job.Status != actions_model.StatusFailure {
+			continue
+		}
+		failed++
+		if _, err := actions_service.RerunJob(ctx, job); err != nil {
+			mapRerunError(ctx, err)
+			return
+		}
+	}
+	if failed == 0 {
+		ctx.Error(http.StatusConflict, "RerunFailed", errors.New("no failed jobs to rerun"))
+		return
+	}
+	ctx.Status(http.StatusNoContent)
+}
+
+func mapRerunError(ctx *context.APIContext, err error) {
+	switch {
+	case errors.Is(err, actions_service.ErrRerunWorkflowDisabled):
+		ctx.Error(http.StatusForbidden, "Rerun", err)
+	case errors.Is(err, actions_service.ErrRerunWorkflowInvalid),
+		errors.Is(err, actions_service.ErrRerunWorkflowStillRunning),
+		errors.Is(err, actions_service.ErrRerunJobStillRunning):
+		ctx.Error(http.StatusConflict, "Rerun", err)
+	default:
+		ctx.Error(http.StatusInternalServerError, "Rerun", err)
 	}
 }

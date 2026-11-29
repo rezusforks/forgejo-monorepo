@@ -1125,23 +1125,21 @@ func (s *MiscService) UserCreateHook(ctx context.Context, body *CreateHookOption
 
 // UserCreateOAuth2Application — Creates a new OAuth2 application
 // POST /user/applications/oauth2
-func (s *MiscService) UserCreateOAuth2Application(ctx context.Context, body *CreateOAuth2ApplicationOptions) (*OAuth2Application, *Response, error) {
+func (s *MiscService) UserCreateOAuth2Application(ctx context.Context, body *CreateOAuth2ApplicationOptions) (*Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/user/applications/oauth2"))
 	bodyBytes, err := json.Marshal(body)
-	if err != nil { return nil, nil, fmt.Errorf("marshal: %w", err) }
+	if err != nil { return nil, fmt.Errorf("marshal: %w", err) }
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
 	req.Header.Set("Content-Type", "application/json")
-	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
 
 	resp, err := s.client.client.Do(req)
-	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
 	defer resp.Body.Close()
 
-	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
 
-	var result OAuth2Application
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
-	return &result, &Response{Response: resp}, nil
+	return &Response{Response: resp}, nil
 }
 
 // UserCurrentActivityPubFollow — Follow a remote activitypub account
@@ -1675,20 +1673,18 @@ func (s *MiscService) UserGetHook(ctx context.Context, id int64) (*Hook, *Respon
 
 // UserGetOAuth2Application — Get an OAuth2 application
 // GET /user/applications/oauth2/{id}
-func (s *MiscService) UserGetOAuth2Application(ctx context.Context, id int64) (*OAuth2Application, *Response, error) {
+func (s *MiscService) UserGetOAuth2Application(ctx context.Context, id int64) (*Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/user/applications/oauth2/%d", id))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
 
 	resp, err := s.client.client.Do(req)
-	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
 	defer resp.Body.Close()
 
-	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
 
-	var result OAuth2Application
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
-	return &result, &Response{Response: resp}, nil
+	return &Response{Response: resp}, nil
 }
 
 // UserGetOAuth2Applications — List the authenticated user's oauth2 applications
@@ -1767,6 +1763,28 @@ func (s *MiscService) UserGetStopWatches(ctx context.Context, page int, limit in
 	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
 
 	var result []StopWatch
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
+	return result, &Response{Response: resp}, nil
+}
+
+// UserListActionsSecrets — List actions secrets of the current user
+// GET /user/actions/secrets
+func (s *MiscService) UserListActionsSecrets(ctx context.Context, page int, limit int) ([]Secret, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/user/actions/secrets"))
+	qry := u.Query()
+	if page != 0 { qry.Set("page", fmt.Sprintf("%v", page)) }
+	if limit != 0 { qry.Set("limit", fmt.Sprintf("%v", limit)) }
+	u.RawQuery = qry.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result []Secret
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
 	return result, &Response{Response: resp}, nil
 }
@@ -1979,23 +1997,21 @@ func (s *MiscService) UserUpdateAvatar(ctx context.Context, body *UpdateUserAvat
 
 // UserUpdateOAuth2Application — Update an OAuth2 application, this includes regenerating the client secret
 // PATCH /user/applications/oauth2/{id}
-func (s *MiscService) UserUpdateOAuth2Application(ctx context.Context, id int64, body *CreateOAuth2ApplicationOptions) (*OAuth2Application, *Response, error) {
+func (s *MiscService) UserUpdateOAuth2Application(ctx context.Context, id int64, body *CreateOAuth2ApplicationOptions) (*Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/user/applications/oauth2/%d", id))
 	bodyBytes, err := json.Marshal(body)
-	if err != nil { return nil, nil, fmt.Errorf("marshal: %w", err) }
+	if err != nil { return nil, fmt.Errorf("marshal: %w", err) }
 	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u.String(), bytes.NewReader(bodyBytes))
 	req.Header.Set("Content-Type", "application/json")
-	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
 
 	resp, err := s.client.client.Do(req)
-	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
 	defer resp.Body.Close()
 
-	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
 
-	var result OAuth2Application
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
-	return &result, &Response{Response: resp}, nil
+	return &Response{Response: resp}, nil
 }
 
 // UserVerifyGPGKey — Verify a GPG key

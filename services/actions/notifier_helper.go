@@ -32,8 +32,8 @@ import (
 	webhook_module "forgejo.org/modules/webhook"
 	"forgejo.org/services/convert"
 
-	"code.forgejo.org/forgejo/runner/v12/act/jobparser"
-	"code.forgejo.org/forgejo/runner/v12/act/model"
+	"code.forgejo.org/forgejo/runner/v13/act/jobparser"
+	"code.forgejo.org/forgejo/runner/v13/act/model"
 )
 
 type methodCtx struct{}
@@ -275,6 +275,7 @@ func detectWorkflows(ctx context.Context, input *NotifyInput, gitRepo *git.Repos
 			log.Trace("repo %s with commit %s couldn't find pull_request_target workflows", input.Repo.RepoPath(), baseCommit.ID)
 		} else {
 			for _, wf := range baseWorkflows {
+				wf.DetectedFromPRBase = true
 				if wf.TriggerEvent.Name == actions_module.GithubEventPullRequestTarget {
 					detectedWorkflows = append(detectedWorkflows, wf)
 				}
@@ -383,7 +384,9 @@ func handleWorkflows(
 			Status:            actions_model.StatusWaiting,
 		}
 		workflowSourceCommit := commit
-		if dwf.SourceCommit != nil && dwf.SourceCommit.ID.String() != commit.ID.String() {
+		if dwf.SourceCommit != nil && dwf.DetectedFromPRBase {
+			// Note: ActionRunJob.CanAccessSecrets uses the presence/absence of WorkflowSourceCommit; don't change
+			// without consideration to the impacts of secrets access.
 			run.WorkflowSourceCommit = optional.Some(dwf.SourceCommit.ID.String())
 			workflowSourceCommit = dwf.SourceCommit
 		}
@@ -441,6 +444,7 @@ func handleWorkflows(
 				jobparser.ExpandLocalReusableWorkflows(expandLocalReusableWorkflows(workflowSourceCommit)),
 				jobparser.ExpandInstanceReusableWorkflows(expandInstanceReusableWorkflows(ctx)),
 				jobparser.WithGitContext(generateGiteaContextForRun(run)),
+				jobparser.EnableNamespaces(),
 			)
 			if err != nil {
 				log.Info("jobparser.Parse: invalid workflow, setting job status to failed: %v", err)
@@ -450,6 +454,12 @@ func handleWorkflows(
 				jobs = []*jobparser.SingleWorkflow{{
 					Name: dwf.EntryName,
 				}}
+			}
+		}
+
+		if errorCode == 0 {
+			if err := ConfigureActionRunTitle(jobs, run); err != nil {
+				log.Error("ConfigureActionRunTitle: %v", err)
 			}
 		}
 

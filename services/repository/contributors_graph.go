@@ -16,7 +16,6 @@ import (
 	"forgejo.org/models/avatars"
 	repo_model "forgejo.org/models/repo"
 	user_model "forgejo.org/models/user"
-	mc "forgejo.org/modules/cache"
 	"forgejo.org/modules/git"
 	"forgejo.org/modules/gitrepo"
 	"forgejo.org/modules/graceful"
@@ -25,6 +24,7 @@ import (
 	"forgejo.org/modules/process"
 	"forgejo.org/modules/setting"
 	api "forgejo.org/modules/structs"
+	"forgejo.org/modules/sync"
 
 	"code.forgejo.org/go-chi/cache"
 )
@@ -33,7 +33,7 @@ const contributorStatsCacheKey = "GetContributorStats/%s/%s"
 
 var (
 	ErrAwaitGeneration  = errors.New("generation is taken place, retry later")
-	contributorDataPool = mc.MutexMap{}
+	contributorDataPool = sync.MutexMap{}
 )
 
 type WeekData struct {

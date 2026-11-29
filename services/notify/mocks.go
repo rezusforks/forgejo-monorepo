@@ -46,64 +46,6 @@ func (_m *MockNotifier) EXPECT() *MockNotifier_Expecter {
 	return &MockNotifier_Expecter{mock: &_m.Mock}
 }
 
-// ActionRunNowDone provides a mock function for the type MockNotifier
-func (_mock *MockNotifier) ActionRunNowDone(ctx context.Context, run *actions.ActionRun, priorStatus actions.Status, lastRun *actions.ActionRun) {
-	_mock.Called(ctx, run, priorStatus, lastRun)
-	return
-}
-
-// MockNotifier_ActionRunNowDone_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ActionRunNowDone'
-type MockNotifier_ActionRunNowDone_Call struct {
-	*mock.Call
-}
-
-// ActionRunNowDone is a helper method to define mock.On call
-//   - ctx context.Context
-//   - run *actions.ActionRun
-//   - priorStatus actions.Status
-//   - lastRun *actions.ActionRun
-func (_e *MockNotifier_Expecter) ActionRunNowDone(ctx, run, priorStatus, lastRun any) *MockNotifier_ActionRunNowDone_Call {
-	return &MockNotifier_ActionRunNowDone_Call{Call: _e.mock.On("ActionRunNowDone", ctx, run, priorStatus, lastRun)}
-}
-
-func (_c *MockNotifier_ActionRunNowDone_Call) Run(run func(ctx context.Context, run *actions.ActionRun, priorStatus actions.Status, lastRun *actions.ActionRun)) *MockNotifier_ActionRunNowDone_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 *actions.ActionRun
-		if args[1] != nil {
-			arg1 = args[1].(*actions.ActionRun)
-		}
-		var arg2 actions.Status
-		if args[2] != nil {
-			arg2 = args[2].(actions.Status)
-		}
-		var arg3 *actions.ActionRun
-		if args[3] != nil {
-			arg3 = args[3].(*actions.ActionRun)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-		)
-	})
-	return _c
-}
-
-func (_c *MockNotifier_ActionRunNowDone_Call) Return() *MockNotifier_ActionRunNowDone_Call {
-	_c.Call.Return()
-	return _c
-}
-
-func (_c *MockNotifier_ActionRunNowDone_Call) RunAndReturn(run func(ctx context.Context, run *actions.ActionRun, priorStatus actions.Status, lastRun *actions.ActionRun)) *MockNotifier_ActionRunNowDone_Call {
-	_c.Run(run)
-	return _c
-}
-
 // AdoptRepository provides a mock function for the type MockNotifier
 func (_mock *MockNotifier) AdoptRepository(ctx context.Context, doer, u *user.User, repo1 *repo.Repository) {
 	_mock.Called(ctx, doer, u, repo1)
@@ -552,6 +494,52 @@ func (_c *MockNotifier_DeleteIssue_Call) Return() *MockNotifier_DeleteIssue_Call
 }
 
 func (_c *MockNotifier_DeleteIssue_Call) RunAndReturn(run func(ctx context.Context, doer *user.User, issue *issues.Issue)) *MockNotifier_DeleteIssue_Call {
+	_c.Run(run)
+	return _c
+}
+
+// DeleteReaction provides a mock function for the type MockNotifier
+func (_mock *MockNotifier) DeleteReaction(ctx context.Context, reaction *issues.Reaction) {
+	_mock.Called(ctx, reaction)
+	return
+}
+
+// MockNotifier_DeleteReaction_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteReaction'
+type MockNotifier_DeleteReaction_Call struct {
+	*mock.Call
+}
+
+// DeleteReaction is a helper method to define mock.On call
+//   - ctx context.Context
+//   - reaction *issues.Reaction
+func (_e *MockNotifier_Expecter) DeleteReaction(ctx, reaction any) *MockNotifier_DeleteReaction_Call {
+	return &MockNotifier_DeleteReaction_Call{Call: _e.mock.On("DeleteReaction", ctx, reaction)}
+}
+
+func (_c *MockNotifier_DeleteReaction_Call) Run(run func(ctx context.Context, reaction *issues.Reaction)) *MockNotifier_DeleteReaction_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *issues.Reaction
+		if args[1] != nil {
+			arg1 = args[1].(*issues.Reaction)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifier_DeleteReaction_Call) Return() *MockNotifier_DeleteReaction_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockNotifier_DeleteReaction_Call) RunAndReturn(run func(ctx context.Context, reaction *issues.Reaction)) *MockNotifier_DeleteReaction_Call {
 	_c.Run(run)
 	return _c
 }
@@ -1207,8 +1195,8 @@ func (_c *MockNotifier_IssueChangeRef_Call) RunAndReturn(run func(ctx context.Co
 }
 
 // IssueChangeStatus provides a mock function for the type MockNotifier
-func (_mock *MockNotifier) IssueChangeStatus(ctx context.Context, doer *user.User, commitID string, issue *issues.Issue, actionComment *issues.Comment, closeOrReopen bool) {
-	_mock.Called(ctx, doer, commitID, issue, actionComment, closeOrReopen)
+func (_mock *MockNotifier) IssueChangeStatus(ctx context.Context, doer *user.User, prInfo *issues.PRNotificationInfo, issue *issues.Issue, actionComment *issues.Comment, closeOrReopen bool) {
+	_mock.Called(ctx, doer, prInfo, issue, actionComment, closeOrReopen)
 	return
 }
 
@@ -1220,15 +1208,15 @@ type MockNotifier_IssueChangeStatus_Call struct {
 // IssueChangeStatus is a helper method to define mock.On call
 //   - ctx context.Context
 //   - doer *user.User
-//   - commitID string
+//   - prInfo *issues.PRNotificationInfo
 //   - issue *issues.Issue
 //   - actionComment *issues.Comment
 //   - closeOrReopen bool
-func (_e *MockNotifier_Expecter) IssueChangeStatus(ctx, doer, commitID, issue, actionComment, closeOrReopen any) *MockNotifier_IssueChangeStatus_Call {
-	return &MockNotifier_IssueChangeStatus_Call{Call: _e.mock.On("IssueChangeStatus", ctx, doer, commitID, issue, actionComment, closeOrReopen)}
+func (_e *MockNotifier_Expecter) IssueChangeStatus(ctx, doer, prInfo, issue, actionComment, closeOrReopen any) *MockNotifier_IssueChangeStatus_Call {
+	return &MockNotifier_IssueChangeStatus_Call{Call: _e.mock.On("IssueChangeStatus", ctx, doer, prInfo, issue, actionComment, closeOrReopen)}
 }
 
-func (_c *MockNotifier_IssueChangeStatus_Call) Run(run func(ctx context.Context, doer *user.User, commitID string, issue *issues.Issue, actionComment *issues.Comment, closeOrReopen bool)) *MockNotifier_IssueChangeStatus_Call {
+func (_c *MockNotifier_IssueChangeStatus_Call) Run(run func(ctx context.Context, doer *user.User, prInfo *issues.PRNotificationInfo, issue *issues.Issue, actionComment *issues.Comment, closeOrReopen bool)) *MockNotifier_IssueChangeStatus_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1238,9 +1226,9 @@ func (_c *MockNotifier_IssueChangeStatus_Call) Run(run func(ctx context.Context,
 		if args[1] != nil {
 			arg1 = args[1].(*user.User)
 		}
-		var arg2 string
+		var arg2 *issues.PRNotificationInfo
 		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg2 = args[2].(*issues.PRNotificationInfo)
 		}
 		var arg3 *issues.Issue
 		if args[3] != nil {
@@ -1271,7 +1259,7 @@ func (_c *MockNotifier_IssueChangeStatus_Call) Return() *MockNotifier_IssueChang
 	return _c
 }
 
-func (_c *MockNotifier_IssueChangeStatus_Call) RunAndReturn(run func(ctx context.Context, doer *user.User, commitID string, issue *issues.Issue, actionComment *issues.Comment, closeOrReopen bool)) *MockNotifier_IssueChangeStatus_Call {
+func (_c *MockNotifier_IssueChangeStatus_Call) RunAndReturn(run func(ctx context.Context, doer *user.User, prInfo *issues.PRNotificationInfo, issue *issues.Issue, actionComment *issues.Comment, closeOrReopen bool)) *MockNotifier_IssueChangeStatus_Call {
 	_c.Run(run)
 	return _c
 }
@@ -1600,6 +1588,52 @@ func (_c *MockNotifier_NewPullRequest_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// NewReaction provides a mock function for the type MockNotifier
+func (_mock *MockNotifier) NewReaction(ctx context.Context, reaction *issues.Reaction) {
+	_mock.Called(ctx, reaction)
+	return
+}
+
+// MockNotifier_NewReaction_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NewReaction'
+type MockNotifier_NewReaction_Call struct {
+	*mock.Call
+}
+
+// NewReaction is a helper method to define mock.On call
+//   - ctx context.Context
+//   - reaction *issues.Reaction
+func (_e *MockNotifier_Expecter) NewReaction(ctx, reaction any) *MockNotifier_NewReaction_Call {
+	return &MockNotifier_NewReaction_Call{Call: _e.mock.On("NewReaction", ctx, reaction)}
+}
+
+func (_c *MockNotifier_NewReaction_Call) Run(run func(ctx context.Context, reaction *issues.Reaction)) *MockNotifier_NewReaction_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *issues.Reaction
+		if args[1] != nil {
+			arg1 = args[1].(*issues.Reaction)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifier_NewReaction_Call) Return() *MockNotifier_NewReaction_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockNotifier_NewReaction_Call) RunAndReturn(run func(ctx context.Context, reaction *issues.Reaction)) *MockNotifier_NewReaction_Call {
+	_c.Run(run)
+	return _c
+}
+
 // NewRelease provides a mock function for the type MockNotifier
 func (_mock *MockNotifier) NewRelease(ctx context.Context, rel *repo.Release) {
 	_mock.Called(ctx, rel)
@@ -1752,6 +1786,98 @@ func (_c *MockNotifier_NewWikiPage_Call) Return() *MockNotifier_NewWikiPage_Call
 }
 
 func (_c *MockNotifier_NewWikiPage_Call) RunAndReturn(run func(ctx context.Context, doer *user.User, repo1 *repo.Repository, page, comment string)) *MockNotifier_NewWikiPage_Call {
+	_c.Run(run)
+	return _c
+}
+
+// NewWorkflowJobAttempt provides a mock function for the type MockNotifier
+func (_mock *MockNotifier) NewWorkflowJobAttempt(ctx context.Context, job *actions.ActionRunJob) {
+	_mock.Called(ctx, job)
+	return
+}
+
+// MockNotifier_NewWorkflowJobAttempt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NewWorkflowJobAttempt'
+type MockNotifier_NewWorkflowJobAttempt_Call struct {
+	*mock.Call
+}
+
+// NewWorkflowJobAttempt is a helper method to define mock.On call
+//   - ctx context.Context
+//   - job *actions.ActionRunJob
+func (_e *MockNotifier_Expecter) NewWorkflowJobAttempt(ctx, job any) *MockNotifier_NewWorkflowJobAttempt_Call {
+	return &MockNotifier_NewWorkflowJobAttempt_Call{Call: _e.mock.On("NewWorkflowJobAttempt", ctx, job)}
+}
+
+func (_c *MockNotifier_NewWorkflowJobAttempt_Call) Run(run func(ctx context.Context, job *actions.ActionRunJob)) *MockNotifier_NewWorkflowJobAttempt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *actions.ActionRunJob
+		if args[1] != nil {
+			arg1 = args[1].(*actions.ActionRunJob)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifier_NewWorkflowJobAttempt_Call) Return() *MockNotifier_NewWorkflowJobAttempt_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockNotifier_NewWorkflowJobAttempt_Call) RunAndReturn(run func(ctx context.Context, job *actions.ActionRunJob)) *MockNotifier_NewWorkflowJobAttempt_Call {
+	_c.Run(run)
+	return _c
+}
+
+// NewWorkflowRunAttempt provides a mock function for the type MockNotifier
+func (_mock *MockNotifier) NewWorkflowRunAttempt(ctx context.Context, run *actions.ActionRun) {
+	_mock.Called(ctx, run)
+	return
+}
+
+// MockNotifier_NewWorkflowRunAttempt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NewWorkflowRunAttempt'
+type MockNotifier_NewWorkflowRunAttempt_Call struct {
+	*mock.Call
+}
+
+// NewWorkflowRunAttempt is a helper method to define mock.On call
+//   - ctx context.Context
+//   - run *actions.ActionRun
+func (_e *MockNotifier_Expecter) NewWorkflowRunAttempt(ctx, run any) *MockNotifier_NewWorkflowRunAttempt_Call {
+	return &MockNotifier_NewWorkflowRunAttempt_Call{Call: _e.mock.On("NewWorkflowRunAttempt", ctx, run)}
+}
+
+func (_c *MockNotifier_NewWorkflowRunAttempt_Call) Run(run func(ctx context.Context, run *actions.ActionRun)) *MockNotifier_NewWorkflowRunAttempt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *actions.ActionRun
+		if args[1] != nil {
+			arg1 = args[1].(*actions.ActionRun)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifier_NewWorkflowRunAttempt_Call) Return() *MockNotifier_NewWorkflowRunAttempt_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockNotifier_NewWorkflowRunAttempt_Call) RunAndReturn(run func(ctx context.Context, run *actions.ActionRun)) *MockNotifier_NewWorkflowRunAttempt_Call {
 	_c.Run(run)
 	return _c
 }
@@ -2841,6 +2967,214 @@ func (_c *MockNotifier_UpdateRelease_Call) Return() *MockNotifier_UpdateRelease_
 }
 
 func (_c *MockNotifier_UpdateRelease_Call) RunAndReturn(run func(ctx context.Context, doer *user.User, rel *repo.Release)) *MockNotifier_UpdateRelease_Call {
+	_c.Run(run)
+	return _c
+}
+
+// WorkflowJobCompleted provides a mock function for the type MockNotifier
+func (_mock *MockNotifier) WorkflowJobCompleted(ctx context.Context, job *actions.ActionRunJob, priorStatus actions.Status) {
+	_mock.Called(ctx, job, priorStatus)
+	return
+}
+
+// MockNotifier_WorkflowJobCompleted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WorkflowJobCompleted'
+type MockNotifier_WorkflowJobCompleted_Call struct {
+	*mock.Call
+}
+
+// WorkflowJobCompleted is a helper method to define mock.On call
+//   - ctx context.Context
+//   - job *actions.ActionRunJob
+//   - priorStatus actions.Status
+func (_e *MockNotifier_Expecter) WorkflowJobCompleted(ctx, job, priorStatus any) *MockNotifier_WorkflowJobCompleted_Call {
+	return &MockNotifier_WorkflowJobCompleted_Call{Call: _e.mock.On("WorkflowJobCompleted", ctx, job, priorStatus)}
+}
+
+func (_c *MockNotifier_WorkflowJobCompleted_Call) Run(run func(ctx context.Context, job *actions.ActionRunJob, priorStatus actions.Status)) *MockNotifier_WorkflowJobCompleted_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *actions.ActionRunJob
+		if args[1] != nil {
+			arg1 = args[1].(*actions.ActionRunJob)
+		}
+		var arg2 actions.Status
+		if args[2] != nil {
+			arg2 = args[2].(actions.Status)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifier_WorkflowJobCompleted_Call) Return() *MockNotifier_WorkflowJobCompleted_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockNotifier_WorkflowJobCompleted_Call) RunAndReturn(run func(ctx context.Context, job *actions.ActionRunJob, priorStatus actions.Status)) *MockNotifier_WorkflowJobCompleted_Call {
+	_c.Run(run)
+	return _c
+}
+
+// WorkflowJobStatusChanged provides a mock function for the type MockNotifier
+func (_mock *MockNotifier) WorkflowJobStatusChanged(ctx context.Context, job *actions.ActionRunJob, priorStatus actions.Status) {
+	_mock.Called(ctx, job, priorStatus)
+	return
+}
+
+// MockNotifier_WorkflowJobStatusChanged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WorkflowJobStatusChanged'
+type MockNotifier_WorkflowJobStatusChanged_Call struct {
+	*mock.Call
+}
+
+// WorkflowJobStatusChanged is a helper method to define mock.On call
+//   - ctx context.Context
+//   - job *actions.ActionRunJob
+//   - priorStatus actions.Status
+func (_e *MockNotifier_Expecter) WorkflowJobStatusChanged(ctx, job, priorStatus any) *MockNotifier_WorkflowJobStatusChanged_Call {
+	return &MockNotifier_WorkflowJobStatusChanged_Call{Call: _e.mock.On("WorkflowJobStatusChanged", ctx, job, priorStatus)}
+}
+
+func (_c *MockNotifier_WorkflowJobStatusChanged_Call) Run(run func(ctx context.Context, job *actions.ActionRunJob, priorStatus actions.Status)) *MockNotifier_WorkflowJobStatusChanged_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *actions.ActionRunJob
+		if args[1] != nil {
+			arg1 = args[1].(*actions.ActionRunJob)
+		}
+		var arg2 actions.Status
+		if args[2] != nil {
+			arg2 = args[2].(actions.Status)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifier_WorkflowJobStatusChanged_Call) Return() *MockNotifier_WorkflowJobStatusChanged_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockNotifier_WorkflowJobStatusChanged_Call) RunAndReturn(run func(ctx context.Context, job *actions.ActionRunJob, priorStatus actions.Status)) *MockNotifier_WorkflowJobStatusChanged_Call {
+	_c.Run(run)
+	return _c
+}
+
+// WorkflowRunCompleted provides a mock function for the type MockNotifier
+func (_mock *MockNotifier) WorkflowRunCompleted(ctx context.Context, run *actions.ActionRun, priorStatus actions.Status) {
+	_mock.Called(ctx, run, priorStatus)
+	return
+}
+
+// MockNotifier_WorkflowRunCompleted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WorkflowRunCompleted'
+type MockNotifier_WorkflowRunCompleted_Call struct {
+	*mock.Call
+}
+
+// WorkflowRunCompleted is a helper method to define mock.On call
+//   - ctx context.Context
+//   - run *actions.ActionRun
+//   - priorStatus actions.Status
+func (_e *MockNotifier_Expecter) WorkflowRunCompleted(ctx, run, priorStatus any) *MockNotifier_WorkflowRunCompleted_Call {
+	return &MockNotifier_WorkflowRunCompleted_Call{Call: _e.mock.On("WorkflowRunCompleted", ctx, run, priorStatus)}
+}
+
+func (_c *MockNotifier_WorkflowRunCompleted_Call) Run(run func(ctx context.Context, run *actions.ActionRun, priorStatus actions.Status)) *MockNotifier_WorkflowRunCompleted_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *actions.ActionRun
+		if args[1] != nil {
+			arg1 = args[1].(*actions.ActionRun)
+		}
+		var arg2 actions.Status
+		if args[2] != nil {
+			arg2 = args[2].(actions.Status)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifier_WorkflowRunCompleted_Call) Return() *MockNotifier_WorkflowRunCompleted_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockNotifier_WorkflowRunCompleted_Call) RunAndReturn(run func(ctx context.Context, run *actions.ActionRun, priorStatus actions.Status)) *MockNotifier_WorkflowRunCompleted_Call {
+	_c.Run(run)
+	return _c
+}
+
+// WorkflowRunStatusChanged provides a mock function for the type MockNotifier
+func (_mock *MockNotifier) WorkflowRunStatusChanged(ctx context.Context, run *actions.ActionRun, priorStatus actions.Status) {
+	_mock.Called(ctx, run, priorStatus)
+	return
+}
+
+// MockNotifier_WorkflowRunStatusChanged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WorkflowRunStatusChanged'
+type MockNotifier_WorkflowRunStatusChanged_Call struct {
+	*mock.Call
+}
+
+// WorkflowRunStatusChanged is a helper method to define mock.On call
+//   - ctx context.Context
+//   - run *actions.ActionRun
+//   - priorStatus actions.Status
+func (_e *MockNotifier_Expecter) WorkflowRunStatusChanged(ctx, run, priorStatus any) *MockNotifier_WorkflowRunStatusChanged_Call {
+	return &MockNotifier_WorkflowRunStatusChanged_Call{Call: _e.mock.On("WorkflowRunStatusChanged", ctx, run, priorStatus)}
+}
+
+func (_c *MockNotifier_WorkflowRunStatusChanged_Call) Run(run func(ctx context.Context, run *actions.ActionRun, priorStatus actions.Status)) *MockNotifier_WorkflowRunStatusChanged_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *actions.ActionRun
+		if args[1] != nil {
+			arg1 = args[1].(*actions.ActionRun)
+		}
+		var arg2 actions.Status
+		if args[2] != nil {
+			arg2 = args[2].(actions.Status)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifier_WorkflowRunStatusChanged_Call) Return() *MockNotifier_WorkflowRunStatusChanged_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockNotifier_WorkflowRunStatusChanged_Call) RunAndReturn(run func(ctx context.Context, run *actions.ActionRun, priorStatus actions.Status)) *MockNotifier_WorkflowRunStatusChanged_Call {
 	_c.Run(run)
 	return _c
 }

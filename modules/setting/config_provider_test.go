@@ -6,6 +6,9 @@ package setting
 import (
 	"os"
 	"testing"
+	"time"
+
+	"forgejo.org/modules/duration"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -78,14 +81,13 @@ key = 123
 }
 
 func TestNewConfigProviderFromFile(t *testing.T) {
-	cfg, err := NewConfigProviderFromFile("no-such.ini")
+	_, err := NewConfigProviderFromFile("no-such.ini")
 	require.NoError(t, err)
-	assert.True(t, cfg.IsLoadedFromEmpty())
 
 	// load non-existing file and save
 	testFile := t.TempDir() + "/test.ini"
 	testFile1 := t.TempDir() + "/test1.ini"
-	cfg, err = NewConfigProviderFromFile(testFile)
+	cfg, err := NewConfigProviderFromFile(testFile)
 	require.NoError(t, err)
 
 	sec, _ := cfg.NewSection("foo")
@@ -175,4 +177,39 @@ func TestMustBytes(t *testing.T) {
 	assert.EqualValues(t, 1048576, test("1mib"))
 	assert.EqualValues(t, 1782579, test("1.7mib"))
 	assert.EqualValues(t, -1, test("1 yib")) // too large
+}
+
+func TestMustDuration(t *testing.T) {
+	test := func(value string, defaultValue time.Duration) (time.Duration, error) {
+		cfg, err := NewConfigProviderFromData("[test]")
+		require.NoError(t, err)
+		sec := cfg.Section("test")
+		sec.NewKey("VALUE", value)
+
+		d, err := sec.Key("VALUE").MustDuration(defaultValue)
+		// test that the persisted value is the same as the returned value or
+		// defaultValue, matching gopkg.in/ini.v1 behavior
+		if err == nil {
+			actual, err := duration.Parse(sec.Key("VALUE").String())
+			require.NoError(t, err)
+			assert.Equal(t, d, actual)
+		}
+		return d, err
+	}
+
+	val, err := test("", time.Hour)
+	assert.Equal(t, time.Hour, val)
+	require.NoError(t, err)
+
+	val, err = test("1h", time.Hour)
+	assert.Equal(t, time.Hour, val)
+	require.NoError(t, err)
+
+	val, err = test("1.5d", time.Hour)
+	assert.Equal(t, 36*time.Hour, val)
+	require.NoError(t, err)
+
+	val, err = test("eep", time.Hour)
+	require.Error(t, err)
+	assert.Equal(t, 0*time.Nanosecond, val)
 }

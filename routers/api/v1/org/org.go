@@ -249,10 +249,6 @@ func Create(ctx *context.APIContext) {
 	//   "422":
 	//     "$ref": "#/responses/validationError"
 	form := web.GetForm(ctx).(*api.CreateOrgOption)
-	if !ctx.Doer().CanCreateOrganization() {
-		ctx.Error(http.StatusForbidden, "Create organization not allowed", nil)
-		return
-	}
 
 	visibility := api.VisibleTypePublic
 	if form.Visibility != "" {
@@ -504,11 +500,12 @@ func ListOrgActivityFeeds(ctx *context.APIContext) {
 	listOptions := utils.GetListOptions(ctx)
 
 	opts := activities_model.GetFeedsOptions{
-		RequestedUser:  ctx.User(),
-		Actor:          ctx.Doer(),
-		IncludePrivate: includePrivate,
-		Date:           ctx.FormString("date"),
-		ListOptions:    listOptions,
+		RequestedUser:        ctx.User(),
+		Actor:                ctx.Doer(),
+		IncludePrivate:       includePrivate,
+		Date:                 ctx.FormString("date"),
+		ListOptions:          listOptions,
+		AuthorizationReducer: ctx.Reducer(),
 	}
 
 	feeds, count, err := activities_model.GetFeeds(ctx, opts)

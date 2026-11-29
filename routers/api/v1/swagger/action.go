@@ -56,6 +56,13 @@ type swaggerActionRunJob struct {
 	Body *api.ActionRunJob `json:"body"`
 }
 
+// ListActionWorkflowsResponse is a paginated-shaped list of a repository's workflows
+// swagger:response ListActionWorkflowsResponse
+type swaggerListActionWorkflowsResponse struct {
+	// in:body
+	Body *api.ListActionWorkflowsResponse `json:"body"`
+}
+
 // DispatchWorkflowRun is a Workflow Run after dispatching
 // swagger:response DispatchWorkflowRun
 type swaggerDispatchWorkflowRun struct {

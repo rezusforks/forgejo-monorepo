@@ -365,23 +365,7 @@ func (s *RepoService) ListActionWorkflows(ctx context.Context, owner string, rep
 	return &result, &Response{Response: resp}, nil
 }
 
-// RerunActionJob — Rerun a single job of a workflow run
-// POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun
-func (s *RepoService) RerunActionJob(ctx context.Context, owner string, repo string, jobId int64) (*Response, error) {
-	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/actions/jobs/%d/rerun", owner, repo, jobId))
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), nil)
-	if err != nil { return nil, fmt.Errorf("request: %w", err) }
-
-	resp, err := s.client.client.Do(req)
-	if err != nil { return nil, fmt.Errorf("do: %w", err) }
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 { return nil, handleError(resp) }
-
-	return &Response{Response: resp}, nil
-}
-
-// RerunActionRun — Rerun all jobs of a workflow run
+// RerunActionRun — Rerun a finished (succeeded, failed, cancelled or skipped) workflow run.
 // POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun
 func (s *RepoService) RerunActionRun(ctx context.Context, owner string, repo string, runId int64) (*Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/actions/runs/%d/rerun", owner, repo, runId))
@@ -1926,6 +1910,25 @@ func (s *RepoService) ListForks(ctx context.Context, owner string, repo string, 
 	return result, &Response{Response: resp}, nil
 }
 
+// LockIssue — Lock an issue
+// PUT /repos/{owner}/{repo}/issues/{index}/lock
+func (s *RepoService) LockIssue(ctx context.Context, owner string, repo string, index int64, body *IssueLockOption) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/issues/%d/lock", owner, repo, index))
+	bodyBytes, err := json.Marshal(body)
+	if err != nil { return nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
+}
+
 // MoveIssuePin — Moves the Pin to the given Position
 // PATCH /repos/{owner}/{repo}/issues/{index}/pin/{position}
 func (s *RepoService) MoveIssuePin(ctx context.Context, owner string, repo string, index int64, position int64) (*Response, error) {
@@ -2244,8 +2247,12 @@ func (s *RepoService) RepoCheckTeam(ctx context.Context, owner string, repo stri
 
 // RepoCompareDiff — Get commit comparison information
 // GET /repos/{owner}/{repo}/compare/{basehead}
-func (s *RepoService) RepoCompareDiff(ctx context.Context, owner string, repo string, basehead string) (*Compare, *Response, error) {
+func (s *RepoService) RepoCompareDiff(ctx context.Context, owner string, repo string, basehead string, verification bool, files bool) (*Compare, *Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/compare/%s", owner, repo, basehead))
+	qry := u.Query()
+	if verification != false { qry.Set("verification", fmt.Sprintf("%v", verification)) }
+	if files != false { qry.Set("files", fmt.Sprintf("%v", files)) }
+	u.RawQuery = qry.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
 
@@ -3309,11 +3316,14 @@ func (s *RepoService) RepoGetActionJob(ctx context.Context, owner string, repo s
 
 // RepoGetActionJobLogs — Download the plaintext logs of an action job
 // GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs
-func (s *RepoService) RepoGetActionJobLogs(ctx context.Context, owner string, repo string, jobId int64, attempt int64, step int) (string, *Response, error) {
+func (s *RepoService) RepoGetActionJobLogs(ctx context.Context, owner string, repo string, jobId int64, attempt int64, step int, q string, qi bool, format string) (string, *Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/actions/jobs/%d/logs", owner, repo, jobId))
 	qry := u.Query()
 	if attempt != 0 { qry.Set("attempt", fmt.Sprintf("%v", attempt)) }
 	if step != 0 { qry.Set("step", fmt.Sprintf("%v", step)) }
+	if q != "" { qry.Set("q", fmt.Sprintf("%v", q)) }
+	if qi != false { qry.Set("qi", fmt.Sprintf("%v", qi)) }
+	if format != "" { qry.Set("format", fmt.Sprintf("%v", format)) }
 	u.RawQuery = qry.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil { return "", nil, fmt.Errorf("request: %w", err) }
@@ -4812,6 +4822,22 @@ func (s *RepoService) RepoReplaceAllFlags(ctx context.Context, owner string, rep
 	return &Response{Response: resp}, nil
 }
 
+// RepoRerunActionJob — Rerun a completed workflow job and its dependent jobs
+// POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun
+func (s *RepoService) RepoRerunActionJob(ctx context.Context, owner string, repo string, jobId int64) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/actions/jobs/%d/rerun", owner, repo, jobId))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), nil)
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
+}
+
 // RepoSearch — Search for repositories
 // GET /repos/search
 func (s *RepoService) RepoSearch(ctx context.Context, q string, topic bool, includeDesc bool, uid int64, priorityOwnerId int64, teamId int64, starredBy int64, private bool, isPrivate bool, template bool, archived bool, mode string, exclusive bool, sort string, order string, page int, limit int) (*SearchResults, *Response, error) {
@@ -5192,6 +5218,22 @@ func (s *RepoService) RepoValidateIssueConfig(ctx context.Context, owner string,
 	var result IssueConfigValidation
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
 	return &result, &Response{Response: resp}, nil
+}
+
+// UnlockIssue — Unlock an issue
+// DELETE /repos/{owner}/{repo}/issues/{index}/lock
+func (s *RepoService) UnlockIssue(ctx context.Context, owner string, repo string, index int64) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/issues/%d/lock", owner, repo, index))
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
 }
 
 // UnpinIssue — Unpin an Issue

@@ -59,10 +59,31 @@ func TryInsertFile(ctx context.Context, pf *PackageFile) (*PackageFile, error) {
 	if has {
 		return existing, ErrDuplicatePackageFile
 	}
-	if _, err = e.Insert(pf); err != nil {
-		return nil, err
-	}
-	return pf, nil
+
+	err = db.WithTx(ctx, func(ctx context.Context) error {
+		if _, err = db.GetEngine(ctx).Insert(pf); err != nil {
+			return err
+		}
+
+		pv, err := GetVersionByID(ctx, pf.VersionID)
+		if err != nil {
+			return err
+		}
+
+		if pv.IsInternal {
+			// Don't calculate & update `total_size` on internal packages, because: (a) `total_size` is only used on the
+			// admin `/admin/packages` page for sorting, and internal packages aren't displayed there, and (b) internal
+			// package versions are used as internal data registeries or scratch storage which is often concurrently
+			// accessed by multiple uploads, and recalculating the size of the internal package will cause Error 1020
+			// (HY000) errors on MariaDB w/ innodb_snapshot_isolation because of the aggregate reads to records that are
+			// changing concurrently.
+			return nil
+		}
+
+		return pv.UpdateTotalSize(ctx)
+	})
+
+	return pf, err
 }
 
 // GetFilesByVersionID gets all files of a version
@@ -116,8 +137,28 @@ func GetFileForVersionByName(ctx context.Context, versionID int64, name, key str
 
 // DeleteFileByID deletes a file
 func DeleteFileByID(ctx context.Context, fileID int64) error {
-	_, err := db.GetEngine(ctx).ID(fileID).Delete(&PackageFile{})
-	return err
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		e := db.GetEngine(ctx)
+
+		pf := PackageFile{}
+		_, err := e.ID(fileID).Get(&pf)
+		if err != nil {
+			return err
+		}
+
+		pv := PackageVersion{}
+		_, err = e.ID(pf.VersionID).Get(&pv)
+		if err != nil {
+			return err
+		}
+
+		_, err = e.ID(fileID).Delete(&PackageFile{})
+		if err != nil {
+			return err
+		}
+
+		return pv.UpdateTotalSize(ctx)
+	})
 }
 
 // PackageFileSearchOptions are options for SearchXXX methods

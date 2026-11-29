@@ -6,6 +6,7 @@ package integration
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 
 	"github.com/gobwas/glob"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAPIAdminCreateAndDeleteSSHKey(t *testing.T) {
@@ -152,7 +154,8 @@ func TestAPIListUsers(t *testing.T) {
 	adminUsername := "user1"
 	token := getUserToken(t, adminUsername, auth_model.AccessTokenScopeReadAdmin)
 
-	req := NewRequest(t, "GET", "/api/v1/admin/users").
+	// There are more than 30 users, which is the deafult page size
+	req := NewRequest(t, "GET", "/api/v1/admin/users?limit=50").
 		AddTokenAuth(token)
 	resp := MakeRequest(t, req, http.StatusOK)
 	var users []api.User
@@ -182,7 +185,7 @@ func TestAPIListUsersNo2FA(t *testing.T) {
 	resp := MakeRequest(t, req, http.StatusOK)
 	total := resp.Header().Get("X-Total-Count")
 
-	numberOfUsers := "28"
+	numberOfUsers := "29"
 
 	assert.Equal(t, numberOfUsers, total)
 }
@@ -424,15 +427,29 @@ func TestAPICron(t *testing.T) {
 
 		token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeReadAdmin)
 
-		req := NewRequest(t, "GET", "/api/v1/admin/cron").
+		req := NewRequest(t, "GET", "/api/v1/admin/cron?page=1").
 			AddTokenAuth(token)
 		resp := MakeRequest(t, req, http.StatusOK)
 
-		assert.Equal(t, "30", resp.Header().Get("X-Total-Count"))
+		count, err := strconv.ParseInt(resp.Header().Get("X-Total-Count"), 10, 64)
+		require.NoError(t, err)
+		assert.Greater(t, count, int64(30)) // exact number doesn't matter, but at least 30 cron jobs today
 
 		var crons []api.Cron
 		DecodeJSON(t, resp, &crons)
-		assert.Len(t, crons, 30)
+		assert.Equal(t, len(crons), setting.API.DefaultPagingNum)
+
+		// Load 2nd page:
+		req = NewRequest(t, "GET", "/api/v1/admin/cron?page=2").
+			AddTokenAuth(token)
+		resp = MakeRequest(t, req, http.StatusOK)
+		countSecondReq, err := strconv.ParseInt(resp.Header().Get("X-Total-Count"), 10, 64)
+		require.NoError(t, err)
+		assert.Equal(t, count, countSecondReq)
+
+		crons = []api.Cron{}
+		DecodeJSON(t, resp, &crons)
+		assert.NotEmpty(t, crons)
 	})
 
 	t.Run("Execute", func(t *testing.T) {

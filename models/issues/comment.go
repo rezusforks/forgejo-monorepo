@@ -1424,7 +1424,8 @@ func DeleteComment(ctx context.Context, comment *Comment) error {
 		return err
 	}
 
-	return DeleteReaction(ctx, &ReactionOptions{CommentID: comment.ID})
+	_, err := DeleteReaction(ctx, &ReactionOptions{CommentID: comment.ID})
+	return err
 }
 
 // UpdateCommentsMigrationsByType updates comments' migrations information via given git service type and original id and poster id
@@ -1529,7 +1530,8 @@ func UpdateIssueNumCommentsBuilder(issueID int64) *builder.Builder {
 	subQuery := builder.Select("COUNT(*)").From("`comment`").Where(
 		builder.Eq{"issue_id": issueID}.And(
 			builder.In("`type`", ConversationCountedCommentType()),
-		))
+		),
+	)
 
 	return builder.Update(builder.Eq{"num_comments": subQuery}).
 		From("`issue`").Where(builder.Eq{"id": issueID})

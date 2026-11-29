@@ -207,23 +207,21 @@ func (s *AdminService) AdminCreateUser(ctx context.Context, body *CreateUserOpti
 
 // AdminCreateUserAccessToken — Create an access token for the specified user
 // POST /admin/users/{username}/tokens
-func (s *AdminService) AdminCreateUserAccessToken(ctx context.Context, username string, body *CreateAccessTokenOption) (*AccessToken, *Response, error) {
+func (s *AdminService) AdminCreateUserAccessToken(ctx context.Context, username string, body *CreateAccessTokenOption) (*Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/admin/users/%s/tokens", username))
 	bodyBytes, err := json.Marshal(body)
-	if err != nil { return nil, nil, fmt.Errorf("marshal: %w", err) }
+	if err != nil { return nil, fmt.Errorf("marshal: %w", err) }
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
 	req.Header.Set("Content-Type", "application/json")
-	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
 
 	resp, err := s.client.client.Do(req)
-	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
 	defer resp.Body.Close()
 
-	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
 
-	var result AccessToken
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
-	return &result, &Response{Response: resp}, nil
+	return &Response{Response: resp}, nil
 }
 
 // AdminCronList — List cron tasks

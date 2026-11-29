@@ -1,4 +1,138 @@
 {
+	"sync_fork.sync.button": "Sinkronizatu",
+	"sync_fork.branch_behind": {
+		"one": "Adar hau commit %[1]d atzerago dago %[2]s baino",
+		"other": "Adar hau %[1]d commit atzerago dago %[2]s baino"
+	},
+	"mirror_settings.direction.header": "Norabidea",
+	"mirror_settings.docs.summary": "Konfiguratu zure biltegia commit-ak, etiketak eta adarrak beste biltegi batekin automatikoki sinkronizatzeko.",
+	"mirror_settings.header": "Ispiluaren ezarpenak",
+	"mirror_settings.push_mirror.copy_public_key": "Kopiatu gako publikoa",
+	"mirror_settings.push_mirror.none_ssh": "Bat ere ez",
+	"mirror_settings.push_mirror.edit_sync_time": "Editatu ispiluaren sinkronizazio-tartea",
+	"mirror_settings.push_mirror.add": "Gehitu push ispilua",
+	"mirror_settings.push_mirror.remote_url": "Git urruneko biltegiaren URLa",
+	"mirror_settings.push_mirror.none": "Ez dago push ispilurik konfiguratuta",
+	"mirror_settings.last_update": "Azken eguneraketa",
+	"mirror_settings.direction.push": "Push",
+	"mirror_settings.direction.pull": "Pull",
+	"mirror_settings.pushed_repository": "Bidalitako biltegia",
+	"mirror_settings.mirrored_repository": "Ispilatutako biltegia",
+	"mirror_settings.docs.doc_link_pull_section": "dokumentazioaren \"Urruneko biltegi batetik hartzea\" atala.",
+	"mirror_settings.docs.doc_link_title": "Nola ispilatzen ditut biltegiak?",
+	"mirror_settings.docs.more_information_if_disabled": "Push eta pull ispiluei buruz gehiago jakin dezakezu hemen:",
+	"mirror_settings.docs.pull_mirror_instructions": "Pull ispilu bat konfiguratzeko, kontsultatu:",
+	"mirror_settings.docs.can_still_use": "Lehendik dauden ispiluak ezin badituzu aldatu edo berririk sortu, oraindik zure lehendik dagoen ispilua erabil dezakezu.",
+	"mirror_settings.docs.no_new_mirrors": "Zure biltegia beste biltegi batetik edo batera aldaketak ispilatzen ari da. Kontuan izan une honetan ezin duzula ispilu berririk sortu.",
+	"mirror_settings.docs.disabled_push_mirror.info": "Push ispiluak zure gunearen administratzaileak ezgaitu ditu.",
+	"mirror_settings.docs.disabled_push_mirror.pull_mirror_warning": "Une honetan, hau \"Migrazio berria\" menuan soilik egin daiteke. Informazio gehiagorako, kontsultatu:",
+	"mirror_settings.docs.disabled_push_mirror.instructions": "Konfiguratu zure proiektua commit-ak, etiketak eta adarrak beste biltegi batetik automatikoki hartzeko.",
+	"mirror_settings.docs.disabled_pull_mirror.instructions": "Konfiguratu zure proiektua commit-ak, etiketak eta adarrak beste biltegi batera automatikoki bidaltzeko. Pull ispiluak zure gunearen administratzaileak ezgaitu ditu.",
+	"repo.signing.wont_sign.not_signed_in": "Ez duzu saioa hasi.",
+	"repo.signing.wont_sign.approved": "Bateratzea ez da sinatuko PRa onartuta ez dagoelako.",
+	"repo.signing.wont_sign.commitssigned": "Bateratzea ez da sinatuko lotutako commit guztiak sinatuta ez daudelako.",
+	"repo.signing.wont_sign.headsigned": "Bateratzea ez da sinatuko buruko commit-a sinatuta ez dagoelako.",
+	"repo.signing.wont_sign.basesigned": "Bateratzea ez da sinatuko oinarrizko commit-a sinatuta ez dagoelako.",
+	"repo.signing.wont_sign.parentsigned": "Commit-a ez da sinatuko commit gurasoa sinatuta ez dagoelako.",
+	"repo.signing.wont_sign.twofa": "Bi faktoreko autentifikazioa gaituta izan behar duzu commit-ak sinatzeko.",
+	"repo.signing.wont_sign.pubkey": "Commit-a ez da sinatuko zure kontuarekin lotutako gako publikorik ez duzulako.",
+	"repo.signing.wont_sign.always": "Commit-ak beti sinatzen dira.",
+	"repo.signing.wont_sign.never": "Commit-ak inoiz ez dira sinatzen.",
+	"repo.signing.wont_sign.nokey": "Instantzia honek ez du commit hau sinatzeko gakorik.",
+	"repo.signing.wont_sign.error": "Akats bat egon da commit-a sinatu ote zitekeen egiaztatzean.",
+	"repo.signing.will_sign": "Commit hau \"%s\" gakoarekin sinatuko da.",
+	"milestone.filter_sort.least_issues": "Arazo gutxien",
+	"milestone.filter_sort.most_issues": "Arazo gehien",
+	"milestone.filter_sort.most_complete": "Gehien osatua",
+	"milestone.filter_sort.least_complete": "Gutxien osatua",
+	"milestone.filter_sort.latest_due_date": "Epemuga urrunena",
+	"milestone.filter_sort.earliest_due_data": "Epemuga hurbilena",
+	"milestone.filter_sort.name": "Izena",
+	"file_editor.preview_changes": "Aurreikusi aldaketak",
+	"file_editor.edit_file": "Editatu fitxategia",
+	"file_editor.upload_file": "Igo fitxategia",
+	"file_editor.new_file": "Fitxategi berria",
+	"file_editor.add_file": "Gehitu fitxategia",
+	"tag_protection.pattern.description": "Izen bakar bat edo glob eredu edo adierazpen erregular bat erabil dezakezu etiketa anitzekin bat egiteko. Irakurri gehiago <a target=\"_blank\" rel=\"noopener\" href=\"%s\">babestutako etiketen gidan</a>.",
+	"tag_protection.pattern.header": "Etiketaren eredua",
+	"tag_protection.allowed.noone": "Inor ez",
+	"tag_protection.allowed.teams": "Baimendutako taldeak",
+	"tag_protection.allowed.users": "Baimendutako erabiltzaileak",
+	"tag_protection.allowed.header": "Baimenduta",
+	"tag_protection.create": "Gehitu araua",
+	"tag_protection.none": "Ez dago babestutako etiketarik.",
+	"tag_protection.header": "Etiketa-babesa",
+	"quota.sizes.wiki": "Wikia",
+	"quota.sizes.assets.packages.all": "Paketeak",
+	"quota.sizes.assets.artifacts": "Artefaktuak",
+	"quota.sizes.assets.attachments.releases": "Argitalpenen eranskinak",
+	"quota.sizes.assets.attachments.issues": "Arazoen eranskinak",
+	"quota.sizes.assets.attachments.all": "Eranskinak",
+	"quota.sizes.assets.all": "Elementuak",
+	"quota.sizes.git.lfs": "Git LFS",
+	"quota.sizes.git.all": "Git edukia",
+	"quota.sizes.repos.private": "Biltegi pribatuak",
+	"quota.sizes.repos.public": "Biltegi publikoak",
+	"quota.sizes.repos.all": "Biltegiak",
+	"quota.sizes.all": "Guztia",
+	"counters.n_following": {
+		"one": "%d jarraitzen",
+		"other": "%d jarraitzen"
+	},
+	"counters.n_followers": {
+		"one": "Jarraitzaile %d",
+		"other": "%d jarraitzaile"
+	},
+	"user.public_activity.visibility_hint.self_private_profile": "Zure jarduera zuk eta instantziaren administratzaileek soilik ikus dezakete, zure profila pribatua delako. <a href=\"%s\">Konfiguratu</a>.",
+	"user.public_activity.visibility_hint.admin_private": "Jarduera hau ikusgai duzu administratzailea zarelako, baina erabiltzaileak pribatu izaten jarraitzea nahi du.",
+	"user.public_activity.visibility_hint.self_private": "Zure jarduera zuk eta instantziaren administratzaileek soilik ikus dezakete. <a href=\"%s\">Konfiguratu</a>.",
+	"user.public_activity.visibility_hint.admin_public": "Jarduera hau guztientzat ikusgai dago, baina administratzaile gisa leku pribatuetako elkarrekintzak ere ikus ditzakezu.",
+	"user.public_activity.visibility_hint.self_public": "Zure jarduera guztientzat ikusgai dago, leku pribatuetako elkarrekintzak izan ezik. <a href=\"%s\">Konfiguratu</a>.",
+	"review.resolved.hide": "Ezkutatu ebatziak",
+	"review.resolved.show": "Erakutsi ebatziak",
+	"review.outdated.hide": "Ezkutatu zaharkituak",
+	"review.outdated.show": "Erakutsi zaharkituak",
+	"search.sort.fewestforks": "Adar gutxien",
+	"search.sort.mostforks": "Adar gehien",
+	"search.sort.feweststars": "Izar gutxien",
+	"search.sort.moststars": "Izar gehien",
+	"issues.search.sort.farduedate": "Epemuga urrunena",
+	"issues.search.sort.nearduedate": "Epemuga hurbilena",
+	"issues.search.sort.leastcomment": "Iruzkin gutxien",
+	"issues.search.sort.mostcomment": "Iruzkin gehien",
+	"issues.search.sort.leastupdate": "Aspalditik eguneratu gabeak",
+	"issues.search.sort.recentupdate": "Duela gutxi eguneratuak",
+	"issues.search.sort.oldest": "Zaharrenak",
+	"issues.search.sort.latest": "Berrienak",
+	"issues.search.sort.relevance": "Garrantzia",
+	"issues.search.no_results.hint": "Saiatu bilaketa-iragazkiak doitzen.",
+	"issues.search.no_results.title": "Emaitzarik ez",
+	"issues.search.filter.reviewers": "Iragazi berrikuslea",
+	"issues.search.filter.labels": "Iragazi marka",
+	"issues.search.filter.projects": "Iragazi proiektua",
+	"issues.search.filter.milestones": "Iragazi mugarria",
+	"issues.search.filter.assignees": "Iragazi esleitua",
+	"user.visibility.private.tooltip": "Zu kide zaren erakundeetako kideek soilik ikus dezakete",
+	"user.visibility.private.title": "Pribatua",
+	"user.visibility.limited.tooltip": "Saioa hasita duten erabiltzaileek soilik ikus dezakete",
+	"user.visibility.limited.title": "Mugatua",
+	"user.visibility.public.tooltip": "Guztiek ikus dezakete",
+	"user.visibility.public.title": "Publikoa",
+	"mde.buttons.new_table.tooltip": "Gehitu taula",
+	"mde.buttons.unindent.tooltip": "Kendu itemen habiaratzea maila bat",
+	"mde.buttons.indent.tooltip": "Habiaratu itemak maila bat",
+	"mde.buttons.switch_to_legacy.tooltip": "Erabili editore zaharra horren ordez",
+	"mde.buttons.ref.tooltip": "Erreferentziatu arazo edo pull request bat",
+	"mde.buttons.mention.tooltip": "Aipatu erabiltzaile edo talde bat",
+	"mde.buttons.list.task.tooltip": "Gehitu zeregin-zerrenda",
+	"mde.buttons.list.ordered.tooltip": "Gehitu zenbakidun zerrenda",
+	"mde.buttons.list.unordered.tooltip": "Gehitu buletdun zerrenda",
+	"mde.buttons.link.tooltip": "Gehitu esteka bat",
+	"mde.buttons.code.tooltip": "Gehitu kodea",
+	"mde.buttons.quote.tooltip": "Aipatu testua",
+	"mde.buttons.italic.tooltip": "Gehitu testu etzana",
+	"mde.buttons.bold.tooltip": "Gehitu testu lodia",
+	"mde.buttons.heading.tooltip": "Gehitu izenburua",
 	"webauthn.error.timeout": "Zure gakoa irakurri aurretik denbora-muga gainditu da. Kargatu berriro orrialde hau eta saiatu berriro.",
 	"webauthn.error.empty": "Gako honetarako izen bat jarri behar duzu.",
 	"webauthn.error.duplicated": "Segurtasun-gakorik ez da onartzen eskaera honetarako. Mesedez, ziurtatu giltza ea dagoela erregistratuta.",
@@ -17,20 +151,85 @@
 	"home.explore_repos": "Arakatu biltegiak",
 	"home.explore_users": "Arakatu erabiltzaileak",
 	"home.explore_orgs": "Arakatu erakundeak",
+	"fork.n_forks": {
+		"one": "adar %s",
+		"other": "%s adar"
+	},
 	"stars.list.none": "Inork ez du biltegi hau izardundu.",
+	"stars.n_stars": {
+		"one": "izar %s",
+		"other": "%s izar"
+	},
 	"watch.list.none": "Inork ez du biltegi hau behatzen.",
+	"watch.n_watchers": {
+		"one": "behatzaile %s",
+		"other": "%s behatzaile"
+	},
 	"followers.incoming.list.self.none": "Inork ez du zure profila jarraitzen.",
 	"followers.incoming.list.none": "Inork ez du erabiltzaile hau jarraitzen.",
 	"followers.outgoing.list.self.none": "Ez duzu inor jarraitzen.",
 	"followers.outgoing.list.none": "%s-k ez du inor jarraitzen.",
 	"relativetime.now": "orain",
 	"relativetime.future": "etorkizunean",
+	"relativetime.mins": {
+		"one": "duela minutu %d",
+		"other": "duela %d minutu"
+	},
+	"relativetime.hours": {
+		"one": "duela ordu %d",
+		"other": "duela %d ordu"
+	},
+	"relativetime.days": {
+		"one": "duela egun %d",
+		"other": "duela %d egun"
+	},
+	"relativetime.weeks": {
+		"one": "duela aste %d",
+		"other": "duela %d aste"
+	},
+	"relativetime.months": {
+		"one": "duela hilabete %d",
+		"other": "duela %d hilabete"
+	},
+	"relativetime.years": {
+		"one": "duela urte %d",
+		"other": "duela %d urte"
+	},
+	"relativetime.duration.secs": {
+		"one": "segundo %d",
+		"other": "%d segundo"
+	},
+	"relativetime.duration.mins": {
+		"one": "minutu %d",
+		"other": "%d minutu"
+	},
+	"relativetime.duration.hours": {
+		"one": "ordu %d",
+		"other": "%d ordu"
+	},
+	"relativetime.duration.days": {
+		"one": "egun %d",
+		"other": "%d egun"
+	},
+	"relativetime.duration.weeks": {
+		"one": "aste %d",
+		"other": "%d aste"
+	},
+	"relativetime.duration.months": {
+		"one": "hilabete %d",
+		"other": "%d hilabete"
+	},
+	"relativetime.duration.years": {
+		"one": "urte %d",
+		"other": "%d urte"
+	},
 	"relativetime.1day": "atzo",
 	"relativetime.1week": "joan den astean",
 	"relativetime.1month": "joan den hilabetean",
 	"relativetime.1year": "joan den urtean",
 	"repo.files.caption": "Biltegiaren fitxategiak (azken commit-a lehenengo)",
 	"repo.files.filename": "Fitxategi-izena",
+	"repo.empty_commit_message": "Commit-mezua hutsik",
 	"repo.files.last_commit_message": "Azken commit-aren mezua",
 	"repo.files.last_commit_date": "Azken commit-aren data",
 	"repo.issues.filter_poster.hint": "Iragazi egilearen arabera",
@@ -39,6 +238,7 @@
 	"repo.issues.filter_mention.hint": "Iragazi aipatutako erabiltzailearen arabera",
 	"repo.issues.filter_modified.hint": "Iragazi azken aldaketa-dataren arabera",
 	"repo.issues.filter_sort.hint_with_placeholder": "Ordenatu honela: %s",
+	"repo.issues.context.copy_markdown": "Kopiatu Markdown-a",
 	"issues.updated": "%s eguneratua",
 	"issues.filters.labels.exclude": "Baztertu marka",
 	"issues.filters.labels.unexclude": "Kendu baztertzea",
@@ -57,6 +257,14 @@
 	"repo.pulls.poster_trust_revoke": "Baliogabetu",
 	"repo.pulls.poster_trust_revoke.tooltip": "Pull request honen egilea jada ez da konfiantzazkoa izango `pull_request` gertaera batek abiarazitako lanfluxuak exekutatzeko; exekuzio bakoitza eskuz onartu beharko da.",
 	"repo.pulls.already_merged": "Bateratzeak huts egin du: pull request hau jada bateratuta dago.",
+	"repo.pulls.merged_title_desc": {
+		"one": "commit %[1]d bateratu du <code>%[2]s</code>-tik <code>%[3]s</code>-ra %[4]s",
+		"other": "%[1]d commit bateratu ditu <code>%[2]s</code>-tik <code>%[3]s</code>-ra %[4]s"
+	},
+	"repo.pulls.title_desc": {
+		"one": "commit %[1]d bateratu nahi du <code>%[2]s</code>-tik <code id=\"%[4]s\">%[3]s</code>-ra",
+		"other": "%[1]d commit bateratu nahi ditu <code>%[2]s</code>-tik <code id=\"%[4]s\">%[3]s</code>-ra"
+	},
 	"repo.pulls.maintainers_can_edit": "Mantentzaileek pull request hau editatu dezakete.",
 	"repo.pulls.maintainers_cannot_edit": "Mantentzaileek ezin dute pull request hau editatu.",
 	"repo.form.cannot_create": "Biltegiak sortu ditzakezun eremu guztiek biltegi-mugara iritsi dute.",
@@ -87,7 +295,15 @@
 	"migrate.in_progress.labels": "Markak migratzen",
 	"migrate.in_progress.releases": "Argitalpenak migratzen",
 	"migrate.in_progress.issues": "Arazoak migratzen",
+	"migrate.in_progress.issues.progress": {
+		"one": "Arazo %[1]d migratu da",
+		"other": "%[1]d arazo migratu dira"
+	},
 	"migrate.in_progress.pulls": "Pull requestak migratzen",
+	"migrate.in_progress.pulls.progress": {
+		"one": "Pull request %[1]d migratu da",
+		"other": "%[1]d pull request migratu dira"
+	},
 	"migrate.cancel.title": "Bertan behera utzi migrazioa",
 	"migrate.cancel.confirmation": "Migrazio hau bertan behera utzi nahi duzu?",
 	"repo.issue_indexer.title": "Arazo-indexatzailea",
@@ -320,14 +536,6 @@
 	"moderation.submit_report": "Bidali salaketa",
 	"moderation.reporting_failed": "Ezin izan da abusu-salaketa berria bidali: %v",
 	"moderation.reported_thank_you": "Eskerrik asko zure salaketagatik. Administrazioari jakinarazi zaio.",
-	"mail.actions.successful_run_after_failure_subject": "%[1]s lanfluxua berreskuratu da %[2]s biltegian",
-	"mail.actions.not_successful_run_subject": "%[1]s lanfluxuak huts egin du %[2]s biltegian",
-	"mail.actions.successful_run_after_failure": "%[1]s lanfluxua berreskuratu da %[2]s biltegian",
-	"mail.actions.not_successful_run": "%[1]s lanfluxuak huts egin du %[2]s biltegian",
-	"mail.actions.run_info_cur_status": "Exekuzio honen egoera: %[1]s (%[2]s-tik eguneratu berri da)",
-	"mail.actions.run_info_previous_status": "Aurreko exekuzioaren egoera: %[1]s",
-	"mail.actions.run_info_sha": "Commit-a: %[1]s",
-	"mail.actions.run_info_trigger": "Abiarazteko arrazoia: %[1]s, honek: %[2]s",
 	"mail.issue.action.close_by_commit": "%[1]s-k %[2]s itxi du %[3]s commit-ean.",
 	"repo.diff.commit.next-short": "Hurr.",
 	"repo.diff.commit.previous-short": "Aur.",
@@ -341,7 +549,6 @@
 	"admin.dashboard.remove_resolved_reports": "Kendu ebatzitako txostenak",
 	"admin.dashboard.actions_action_user": "Baliogabetu Forgejo Actions-en konfiantza erabiltzaile inaktiboentzat",
 	"admin.dashboard.transfer_lingering_logs": "Transferitu amaitutako actions-lanen logak datu-basetik biltegiratzera",
-	"admin.dashboard.new_version_hint": "Forgejo %s erabilgarri dago orain, zuk %s exekutatzen ari zara. Xehetasun gehiagorako begiratu <a target=\"_blank\" rel=\"noreferrer\" href=\"%s\">bloga</a>.",
 	"admin.dashboard.statistic": "Laburpena",
 	"admin.dashboard.operations": "Mantentze-eragiketak",
 	"admin.dashboard.system_status": "Sistemaren egoera",
@@ -397,6 +604,7 @@
 	"admin.config.global_2fa_requirement.all": "Erabiltzaile guztiak",
 	"admin.config.global_2fa_requirement.admin": "Administratzaileak",
 	"settings.visibility.description": "Profilaren ikusgaitasunak beste batzuek zure biltegi ez-pribatuetara sartzeko duten aukerari eragiten dio. <a href=\"%s\" target=\"_blank\">Argibide gehiago</a>.",
+	"settings.profile.dotprofile.hint": "Profilaren pertsonalizazio aurreratua, egiaztapen-estekak barne, <code>%s</code> biltegiaren bidez lor daiteke. <a href=\"%s\" target=\"_blank\">Argibide gehiago</a>.",
 	"settings.twofa_unroll_unavailable": "Bi faktoreko autentifikazioa beharrezkoa da zure konturako eta ezin da ezgaitu.",
 	"settings.twofa_reenroll": "Berriz eman izena bi faktoreko autentifikazioan",
 	"settings.twofa_reenroll.description": "Eman berriz izena zure bi faktoreko autentifikazioan",
@@ -404,6 +612,10 @@
 	"settings.specific_repo_access": "Biltegirako sarbidea",
 	"settings.new_access_token": "Sarbide-token berria",
 	"settings.permissions_access_specific_repositories": "Zehaztutako biltegiak",
+	"settings.access_token.selected_repositories": {
+		"one": "Aukeratutako biltegia (%d)",
+		"other": "Aukeratutako biltegiak (%d)"
+	},
 	"settings.access_token.available_repositories": "Biltegi erabilgarriak",
 	"settings.access_token.no_repositories_selected": "Ez da biltegirik aukeratu.",
 	"settings.access_token.no_repositories_found": "Ez da biltegirik aurkitu.",
@@ -476,6 +688,10 @@
 	"migrate.pagure.private_issues.description": "Eginbide hau zure Pagure proiektuko arazo pribatuak soilik dituen bigarren biltegi bat sortzeko diseinatuta dago, artxibatzeko helburuz. Lehenik, egin migrazio arrunt bat (tokenik gabe) eduki publiko guztia inportatzeko. Ondoren, gorde beharreko arazo pribaturik badituzu, sortu biltegi bereizi bat token-aukera hau erabiliz arazo pribatu horiek artxibatzeko.",
 	"migrate.pagure.private_issues.warning": "Ziurtatu goiko biltegiaren ikusgaitasuna Pribatua gisa ezartzen duzula, API gakoa arazo pribatuak inportatzeko erabiltzen ari bazara. Honek eduki pribatua nahi gabe biltegi publiko batean agertzea saihesten du.",
 	"migrate.pagure.token.placeholder": "Arazo pribatuen artxiboa sortzeko soilik",
+	"release.n_downloads": {
+		"one": "deskarga %s",
+		"other": "%s deskarga"
+	},
 	"gpg.default_key": "Gako lehenetsiarekin sinatuta",
 	"gpg.error.extract_sign": "Ezin izan da sinadura atera",
 	"gpg.error.generate_hash": "Ezin izan da commit-aren hasha sortu",
@@ -508,6 +724,22 @@
 	"munits.data.tib": "TiB",
 	"munits.data.pib": "PiB",
 	"munits.data.eib": "EiB",
+	"counters.n_commits": {
+		"one": "commit %s",
+		"other": "%s commit"
+	},
+	"counters.n_branches": {
+		"one": "adar %s",
+		"other": "%s adar"
+	},
+	"counters.n_tags": {
+		"one": "etiketa %s",
+		"other": "%s etiketa"
+	},
+	"counters.n_releases": {
+		"one": "argitalpen %s",
+		"other": "%s argitalpen"
+	},
 	"packages.title": "Paketeak",
 	"packages.empty": "Oraindik ez dago paketerik.",
 	"packages.empty.documentation": "Pakete-erregistroari buruzko informazio gehiagorako, ikusi <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"%s\">dokumentazioa</a>.",
@@ -581,6 +813,7 @@
 	"packages.container.labels": "Etiketak",
 	"packages.container.labels.key": "Gakoa",
 	"packages.container.labels.value": "Balioa",
+	"packages.container.annotations": "Anotazioak",
 	"packages.cran.registry": "Konfiguratu erregistro hau zure <code>Rprofile.site</code> fitxategian:",
 	"packages.debian.registry.info": "Aukeratu $distribution eta $component beheko zerrendatik.",
 	"packages.debian.repository.distributions": "Banaketak",
@@ -825,6 +1058,14 @@
 	"actions.secrets.mutation.failure_message": "Ezin izan da \"%s\" sekretua eguneratu.",
 	"actions.secrets.mutation.name_description": "Sekretu baten izenak letrak, zenbakiak eta azpimarrak soilik izan ditzake. Ezin da FORGEJO_, GITEA_, GITHUB_ edo zenbaki batekin hasi. Forgejok automatikoki maiuskulaz jarriko du.",
 	"actions.secrets.mutation.value_description": "Uneko balioa ez da erakutsiko. Utzi eremua hutsik aldatu nahi ez baduzu. Karaktere bereziak mantendu egiten dira. CRLF (Windows estiloko lerro-jauziak) automatikoki LF bihurtzen da. Kodetu balioa Base64 erabiliz lerro-jauziak mantendu nahi badira.",
+	"pulse.n_active_issues": {
+		"one": "arazo aktibo %s",
+		"other": "%s arazo aktibo"
+	},
+	"pulse.n_active_prs": {
+		"one": "pull request aktibo %s",
+		"other": "%s pull request aktibo"
+	},
 	"teams.add_all_repos.modal.header": "Gehitu biltegi guztiak",
 	"teams.remove_all_repos.modal.header": "Kendu biltegi guztiak",
 	"members.add_member": "Gehitu kidea",
@@ -863,5 +1104,6 @@
 	"form.RunnerName": "Izena",
 	"form.website.valid_url_schemes": "Baimendutako URL eskemak: %s",
 	"graphs.recent_commits.title": "Azken urteko commit kopurua",
-	"graphs.code_frequency.title": "{0}-ren historian zeharreko kode-maiztasuna"
+	"graphs.code_frequency.title": "{0}-ren historian zeharreko kode-maiztasuna",
+	"auth.signup.username.prefix.info": "(%s) aurrizkia zure erabiltzaile-izenera lehenitseko da eta ezin da aldatu."
 }

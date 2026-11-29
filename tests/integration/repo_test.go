@@ -19,6 +19,7 @@ import (
 
 	auth_model "forgejo.org/models/auth"
 	"forgejo.org/models/db"
+	"forgejo.org/models/organization"
 	repo_model "forgejo.org/models/repo"
 	unit_model "forgejo.org/models/unit"
 	"forgejo.org/models/unittest"
@@ -374,65 +375,105 @@ func TestViewFileInRepoRSSFeed(t *testing.T) {
 	})
 }
 
-// TestBlameFileInRepo repo description, topics and summary should not be displayed when running blame on a file
 func TestBlameFileInRepo(t *testing.T) {
-	defer tests.PrepareTestEnv(t)()
-
-	session := loginUser(t, "user2")
-
-	t.Run("Assert", func(t *testing.T) {
-		defer tests.PrintCurrentTest(t)()
-
-		req := NewRequest(t, "GET", "/user2/repo1/blame/branch/master/README.md")
-		resp := session.MakeRequest(t, req, http.StatusOK)
-
-		htmlDoc := NewHTMLParser(t, resp.Body)
-		description := htmlDoc.doc.Find("#repo-desc")
-		repoTopics := htmlDoc.doc.Find("#repo-topics")
-		repoSummary := htmlDoc.doc.Find(".repository-summary")
-
-		assert.Equal(t, 0, description.Length())
-		assert.Equal(t, 0, repoTopics.Length())
-		assert.Equal(t, 0, repoSummary.Length())
-	})
-
-	t.Run("File size", func(t *testing.T) {
-		defer tests.PrintCurrentTest(t)()
-
-		repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
-		gitRepo, err := git.OpenRepository(git.DefaultContext, repo.RepoPath())
-		require.NoError(t, err)
-		defer gitRepo.Close()
-
-		commit, err := gitRepo.GetCommit("HEAD")
-		require.NoError(t, err)
-
-		blob, err := commit.GetBlobByPath("README.md")
-		require.NoError(t, err)
-
-		fileSize := blob.Size()
-		require.NotZero(t, fileSize)
-
-		t.Run("Above maximum", func(t *testing.T) {
+	onApplicationRun(t, func(t *testing.T, u *url.URL) {
+		t.Run("Assert", func(t *testing.T) {
+			// TestBlameFileInRepo repo description, topics and summary should not be displayed when running blame on a file
 			defer tests.PrintCurrentTest(t)()
-			defer test.MockVariableValue(&setting.UI.MaxDisplayFileSize, fileSize)()
 
-			req := NewRequest(t, "GET", "/user2/repo1/blame/branch/master/README.md")
-			resp := session.MakeRequest(t, req, http.StatusOK)
+			repo := forgery.CreateRepository(t, nil, &forgery.CreateRepositoryOptions{
+				Files: forgery.MapFS{
+					"README.md": forgery.MapFile("hello, world"),
+				},
+			})
+
+			req := NewRequest(t, "GET", fmt.Sprintf("/%s/blame/branch/main/README.md", repo.FullName()))
+			resp := MakeRequest(t, req, http.StatusOK)
 
 			htmlDoc := NewHTMLParser(t, resp.Body)
-			assert.Contains(t, htmlDoc.Find(".code-view").Text(), translation.NewLocale("en-US").Tr("repo.file_too_large"))
+			description := htmlDoc.doc.Find("#repo-desc")
+			repoTopics := htmlDoc.doc.Find("#repo-topics")
+			repoSummary := htmlDoc.doc.Find(".repository-summary")
+
+			assert.Equal(t, 0, description.Length())
+			assert.Equal(t, 0, repoTopics.Length())
+			assert.Equal(t, 0, repoSummary.Length())
 		})
 
-		t.Run("Under maximum", func(t *testing.T) {
+		t.Run("File size", func(t *testing.T) {
 			defer tests.PrintCurrentTest(t)()
-			defer test.MockVariableValue(&setting.UI.MaxDisplayFileSize, fileSize+1)()
 
-			req := NewRequest(t, "GET", "/user2/repo1/blame/branch/master/README.md")
-			resp := session.MakeRequest(t, req, http.StatusOK)
+			content := "hello, world"
+			fileSize := int64(len(content))
+			repo := forgery.CreateRepository(t, nil, &forgery.CreateRepositoryOptions{
+				Files: forgery.MapFS{
+					"README.md": forgery.MapFile(content),
+				},
+			})
+
+			t.Run("Above maximum", func(t *testing.T) {
+				defer tests.PrintCurrentTest(t)()
+				defer test.MockVariableValue(&setting.UI.MaxDisplayFileSize, fileSize)()
+
+				req := NewRequest(t, "GET", fmt.Sprintf("/%s/blame/branch/main/README.md", repo.FullName()))
+				resp := MakeRequest(t, req, http.StatusOK)
+
+				htmlDoc := NewHTMLParser(t, resp.Body)
+				assert.Contains(t, htmlDoc.Find(".code-view").Text(), translation.NewLocale("en-US").Tr("repo.file_too_large"))
+			})
+
+			t.Run("Under maximum", func(t *testing.T) {
+				defer tests.PrintCurrentTest(t)()
+				defer test.MockVariableValue(&setting.UI.MaxDisplayFileSize, fileSize+1)()
+
+				req := NewRequest(t, "GET", fmt.Sprintf("/%s/blame/branch/main/README.md", repo.FullName()))
+				resp := MakeRequest(t, req, http.StatusOK)
+
+				htmlDoc := NewHTMLParser(t, resp.Body)
+				assert.NotContains(t, htmlDoc.Find(".code-view").Text(), translation.NewLocale("en-US").Tr("repo.file_too_large"))
+			})
+		})
+
+		t.Run("Commit with empty message", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+			user := forgery.CreateUser(t, nil)
+			twolines := "line1\nline2\n"
+			repo := forgery.CreateRepository(t, user, &forgery.CreateRepositoryOptions{
+				Files: forgery.MapFS{
+					"README.md": forgery.MapFile(twolines),
+				},
+			})
+
+			dstPath := t.TempDir()
+			uClone := *u
+			uClone.Path = repo.FullName()
+			uClone.User = url.UserPassword(user.Name, userPassword)
+			t.Run("Clone", doGitClone(dstPath, &uClone))
+			threelines := twolines + "line3\n"
+			require.NoError(t, os.WriteFile(path.Join(dstPath, "README.md"), []byte(threelines), 0o666))
+			_, _, err := git.NewCommand(git.DefaultContext, "add", "README.md").RunStdString(&git.RunOpts{Dir: dstPath})
+			require.NoError(t, err)
+			_, _, err = git.NewCommand(git.DefaultContext, "commit", "--allow-empty-message", "-m", "").RunStdString(&git.RunOpts{Dir: dstPath})
+			require.NoError(t, err)
+			_, _, err = git.NewCommand(git.DefaultContext, "push").RunStdString(&git.RunOpts{Dir: dstPath})
+			require.NoError(t, err)
+
+			req := NewRequest(t, "GET", fmt.Sprintf("/%s/blame/branch/main/README.md", repo.FullName()))
+			resp := MakeRequest(t, req, http.StatusOK)
 
 			htmlDoc := NewHTMLParser(t, resp.Body)
-			assert.NotContains(t, htmlDoc.Find(".code-view").Text(), translation.NewLocale("en-US").Tr("repo.file_too_large"))
+			for i, expected := range []struct {
+				content string
+				message string
+			}{
+				{"line1", "init"},                 // first commit message
+				{"line2", ""},                     // first commit message is not repeated
+				{"line3", "Empty commit message"}, // second commit message
+			} {
+				row := htmlDoc.Find(fmt.Sprintf("table tbody tr:nth-child(%d)", i+1))
+				assert.Equal(t, expected.message, strings.TrimSpace(row.Find(".lines-commit .blame-message a").Text()))
+				assert.Equal(t, expected.content, strings.TrimSpace(row.Find(".lines-code").Text()))
+			}
 		})
 	})
 }
@@ -579,7 +620,7 @@ func TestRenamedFileHistory(t *testing.T) {
 
 			renameNotice := htmlDoc.doc.Find(".ui.bottom.attached.header")
 			assert.Equal(t, 1, renameNotice.Length())
-			assert.Contains(t, renameNotice.Text(), "Renamed from licnse (Browse further)")
+			assert.Contains(t, renameNotice.Text(), "Renamed from licnse (Previous history)")
 
 			oldFileHistoryLink, ok := renameNotice.Find("a").Attr("href")
 			assert.True(t, ok)
@@ -596,7 +637,7 @@ func TestRenamedFileHistory(t *testing.T) {
 			resp = MakeRequest(t, NewRequest(t, "GET", "/user2/repo59/commits/branch/master/license?page=2"), http.StatusOK)
 			page2 := NewHTMLParser(t, resp.Body)
 
-			// Browse further is only shown on 2nd page
+			// Show previous history link is only shown on 2nd page
 			browseFurtherSel := ".ui.bottom.attached.header a[href='/user2/repo59/commits/commit/80b83c5c8220c3aa3906e081f202a2a7563ec879/licnse']"
 			page1.AssertElement(t, browseFurtherSel, false)
 			page2.AssertElement(t, browseFurtherSel, true)
@@ -662,7 +703,7 @@ func TestRenamedFileHistory(t *testing.T) {
 
 			renameNotice := htmlDoc.doc.Find(".ui.bottom.attached.header")
 			assert.Equal(t, 1, renameNotice.Length())
-			assert.Contains(t, renameNotice.Text(), "Renamed from #beep (Browse further)")
+			assert.Contains(t, renameNotice.Text(), "Renamed from #beep (Previous history)")
 
 			oldFileHistoryLink, ok := renameNotice.Find("a").Attr("href")
 			assert.True(t, ok)
@@ -1346,4 +1387,69 @@ git commit -m "first commit"
 git remote add origin http://localhost/user2/%s.git
 git push -u origin main`, init, repo.Name), portMatcher.ReplaceAllString(htmlDoc.Find(".empty-repo-guide code").First().Text(), "localhost"))
 	})
+}
+
+func TestViewRepoSize(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+
+	checkSizeSpanOfRepo := func(repo string, t *testing.T) string {
+		req := NewRequest(t, "GET", repo)
+		resp := MakeRequest(t, req, http.StatusOK)
+
+		htmlDoc := NewHTMLParser(t, resp.Body)
+		sizeSpan := htmlDoc.doc.Find("span[data-test-name='repo-size']")
+		require.NotNil(t, sizeSpan)
+
+		attr, exists := sizeSpan.Attr("data-tooltip-content")
+		assert.True(t, exists)
+		return attr
+	}
+
+	t.Run("LFS enabled", func(t *testing.T) {
+		defer test.MockVariableValue(&setting.LFS.StartServer, true)()
+
+		t.Run("LFS-less repo", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+			attr := checkSizeSpanOfRepo("/user2/repo1", t)
+			assert.Equal(t, "git: 6.3 KiB, lfs: 0 B", attr)
+		})
+
+		t.Run("LFS repo", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+			attr := checkSizeSpanOfRepo("/user2/lfs", t)
+			assert.Equal(t, "git: 10 B, lfs: 1 B", attr)
+		})
+	})
+
+	t.Run("LFS disabled", func(t *testing.T) {
+		defer test.MockVariableValue(&setting.LFS.StartServer, false)()
+
+		t.Run("LFS-less repo", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+			attr := checkSizeSpanOfRepo("/user2/repo1", t)
+			assert.Equal(t, "git: 6.3 KiB", attr)
+		})
+
+		t.Run("LFS repo", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+			attr := checkSizeSpanOfRepo("/user2/lfs", t)
+			assert.Equal(t, "git: 10 B, lfs: 1 B", attr)
+		})
+	})
+}
+
+func TestRepoFindFilesRequiresCodeRead(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+
+	// user15 is a member of the team test_team (id=7), which has only write-issue access in the org org3.  This team
+	// has limited access to repos, so we need to add a private repo to its access list:
+	unittest.AssertSuccessfulInsert(t, &organization.TeamRepo{OrgID: 3, TeamID: 7, RepoID: 3})
+	session := loginUser(t, "user15")
+
+	// Verify that we can access the private repo's issues page, as the team has issue access:
+	session.MakeRequest(t, NewRequest(t, "GET", "/org3/repo3/issues"), http.StatusOK)
+
+	// Verify that we can't access /find and the related /tree-list endpoints because the team doesn't have code access:
+	session.MakeRequest(t, NewRequest(t, "GET", "/org3/repo3/find/branch/master"), http.StatusNotFound)
+	session.MakeRequest(t, NewRequest(t, "GET", "/org3/repo3/tree-list/branch/master"), http.StatusNotFound)
 }

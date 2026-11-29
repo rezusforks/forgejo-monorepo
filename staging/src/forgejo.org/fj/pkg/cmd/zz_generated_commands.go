@@ -425,10 +425,8 @@ actions, etc.) instead.`,
 			if e := json.Unmarshal([]byte(admincreateuseraccesstoken_body), &bodyVal); e != nil {
 				return fmt.Errorf("flag --body: expected a JSON object for forgejo.CreateAccessTokenOption: %w", e)
 			}
-			res, _, err := cli.Admin.AdminCreateUserAccessToken(context.Background(), admincreateuseraccesstoken_username, &bodyVal)
+			_, err := cli.Admin.AdminCreateUserAccessToken(context.Background(), admincreateuseraccesstoken_username, &bodyVal)
 			if err != nil { return err }
-			j, _ := json.MarshalIndent(res, "", "  ")
-			fmt.Println(string(j))
 			return nil
 		}
 		_ = mc.MarkFlagRequired("username")
@@ -2207,10 +2205,8 @@ actions, etc.) instead.`,
 			if e := json.Unmarshal([]byte(usercreateoauth2application_body), &bodyVal); e != nil {
 				return fmt.Errorf("flag --body: expected a JSON object for forgejo.CreateOAuth2ApplicationOptions: %w", e)
 			}
-			res, _, err := cli.Misc.UserCreateOAuth2Application(context.Background(), &bodyVal)
+			_, err := cli.Misc.UserCreateOAuth2Application(context.Background(), &bodyVal)
 			if err != nil { return err }
-			j, _ := json.MarshalIndent(res, "", "  ")
-			fmt.Println(string(j))
 			return nil
 		}
 		svcCmd.AddCommand(mc)
@@ -2697,10 +2693,8 @@ actions, etc.) instead.`,
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
-			res, _, err := cli.Misc.UserGetOAuth2Application(context.Background(), usergetoauth2application_id)
+			_, err := cli.Misc.UserGetOAuth2Application(context.Background(), usergetoauth2application_id)
 			if err != nil { return err }
-			j, _ := json.MarshalIndent(res, "", "  ")
-			fmt.Println(string(j))
 			return nil
 		}
 		_ = mc.MarkFlagRequired("id")
@@ -2761,6 +2755,25 @@ actions, etc.) instead.`,
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
 			res, _, err := cli.Misc.UserGetStopWatches(context.Background(), usergetstopwatches_page, usergetstopwatches_limit)
+			if err != nil { return err }
+			if res != nil {
+				j, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Println(string(j))
+			}
+			return nil
+		}
+		svcCmd.AddCommand(mc)
+		}
+		{ // GET /user/actions/secrets -> Misc.UserListActionsSecrets
+		mc := &cobra.Command{Use: "user-list-actions-secrets", Short: "List actions secrets of the current user"}
+		var userlistactionssecrets_page int
+		mc.Flags().IntVar(&userlistactionssecrets_page, "page", 0, "page")
+		var userlistactionssecrets_limit int
+		mc.Flags().IntVar(&userlistactionssecrets_limit, "limit", 0, "limit")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Misc.UserListActionsSecrets(context.Background(), userlistactionssecrets_page, userlistactionssecrets_limit)
 			if err != nil { return err }
 			if res != nil {
 				j, _ := json.MarshalIndent(res, "", "  ")
@@ -2954,10 +2967,8 @@ actions, etc.) instead.`,
 			if e := json.Unmarshal([]byte(userupdateoauth2application_body), &bodyVal); e != nil {
 				return fmt.Errorf("flag --body: expected a JSON object for forgejo.CreateOAuth2ApplicationOptions: %w", e)
 			}
-			res, _, err := cli.Misc.UserUpdateOAuth2Application(context.Background(), userupdateoauth2application_id, &bodyVal)
+			_, err := cli.Misc.UserUpdateOAuth2Application(context.Background(), userupdateoauth2application_id, &bodyVal)
 			if err != nil { return err }
-			j, _ := json.MarshalIndent(res, "", "  ")
-			fmt.Println(string(j))
 			return nil
 		}
 		_ = mc.MarkFlagRequired("id")
@@ -4571,28 +4582,8 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("repo")
 		svcCmd.AddCommand(mc)
 		}
-		{ // POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun -> Repo.RerunActionJob
-		mc := &cobra.Command{Use: "rerun-action-job", Short: "Rerun a single job of a workflow run"}
-		var rerunactionjob_owner string
-		mc.Flags().StringVar(&rerunactionjob_owner, "owner", "", "owner")
-		var rerunactionjob_repo string
-		mc.Flags().StringVar(&rerunactionjob_repo, "repo", "", "repo")
-		var rerunactionjob_jobId int64
-		mc.Flags().Int64Var(&rerunactionjob_jobId, "job-id", 0, "job-id")
-		mc.RunE = func(cmd *cobra.Command, args []string) error {
-			cli, e := resolveHostClient(cmd, "")
-			if e != nil { return e }
-			_, err := cli.Repo.RerunActionJob(context.Background(), rerunactionjob_owner, rerunactionjob_repo, rerunactionjob_jobId)
-			if err != nil { return err }
-			return nil
-		}
-		_ = mc.MarkFlagRequired("owner")
-		_ = mc.MarkFlagRequired("repo")
-		_ = mc.MarkFlagRequired("job-id")
-		svcCmd.AddCommand(mc)
-		}
 		{ // POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun -> Repo.RerunActionRun
-		mc := &cobra.Command{Use: "rerun-action-run", Short: "Rerun all jobs of a workflow run"}
+		mc := &cobra.Command{Use: "rerun-action-run", Short: "Rerun a finished (succeeded, failed, cancelled or skipped) workflow run."}
 		var rerunactionrun_owner string
 		mc.Flags().StringVar(&rerunactionrun_owner, "owner", "", "owner")
 		var rerunactionrun_repo string
@@ -6627,6 +6618,32 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("repo")
 		svcCmd.AddCommand(mc)
 		}
+		{ // PUT /repos/{owner}/{repo}/issues/{index}/lock -> Repo.LockIssue
+		mc := &cobra.Command{Use: "lock-issue", Short: "Lock an issue"}
+		var lockissue_owner string
+		mc.Flags().StringVar(&lockissue_owner, "owner", "", "owner")
+		var lockissue_repo string
+		mc.Flags().StringVar(&lockissue_repo, "repo", "", "repo")
+		var lockissue_index int64
+		mc.Flags().Int64Var(&lockissue_index, "index", 0, "index")
+		var lockissue_body string
+		mc.Flags().StringVar(&lockissue_body, "body", "", "body")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.IssueLockOption
+			if e := json.Unmarshal([]byte(lockissue_body), &bodyVal); e != nil {
+				return fmt.Errorf("flag --body: expected a JSON object for forgejo.IssueLockOption: %w", e)
+			}
+			_, err := cli.Repo.LockIssue(context.Background(), lockissue_owner, lockissue_repo, lockissue_index, &bodyVal)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("owner")
+		_ = mc.MarkFlagRequired("repo")
+		_ = mc.MarkFlagRequired("index")
+		svcCmd.AddCommand(mc)
+		}
 		{ // PATCH /repos/{owner}/{repo}/issues/{index}/pin/{position} -> Repo.MoveIssuePin
 		mc := &cobra.Command{Use: "move-issue-pin", Short: "Moves the Pin to the given Position"}
 		var moveissuepin_owner string
@@ -7025,10 +7042,14 @@ actions, etc.) instead.`,
 		mc.Flags().StringVar(&repocomparediff_repo, "repo", "", "repo")
 		var repocomparediff_basehead string
 		mc.Flags().StringVar(&repocomparediff_basehead, "basehead", "", "basehead")
+		var repocomparediff_verification bool
+		mc.Flags().BoolVar(&repocomparediff_verification, "verification", false, "verification")
+		var repocomparediff_files bool
+		mc.Flags().BoolVar(&repocomparediff_files, "files", false, "files")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
-			res, _, err := cli.Repo.RepoCompareDiff(context.Background(), repocomparediff_owner, repocomparediff_repo, repocomparediff_basehead)
+			res, _, err := cli.Repo.RepoCompareDiff(context.Background(), repocomparediff_owner, repocomparediff_repo, repocomparediff_basehead, repocomparediff_verification, repocomparediff_files)
 			if err != nil { return err }
 			j, _ := json.MarshalIndent(res, "", "  ")
 			fmt.Println(string(j))
@@ -8436,10 +8457,16 @@ actions, etc.) instead.`,
 		mc.Flags().Int64Var(&repogetactionjoblogs_attempt, "attempt", 0, "attempt")
 		var repogetactionjoblogs_step int
 		mc.Flags().IntVar(&repogetactionjoblogs_step, "step", 0, "step")
+		var repogetactionjoblogs_q string
+		mc.Flags().StringVar(&repogetactionjoblogs_q, "q", "", "q")
+		var repogetactionjoblogs_qi bool
+		mc.Flags().BoolVar(&repogetactionjoblogs_qi, "qi", false, "qi")
+		var repogetactionjoblogs_format string
+		mc.Flags().StringVar(&repogetactionjoblogs_format, "format", "", "format")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
-			res, _, err := cli.Repo.RepoGetActionJobLogs(context.Background(), repogetactionjoblogs_owner, repogetactionjoblogs_repo, repogetactionjoblogs_jobId, repogetactionjoblogs_attempt, repogetactionjoblogs_step)
+			res, _, err := cli.Repo.RepoGetActionJobLogs(context.Background(), repogetactionjoblogs_owner, repogetactionjoblogs_repo, repogetactionjoblogs_jobId, repogetactionjoblogs_attempt, repogetactionjoblogs_step, repogetactionjoblogs_q, repogetactionjoblogs_qi, repogetactionjoblogs_format)
 			if err != nil { return err }
 			j, _ := json.MarshalIndent(res, "", "  ")
 			fmt.Println(string(j))
@@ -10240,6 +10267,26 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("repo")
 		svcCmd.AddCommand(mc)
 		}
+		{ // POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun -> Repo.RepoRerunActionJob
+		mc := &cobra.Command{Use: "rerun-action-job", Short: "Rerun a completed workflow job and its dependent jobs"}
+		var reporerunactionjob_owner string
+		mc.Flags().StringVar(&reporerunactionjob_owner, "owner", "", "owner")
+		var reporerunactionjob_repo string
+		mc.Flags().StringVar(&reporerunactionjob_repo, "repo", "", "repo")
+		var reporerunactionjob_jobId int64
+		mc.Flags().Int64Var(&reporerunactionjob_jobId, "job-id", 0, "job-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			_, err := cli.Repo.RepoRerunActionJob(context.Background(), reporerunactionjob_owner, reporerunactionjob_repo, reporerunactionjob_jobId)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("owner")
+		_ = mc.MarkFlagRequired("repo")
+		_ = mc.MarkFlagRequired("job-id")
+		svcCmd.AddCommand(mc)
+		}
 		{ // GET /repos/search -> Repo.RepoSearch
 		mc := &cobra.Command{Use: "search", Short: "Search for repositories"}
 		var reposearch_q string
@@ -10714,6 +10761,26 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("repo")
 		svcCmd.AddCommand(mc)
 		}
+		{ // DELETE /repos/{owner}/{repo}/issues/{index}/lock -> Repo.UnlockIssue
+		mc := &cobra.Command{Use: "unlock-issue", Short: "Unlock an issue"}
+		var unlockissue_owner string
+		mc.Flags().StringVar(&unlockissue_owner, "owner", "", "owner")
+		var unlockissue_repo string
+		mc.Flags().StringVar(&unlockissue_repo, "repo", "", "repo")
+		var unlockissue_index int64
+		mc.Flags().Int64Var(&unlockissue_index, "index", 0, "index")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			_, err := cli.Repo.UnlockIssue(context.Background(), unlockissue_owner, unlockissue_repo, unlockissue_index)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("owner")
+		_ = mc.MarkFlagRequired("repo")
+		_ = mc.MarkFlagRequired("index")
+		svcCmd.AddCommand(mc)
+		}
 		{ // DELETE /repos/{owner}/{repo}/issues/{index}/pin -> Repo.UnpinIssue
 		mc := &cobra.Command{Use: "unpin-issue", Short: "Unpin an Issue"}
 		var unpinissue_owner string
@@ -10940,10 +11007,8 @@ actions, etc.) instead.`,
 			if e := json.Unmarshal([]byte(usercreatetoken_body), &bodyVal); e != nil {
 				return fmt.Errorf("flag --body: expected a JSON object for forgejo.CreateAccessTokenOption: %w", e)
 			}
-			res, _, err := cli.User.UserCreateToken(context.Background(), usercreatetoken_username, &bodyVal)
+			_, err := cli.User.UserCreateToken(context.Background(), usercreatetoken_username, &bodyVal)
 			if err != nil { return err }
-			j, _ := json.MarshalIndent(res, "", "  ")
-			fmt.Println(string(j))
 			return nil
 		}
 		_ = mc.MarkFlagRequired("username")

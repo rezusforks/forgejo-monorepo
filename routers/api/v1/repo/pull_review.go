@@ -257,12 +257,17 @@ func GetPullReviewComment(ctx *context.APIContext) {
 		return
 	}
 
-	if err := ctx.Comment().LoadPoster(ctx); err != nil {
+	comment := ctx.LoadComment("comment")
+	if ctx.Written() {
+		return
+	}
+
+	if err := comment.LoadPoster(ctx); err != nil {
 		ctx.InternalServerError(err)
 		return
 	}
 
-	apiComment, err := convert.ToPullReviewComment(ctx, review, ctx.Comment(), ctx.Doer())
+	apiComment, err := convert.ToPullReviewComment(ctx, review, comment, ctx.Doer())
 	if err != nil {
 		ctx.InternalServerError(err)
 		return
@@ -444,7 +449,11 @@ func CreatePullReviewCommentReply(ctx *context.APIContext) {
 	//     "$ref": "#/responses/validationError"
 
 	opts := web.GetForm(ctx).(*api.CreatePullReviewCommentReplyOptions)
-	createPullReviewCommentReply(ctx, ctx.Comment(), opts.Body)
+	comment := ctx.LoadComment("id")
+	if ctx.Written() {
+		return
+	}
+	createPullReviewCommentReply(ctx, comment, opts.Body)
 }
 
 // createPullReviewCommentReply places a reply on the parent comment's thread,
@@ -593,7 +602,10 @@ func DeletePullReviewCommentResolution(ctx *context.APIContext) {
 }
 
 func resolvePullReviewConversation(ctx *context.APIContext, resolve bool) {
-	comment := ctx.Comment()
+	comment := ctx.LoadComment("id")
+	if ctx.Written() {
+		return
+	}
 	if comment.Type != issues_model.CommentTypeCode {
 		ctx.Error(http.StatusUnprocessableEntity, "notACodeComment", "comment is not a pull review comment")
 		return
@@ -1349,7 +1361,7 @@ func DeletePullReviewComment(ctx *context.APIContext) {
 	//   "404":
 	//     "$ref": "#/responses/notFound"
 
-	deleteIssueComment(ctx, issues_model.CommentTypeCode)
+	deleteIssueComment(ctx, "comment", issues_model.CommentTypeCode)
 }
 
 func dismissReview(ctx *context.APIContext, msg string, isDismiss, dismissPriors bool) {

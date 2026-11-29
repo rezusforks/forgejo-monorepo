@@ -100,6 +100,7 @@ type ActionRun struct {
 type ActionRunJob struct {
 	Attempt int64 `json:"attempt,omitempty"`
 	Handle string `json:"handle,omitempty"`
+	HtmlUrl string `json:"html_url,omitempty"`
 	Id int64 `json:"id,omitempty"`
 	Name string `json:"name,omitempty"`
 	Needs []string `json:"needs,omitempty"`
@@ -776,7 +777,7 @@ type EditBranchProtectionOption struct {
 }
 
 type EditDeadlineOption struct {
-	DueDate time.Time `json:"due_date,omitempty"`
+	DueDate *time.Time `json:"due_date,omitempty"`
 }
 
 type EditGitHookOption struct {
@@ -1202,6 +1203,10 @@ type IssueFormFieldVisible string
 type IssueLabelsOption struct {
 	Labels []interface{} `json:"labels,omitempty"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+type IssueLockOption struct {
+	Reason string `json:"reason,omitempty"`
 }
 
 type IssueMeta struct {

@@ -51,7 +51,10 @@ func GetIssueCommentReactions(ctx *context.APIContext) {
 	//   "404":
 	//     "$ref": "#/responses/notFound"
 
-	comment := ctx.Comment()
+	comment := ctx.LoadComment("id")
+	if ctx.Written() {
+		return
+	}
 
 	reactions, _, err := issues_model.FindCommentReactions(ctx, comment.IssueID, comment.ID)
 	if err != nil {
@@ -165,10 +168,8 @@ func DeleteIssueCommentReaction(ctx *context.APIContext) {
 }
 
 func changeIssueCommentReaction(ctx *context.APIContext, form api.EditReactionOption, isCreateType bool) {
-	comment := ctx.Comment()
-
-	if comment.Issue.IsLocked && !ctx.Repo().CanWriteIssuesOrPulls(comment.Issue.IsPull) {
-		ctx.Error(http.StatusForbidden, "ChangeIssueCommentReaction", errors.New("no permission to change reaction"))
+	comment := ctx.LoadComment("id")
+	if ctx.Written() {
 		return
 	}
 
@@ -197,7 +198,7 @@ func changeIssueCommentReaction(ctx *context.APIContext, form api.EditReactionOp
 		})
 	} else {
 		// DeleteIssueCommentReaction part
-		err := issues_model.DeleteCommentReaction(ctx, ctx.Doer().ID, comment.Issue.ID, comment.ID, form.Reaction)
+		err := issue_service.DeleteCommentReaction(ctx, ctx.Doer(), comment, form.Reaction)
 		if err != nil {
 			ctx.Error(http.StatusInternalServerError, "DeleteCommentReaction", err)
 			return
@@ -383,11 +384,6 @@ func changeIssueReaction(ctx *context.APIContext, form api.EditReactionOption, i
 		return
 	}
 
-	if issue.IsLocked && !ctx.Repo().CanWriteIssuesOrPulls(issue.IsPull) {
-		ctx.Error(http.StatusForbidden, "ChangeIssueCommentReaction", errors.New("no permission to change reaction"))
-		return
-	}
-
 	if isCreateType {
 		// PostIssueReaction part
 		reaction, err := issue_service.CreateIssueReaction(ctx, ctx.Doer(), issue, form.Reaction)
@@ -413,7 +409,7 @@ func changeIssueReaction(ctx *context.APIContext, form api.EditReactionOption, i
 		})
 	} else {
 		// DeleteIssueReaction part
-		err = issues_model.DeleteIssueReaction(ctx, ctx.Doer().ID, issue.ID, form.Reaction)
+		err = issue_service.DeleteIssueReaction(ctx, ctx.Doer(), issue, form.Reaction)
 		if err != nil {
 			ctx.Error(http.StatusInternalServerError, "DeleteIssueReaction", err)
 			return

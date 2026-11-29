@@ -18,7 +18,6 @@ import (
 	repo_model "forgejo.org/models/repo"
 	"forgejo.org/models/unit"
 	user_model "forgejo.org/models/user"
-	"forgejo.org/modules/cache"
 	"forgejo.org/modules/git"
 	"forgejo.org/modules/gitrepo"
 	"forgejo.org/modules/graceful"
@@ -26,6 +25,7 @@ import (
 	"forgejo.org/modules/optional"
 	"forgejo.org/modules/queue"
 	repo_module "forgejo.org/modules/repository"
+	"forgejo.org/modules/sync"
 	"forgejo.org/modules/timeutil"
 	"forgejo.org/modules/util"
 	webhook_module "forgejo.org/modules/webhook"
@@ -235,7 +235,7 @@ func checkBranchName(ctx context.Context, repo *repo_model.Repository, name stri
 	return err
 }
 
-var syncBranchLock = cache.MutexMap{}
+var syncBranchLock = sync.MutexMap{}
 
 // SyncBranchesToDB sync the branch information in the database.
 // It will check whether the branches of the repository have never been synced before.
@@ -490,7 +490,8 @@ func DeleteBranch(ctx context.Context, doer *user_model.User, repo *repo_model.R
 			PusherName:   doer.Name,
 			RepoUserName: repo.OwnerName,
 			RepoName:     repo.Name,
-		}); err != nil {
+		},
+	); err != nil {
 		log.Error("Update: %v", err)
 	}
 

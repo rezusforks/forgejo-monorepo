@@ -16,6 +16,7 @@ import (
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/test"
 	actions_service "forgejo.org/services/actions"
+	"forgejo.org/tests"
 	"forgejo.org/tests/forgery"
 
 	"github.com/stretchr/testify/assert"
@@ -51,7 +52,8 @@ func TestActionConcurrencyRunnerFiltering(t *testing.T) {
 		},
 	} {
 		t.Run(tc.runnerName, func(t *testing.T) {
-			doTest := func() {
+			doTest := func(t *testing.T) {
+				t.Helper()
 				e := db.GetEngine(t.Context())
 
 				runner := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunner{Name: tc.runnerName})
@@ -66,13 +68,15 @@ func TestActionConcurrencyRunnerFiltering(t *testing.T) {
 			}
 
 			t.Run("ConcurrencyGroupQueueEnabled", func(t *testing.T) {
+				defer tests.PrintCurrentTest(t)()
 				defer test.MockVariableValue(&setting.Actions.ConcurrencyGroupQueueEnabled, true)()
-				doTest()
+				doTest(t)
 			})
 
 			t.Run("ConcurrencyGroupQueueDisabled", func(t *testing.T) {
+				defer tests.PrintCurrentTest(t)()
 				defer test.MockVariableValue(&setting.Actions.ConcurrencyGroupQueueEnabled, false)()
-				doTest()
+				doTest(t)
 			})
 		})
 	}
@@ -233,7 +237,8 @@ func TestActionConcurrencyGroupQueueFetchNext(t *testing.T) {
 						"  test:\n" +
 						"    runs-on: ubuntu-latest\n" +
 						"    steps:\n" +
-						"      - run: echo deployment goes here\n"),
+						"      - run: echo deployment goes here\n",
+				),
 			},
 		})
 		forgery.EnableRepoUnit(t, repo, unit_model.TypeActions, nil)

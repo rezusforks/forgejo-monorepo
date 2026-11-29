@@ -341,7 +341,8 @@ func SearchRepositoryCondition(opts *SearchRepoOptions) builder.Cond {
 			builder.Eq{"is_private": false},
 			builder.NotIn("owner_id", builder.Select("id").From("`user`").Where(
 				builder.Or(builder.Eq{"visibility": structs.VisibleTypeLimited}, builder.Eq{"visibility": structs.VisibleTypePrivate}),
-			)))
+			)),
+		)
 	}
 
 	if has, value := opts.IsPrivate.Get(); has {
@@ -632,7 +633,9 @@ func AccessibleRepositoryCondition(user *user_model.User, unitType unit.Type) bu
 			builder.Eq{"`repository`.is_private": false},
 			// 2. Aren't in an private organisation/user or limited organisation/user if the doer is not logged in.
 			builder.NotIn("`repository`.owner_id", builder.Select("id").From("`user`").Where(
-				builder.In("visibility", orgVisibilityLimit)))))
+				builder.In("visibility", orgVisibilityLimit),
+			)),
+		))
 	}
 
 	if user != nil {
@@ -743,4 +746,17 @@ func GetUserRepositories(ctx context.Context, opts *SearchRepoOptions) (Reposito
 	sess = sess.Where(cond).OrderBy(opts.OrderBy.String())
 	repos := make(RepositoryList, 0, opts.PageSize)
 	return repos, count, db.SetSessionPagination(sess, opts).Find(&repos)
+}
+
+func makeTypeUnitConds(types []unit.Type) builder.Cond {
+	conds := make([]builder.Cond, len(types))
+	for i, t := range types {
+		conds[i] = builder.Eq{"`repo_unit`.type": t}
+	}
+	return builder.Or(conds...)
+}
+
+func JoinRepoType(b *builder.Builder, types ...unit.Type) *builder.Builder {
+	return b.Join("INNER", "`repo_unit`", "`repository`.id = `repo_unit`.repo_id").
+		And(makeTypeUnitConds(types))
 }

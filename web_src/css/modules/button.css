@@ -32,48 +32,54 @@
   border-radius: var(--border-radius);
   font-weight: var(--font-weight-medium);
 
+  background: var(--button-background);
+  border: 1px solid var(--button-border-color);
+  color: var(--button-color);
+
   &:hover,
   &:focus {
     text-decoration: none;
+    background: var(--button-background-hover, var(--button-background));
+    color: var(--button-color-hover, var(--button-color));
   }
 
   &.disabled {
     opacity: var(--opacity-disabled);
     pointer-events: none;
   }
+
+  &:focus-visible {
+    /* Outline colors are defined by styles individually since there isn't a
+     * single consistent parameter to use as an anchor */
+    outline: 3px solid var(--button-outline-color);
+    /* Ensure outline shows over nearby elements */
+    z-index: 20;
+  }
 }
 
 .button.primary {
-  background: var(--color-primary);
-  color: var(--color-primary-contrast);
-
-  &:hover,
-  &:focus {
-    background-color: var(--color-primary-hover);
-  }
+  --button-background: var(--color-primary);
+  --button-background-hover: var(--color-primary-hover);
+  --button-border-color: var(--color-primary-dark-2);
+  --button-color: var(--color-primary-contrast);
+  --button-outline-color: oklch(from var(--button-background) l c h / 0.3);
 }
 
 .button.secondary {
-  background: var(--color-button);
-  border: 1px solid var(--color-light-border);
-  color: var(--color-text-light);
-
-  &:hover,
-  &:focus {
-    color: var(--color-text);
-  }
+  --button-background: var(--color-button);
+  --button-border-color: var(--color-light-border);
+  --button-color: var(--color-text-light);
+  --button-color-hover: var(--color-text);
+  --button-outline-color: oklch(from var(--button-border-color) l c h / 0.1);
 }
 
 .button.danger {
-  /* Fallbacks are needed while -thin vars are not supplied by all themes */
-  background: var(--color-danger-bg, var(--color-error-bg));
-  border: 1px solid var(--color-thin-red, var(--color-red));
-  color: var(--color-thin-red, var(--color-red));
-
-  &:hover,
-  &:focus {
-    color: var(--color-thin-red-highlight, var(--color-red));
-  }
+  /* Fallback is needed while --color-danger-bg is not supplied by all themes */
+  --button-background: var(--color-danger-bg, var(--color-error-bg));
+  --button-border-color: var(--color-thin-red);
+  --button-color: var(--color-thin-red);
+  --button-color-hover: var(--color-thin-red-highlight, var(--color-red));
+  --button-outline-color: oklch(from var(--button-border-color) l c h / 0.3);
 }
 
 /* Dropdown openers should be at least tall as buttons they are in line with, and

@@ -424,6 +424,12 @@ func TestAttachmentTimestamp(t *testing.T) {
 
 	formattedTime := time.Unix(timeStamp, 0).Format(time.RFC3339)
 	htmlDoc.AssertElement(t, fmt.Sprintf("details.download relative-time[datetime='%s']", formattedTime), true)
+
+	session := loginUser(t, "user2")
+	req = NewRequest(t, "GET", "user2/repo1/releases/edit/v1.1")
+	resp = session.MakeRequest(t, req, http.StatusOK)
+	htmlDoc = NewHTMLParser(t, resp.Body)
+	htmlDoc.AssertElement(t, fmt.Sprintf("relative-time[datetime='%s']", formattedTime), true)
 }
 
 func TestDownloadReleaseAttachment(t *testing.T) {
@@ -443,6 +449,17 @@ func TestDownloadReleaseAttachment(t *testing.T) {
 	req = NewRequest(t, "GET", url)
 	session := loginUser(t, "user2")
 	session.MakeRequest(t, req, http.StatusOK)
+}
+
+func TestReleaseAttachmentDownload(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	tests.PrepareAttachmentsStorage(t)
+
+	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
+
+	MakeRequest(t, NewRequest(t, "GET", fmt.Sprintf("%s/archive/v1.1.zip", repo.Link())), http.StatusOK)
+	resp := MakeRequest(t, NewRequest(t, "GET", fmt.Sprintf("%s/archive/invalidref.zip", repo.Link())), http.StatusNotFound)
+	assert.Contains(t, resp.Body.String(), "invalidref")
 }
 
 func TestReleaseAttachmentDownloadCounter(t *testing.T) {
