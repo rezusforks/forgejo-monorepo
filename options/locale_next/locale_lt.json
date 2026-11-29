@@ -1,4 +1,18 @@
 {
+	"mde.buttons.new_table.tooltip": "Vietoj to naudoti senąjį rengyklę",
+	"mde.buttons.indent.tooltip": "Įdėti elementus vienu lygiu",
+	"mde.buttons.switch_to_legacy.tooltip": "Vietoj to naudoti senąjį rengyklę",
+	"mde.buttons.ref.tooltip": "Nurodyti į problemą arba sujungimo prašymą",
+	"mde.buttons.mention.tooltip": "Minėti naudotoją arba komandą",
+	"mde.buttons.list.task.tooltip": "Pridėti užduočių sąrašą",
+	"mde.buttons.list.ordered.tooltip": "Pridėti numeruotą sąrašą",
+	"mde.buttons.list.unordered.tooltip": "Pridėti punktų sąrašą",
+	"mde.buttons.link.tooltip": "Pridėti nuorodą",
+	"mde.buttons.code.tooltip": "Pridėti kodą",
+	"mde.buttons.quote.tooltip": "Cituoti tekstą",
+	"mde.buttons.italic.tooltip": "Pridėti kursyvinį tekstą",
+	"mde.buttons.bold.tooltip": "Pridėti pusjuodį tekstą",
+	"mde.buttons.heading.tooltip": "Pridėti antraštę",
 	"markup.filepreview.truncated": "Peržiūra buvo sutrumpinta",
 	"webauthn.error.timeout": "Baigėsi laikas, per kurį nebuvo galima nuskaityti rakto. Perkraukite šį puslapį ir bandykite dar kartą.",
 	"webauthn.error.empty": "Turite nustatyti šio rakto pavadinimą.",
@@ -56,13 +70,6 @@
 	"error.not_found.title": "Puslapis nerastas",
 	"alert.asset_load_failed": "Nepavyko įkelti išteklių failų iš {path}. Įsitikinkite, kad išteklių failai yra pasiekiami.",
 	"install.invalid_lfs_path": "Nepavyko sukurti LFS šakninio katalogo nurodytame kelyje: %[1]s",
-	"mail.actions.successful_run_after_failure_subject": "Darbo eiga %[1]s atkurta saugykloje %[2]s",
-	"mail.actions.not_successful_run_subject": "Darbo eiga %[1]s nepavyko saugykloje %[2]s",
-	"mail.actions.successful_run_after_failure": "Darbo eiga %[1]s atkurta saugykloje %[2]s",
-	"mail.actions.not_successful_run": "Darbo eiga %[1]s nepavyko saugykloje %[2]s",
-	"mail.actions.run_info_cur_status": "Šio vykdymo būsena: %[1]s (ką tik atnaujinta iš %[2]s)",
-	"mail.actions.run_info_previous_status": "Ankstesnio vykdymo būsena: %[1]s",
-	"mail.actions.run_info_trigger": "Paleista dėl: %[1]s, autorius: %[2]s",
 	"discussion.locked": "Ši diskusija buvo užrakinta. Komentuoti gali tik prisidėję naudotojai.",
 	"relativetime.days": {
 		"one": "prieš %d dieną",
@@ -148,5 +155,6 @@
 	"editor.textarea.shift_tab_hint": "Ši eilutė neturi įtraukos. Paspauskite <kbd>Shift</kbd> + <kbd>Tab</kbd> dar kartą arba <kbd>Escape</kbd>, kad išeitumėte iš redaktoriaus.",
 	"admin.dashboard.cleanup_offline_runners": "Išvalyti neprisijungusius vykdytojus",
 	"settings.visibility.description": "Profilio matomumas turi įtakos kitų galimybei pasiekti jūsų ne privačias saugyklas. <a href=\"%s\" target=\"_blank\">Sužinokite daugiau</a>.",
-	"avatar.constraints_hint": "Pasirinktinis avataras negali viršyti %[1]s dydžio arba būti didesnis nei %[2]dx%[3]d pikselių"
+	"avatar.constraints_hint": "Pasirinktinis avataras negali viršyti %[1]s dydžio arba būti didesnis nei %[2]dx%[3]d pikselių",
+	"mde.buttons.unindent.tooltip": "Išdėti elementus vienu lygiu"
 }

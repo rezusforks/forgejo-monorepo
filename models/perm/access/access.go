@@ -12,9 +12,8 @@ import (
 	"forgejo.org/models/perm"
 	repo_model "forgejo.org/models/repo"
 	user_model "forgejo.org/models/user"
-	"forgejo.org/modules/container"
+	"forgejo.org/modules/log"
 	"forgejo.org/modules/optional"
-	"forgejo.org/services/authz"
 
 	"xorm.io/builder"
 )
@@ -89,10 +88,7 @@ func recalculateAccess(ctx context.Context, recalc recalcAccess) error {
 			return fmt.Errorf("update access map by team membership: %w", err)
 		}
 
-		// Reduce records from accessMap when they aren't necessary:
-		if err := applyMinVisibility(ctx, accessMap); err != nil {
-			return fmt.Errorf("apply min visibility: %w", err)
-		}
+		removeNoneAccess(accessMap)
 
 		newAccesses := make([]Access, 0, len(accessMap))
 		for key, accessMode := range accessMap {
@@ -186,56 +182,12 @@ func updateAccessMapByTeamMembership(ctx context.Context, accessMap map[accessKe
 	return nil
 }
 
-func applyMinVisibility(ctx context.Context, accessMap map[accessKey]perm.AccessMode) error {
-	// If a repository is public, then an entry accessMap[k] for that repository isn't necessary if it is AccessModeRead
-	// -- the repository is already readable to users.
-	//
-	// The exception is that if the user is a restricted user.  Restricted users can't see public repositories.  But
-	// accessMap[k] for a public repository and a restricted user being AccessModeRead would indicate that the
-	// restricted user has been granted explicit access to this repository.
-	//
-	// To reduce the accessMap on these rules, query the DB for both the visibility of the repo (accounting for
-	// limited-org owned repos), and restricted user field.
-
-	uniqueRepos := make(container.Set[int64])
-	uniqueUsers := make(container.Set[int64])
-	for key := range accessMap {
-		uniqueRepos.Add(key.repoID)
-		uniqueUsers.Add(key.userID)
-	}
-
-	// Reuse logic from the PublicReposAuthorizationReducer to get a filter for only public repos
-	publicRepoFilter := (&authz.PublicReposAuthorizationReducer{}).RepoReadAccessFilter()
-	var publicRepoIDs []int64
-	if err := db.GetEngine(ctx).
-		Select("id").
-		Table("repository").
-		In("id", uniqueRepos.Slice()).
-		Where(publicRepoFilter).
-		Find(&publicRepoIDs); err != nil {
-		return fmt.Errorf("get public repos: %w", err)
-	}
-	publicRepoIDSet := container.SetOf(publicRepoIDs...)
-
-	// Fetch which of the users being recalculated, if any, are restricted users
-	var restrictedUserIDs []int64
-	if err := db.GetEngine(ctx).
-		Select("id").
-		Table("`user`").
-		In("id", uniqueUsers.Slice()).
-		Where("is_restricted").
-		Find(&restrictedUserIDs); err != nil {
-		return fmt.Errorf("get restricted users: %w", err)
-	}
-	restrictedUserIDSet := container.SetOf(restrictedUserIDs...)
-
+func removeNoneAccess(accessMap map[accessKey]perm.AccessMode) {
 	for key, value := range accessMap {
-		if (publicRepoIDSet.Contains(key.repoID) && !restrictedUserIDSet.Contains(key.userID) && value <= perm.AccessModeRead) || value < perm.AccessModeRead {
+		if value < perm.AccessModeRead {
 			delete(accessMap, key)
 		}
 	}
-
-	return nil
 }
 
 func maxAccessMode(modes ...perm.AccessMode) perm.AccessMode {
@@ -293,4 +245,44 @@ func RecalculateUserAccessForRepos(ctx context.Context, userID int64, repoIDs []
 		repos: optional.Some(repoIDs),
 		users: optional.Some([]int64{userID}),
 	})
+}
+
+// Recalculate the entire access table.
+func RecalculateAllAccesses(ctx context.Context) error {
+	log.Info("RecalculateAllAccesses: Starting")
+
+	completeRepos := 0
+	totalRepos, err := repo_model.CountRepositories(ctx, repo_model.CountRepositoryOptions{})
+	if err != nil {
+		totalRepos = -1
+		log.Error("RecalculateAllAccesses: Failed to fetch total repository count: %s", err)
+	}
+
+	// Each RecalculateAccesses runs within its own transaction.  RecalculateAllAccesses iterates repo-by-repo and
+	// executes the relatively small transaction for a single repository, in order to minimize database locking during
+	// the operation.  `recalculateAccess(ctx, recalcAccess{})` would do the same thing in a single TX, but it would be
+	// a single long TX (bad in SQLite), prevent updates to the table from other user interactions, we wouldn't have any
+	// progress tracking, and it would consume a lot of memory to query relevant data and build in-memory structures.
+	//
+	// Because access has a FK to repository, there's no need for any other cleanup, such as deleting for repos that
+	// don't come back from Iterate.
+	if err := db.Iterate(ctx, nil, func(ctx context.Context, repo *repo_model.Repository) error {
+		err := RecalculateAccesses(ctx, repo)
+		if err != nil {
+			// There are plausible reasons an error could occur here that we shouldn't stop for, such as a repository
+			// being deleted after iterate found it.  Continue for any error, but log.
+			log.Error("RecalculateAllAccesses: Failed to recalculate access for repository ID=%d name=%s: %s", repo.ID, repo.FullName(), err)
+		}
+
+		completeRepos++
+		if completeRepos != 0 && (completeRepos%100) == 0 {
+			log.Info("RecalculateAllAccesses: Finished %d / %d repositories", completeRepos, totalRepos)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	log.Info("RecalculateAllAccesses: Complete")
+	return nil
 }

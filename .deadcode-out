@@ -44,10 +44,8 @@ forgejo.org/models/issues
 	IsErrUnknownDependencyType
 	IsErrIssueWasClosed
 
-forgejo.org/models/organization
-	SearchMembersOptions.ToConds
-
 forgejo.org/models/perm/access
+	AccessLevel
 	GetRepoWriters
 
 forgejo.org/models/user
@@ -74,7 +72,7 @@ forgejo.org/modules/auth/password/pwn
 	WithHTTP
 
 forgejo.org/modules/base
-	SetupGiteaRoot
+	SetupProjectRoot
 
 forgejo.org/modules/cache
 	WithNoCacheContext
@@ -130,6 +128,11 @@ forgejo.org/modules/json
 	StdJSON.NewEncoder
 	StdJSON.NewDecoder
 	StdJSON.Indent
+
+forgejo.org/modules/jwtx
+	savePublicKey
+	NewVerifier
+	Verifier.Parse
 
 forgejo.org/modules/log
 	eventWriterBuffer.Close

@@ -42,6 +42,7 @@ import (
 	"forgejo.org/modules/markup"
 	"forgejo.org/modules/markup/markdown"
 	"forgejo.org/modules/optional"
+	project_module "forgejo.org/modules/project"
 	"forgejo.org/modules/setting"
 	api "forgejo.org/modules/structs"
 	"forgejo.org/modules/templates"
@@ -50,6 +51,7 @@ import (
 	"forgejo.org/modules/util"
 	"forgejo.org/modules/web"
 	"forgejo.org/routers/utils"
+	"forgejo.org/routers/web/feed"
 	asymkey_service "forgejo.org/services/asymkey"
 	"forgejo.org/services/context"
 	"forgejo.org/services/context/upload"
@@ -601,16 +603,16 @@ func RetrieveRepoMilestonesAndAssignees(ctx *context.Context, repo *repo_model.R
 func retrieveProjects(ctx *context.Context, repo *repo_model.Repository) {
 	// Distinguish whether the owner of the repository
 	// is an individual or an organization
-	repoOwnerType := project_model.TypeIndividual
+	repoOwnerType := project_module.TypeIndividual
 	if repo.Owner.IsOrganization() {
-		repoOwnerType = project_model.TypeOrganization
+		repoOwnerType = project_module.TypeOrganization
 	}
 	var err error
 	repositoryProjects, err := db.Find[project_model.Project](ctx, project_model.SearchOptions{
 		ListOptions: db.ListOptionsAll,
 		RepoID:      repo.ID,
 		IsClosed:    optional.Some(false),
-		Type:        project_model.TypeRepository,
+		Type:        project_module.TypeRepository,
 	})
 	if err != nil {
 		ctx.ServerError("GetProjects", err)
@@ -634,7 +636,7 @@ func retrieveProjects(ctx *context.Context, repo *repo_model.Repository) {
 		ListOptions: db.ListOptionsAll,
 		RepoID:      repo.ID,
 		IsClosed:    optional.Some(true),
-		Type:        project_model.TypeRepository,
+		Type:        project_module.TypeRepository,
 	})
 	if err != nil {
 		ctx.ServerError("GetProjects", err)
@@ -1294,10 +1296,10 @@ func NewIssuePost(ctx *context.Context) {
 	if ctx.FormString("redirect_after_creation") == "project" && projectID > 0 {
 		project, err := project_model.GetProjectByID(ctx, projectID)
 		if err == nil {
-			if project.Type == project_model.TypeOrganization {
-				ctx.JSONRedirect(project_model.ProjectLinkForOrg(ctx.Repo.Owner, project.ID))
+			if project.Type == project_module.TypeOrganization {
+				ctx.JSONRedirect(project_module.ProjectLinkForOrg(ctx.Repo.Owner.HomeLink(), project.ID))
 			} else {
-				ctx.JSONRedirect(project_model.ProjectLinkForRepo(repo, project.ID))
+				ctx.JSONRedirect(project_module.ProjectLinkForRepo(repo.Link(), project.ID))
 			}
 			return
 		}
@@ -2082,6 +2084,11 @@ func ViewIssue(ctx *context.Context) {
 		pinAllowed = true
 	}
 
+	if setting.Other.EnableFeed {
+		ctx.Data["EnableFeed"] = true
+		ctx.Data["FeedURL"] = issue.HTMLURL()
+	}
+
 	ctx.Data["Participants"] = participants
 	ctx.Data["NumParticipants"] = len(participants)
 	ctx.Data["Issue"] = issue
@@ -2121,6 +2128,22 @@ func ViewIssue(ctx *context.Context) {
 	ctx.Data["Tags"] = tags
 
 	ctx.HTML(http.StatusOK, tplIssueView)
+}
+
+// IssueFeedRSS get feeds for issues in RSS format
+func IssueFeedRSS(ctx *context.Context) {
+	issueFeed(ctx, "rss")
+}
+
+// IssueFeedAtom get feeds for issues in Atom format
+func IssueFeedAtom(ctx *context.Context) {
+	issueFeed(ctx, "atom")
+}
+
+func issueFeed(ctx *context.Context, formatType string) {
+	issue := GetActionIssue(ctx)
+
+	feed.ShowIssueFeed(ctx, issue, formatType)
 }
 
 // checkBlockedByIssues return canRead and notPermitted
@@ -2569,7 +2592,8 @@ func UpdatePullReviewRequest(ctx *context.Context) {
 			if team.OrgID != issue.Repo.OwnerID {
 				log.Warn(
 					"UpdatePullReviewRequest: refusing to add team review request for UID[%d] team %s to %s#%d owned by UID[%d]",
-					team.OrgID, team.Name, issue.Repo.FullName(), issue.Index, issue.Repo.ID)
+					team.OrgID, team.Name, issue.Repo.FullName(), issue.Index, issue.Repo.ID,
+				)
 				ctx.Status(http.StatusForbidden)
 				return
 			}
@@ -3076,7 +3100,7 @@ func UpdateIssueStatus(ctx *context.Context) {
 			continue
 		}
 		if issue.IsClosed != isClosed {
-			if err := issue_service.ChangeStatus(ctx, issue, ctx.Doer, "", isClosed); err != nil {
+			if err := issue_service.ChangeStatus(ctx, issue, ctx.Doer, &issues_model.PRNotificationInfo{MergedCommitID: ""}, isClosed); err != nil {
 				if issues_model.IsErrDependenciesLeft(err) {
 					ctx.JSON(http.StatusPreconditionFailed, map[string]any{
 						"error": ctx.Tr("repo.issues.dependency.issue_batch_close_blocked", issue.Index),
@@ -3221,7 +3245,7 @@ func NewComment(ctx *context.Context) {
 				ctx.Flash.Info(ctx.Tr("repo.pulls.open_unmerged_pull_exists", pr.Index))
 			} else {
 				isClosed := form.Status == "close"
-				if err := issue_service.ChangeStatus(ctx, issue, ctx.Doer, "", isClosed); err != nil {
+				if err := issue_service.ChangeStatus(ctx, issue, ctx.Doer, &issues_model.PRNotificationInfo{MergedCommitID: ""}, isClosed); err != nil {
 					if errors.Is(err, user_model.ErrBlockedByUser) {
 						if issue.IsPull {
 							ctx.JSONError(ctx.Tr("repo.pulls.blocked_by_user"))
@@ -3441,7 +3465,7 @@ func ChangeIssueReaction(ctx *context.Context) {
 
 		log.Trace("Reaction for issue created: %d/%d/%d", ctx.Repo.Repository.ID, issue.ID, reaction.ID)
 	case "unreact":
-		if err := issues_model.DeleteIssueReaction(ctx, ctx.Doer.ID, issue.ID, form.Content); err != nil {
+		if err := issue_service.DeleteIssueReaction(ctx, ctx.Doer, issue, form.Content); err != nil {
 			ctx.ServerError("DeleteIssueReaction", err)
 			return
 		}
@@ -3542,7 +3566,7 @@ func ChangeCommentReaction(ctx *context.Context) {
 
 		log.Trace("Reaction for comment created: %d/%d/%d/%d", ctx.Repo.Repository.ID, comment.Issue.ID, comment.ID, reaction.ID)
 	case "unreact":
-		if err := issues_model.DeleteCommentReaction(ctx, ctx.Doer.ID, comment.Issue.ID, comment.ID, form.Content); err != nil {
+		if err := issue_service.DeleteCommentReaction(ctx, ctx.Doer, comment, form.Content); err != nil {
 			ctx.ServerError("DeleteCommentReaction", err)
 			return
 		}

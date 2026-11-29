@@ -996,7 +996,7 @@ func TestGenerated_Admin(t *testing.T) {
 	})
 }
 
-// TestGenerated_Misc tests all 105 auto-generated misc commands.
+// TestGenerated_Misc tests all 106 auto-generated misc commands.
 func TestGenerated_Misc(t *testing.T) {
 	skipIfNoInstance(t)
 	binary := buildFjBinary(t)
@@ -2432,14 +2432,6 @@ func TestGenerated_Misc(t *testing.T) {
 			t.Errorf("%v\n%s", err, out)
 			return
 		}
-		// Verify valid JSON output
-		trimmed := bytes.TrimSpace([]byte(out))
-		if len(trimmed) > 0 {
-			var v interface{}
-			if e := json.Unmarshal(trimmed, &v); e != nil {
-				t.Errorf("invalid JSON: %v\n%s", e, string(trimmed[:min(len(trimmed),200)]))
-			}
-		}
 	})
 	t.Run("userGetOAuth2Applications", func(t *testing.T) {
 		args := []string{"api", "misc", "user-get-o-auth2-applications",
@@ -2500,6 +2492,27 @@ func TestGenerated_Misc(t *testing.T) {
 	})
 	t.Run("userGetStopWatches", func(t *testing.T) {
 		args := []string{"api", "misc", "user-get-stop-watches",
+			"--page", "1",
+			"--limit", "1",
+		}
+		out, err := runFj(t, binary, args...)
+		if err != nil {
+			// GET: 404/403 means resource doesn't exist — still proves the command works
+			if isAcceptableError(out) { t.Skip("resource not found (command works)") }
+			t.Errorf("%v\n%s", err, out)
+			return
+		}
+		// Verify valid JSON output
+		trimmed := bytes.TrimSpace([]byte(out))
+		if len(trimmed) > 0 {
+			var v interface{}
+			if e := json.Unmarshal(trimmed, &v); e != nil {
+				t.Errorf("invalid JSON: %v\n%s", e, string(trimmed[:min(len(trimmed),200)]))
+			}
+		}
+	})
+	t.Run("userListActionsSecrets", func(t *testing.T) {
+		args := []string{"api", "misc", "user-list-actions-secrets",
 			"--page", "1",
 			"--limit", "1",
 		}
@@ -3726,7 +3739,7 @@ func TestGenerated_Org(t *testing.T) {
 	})
 }
 
-// TestGenerated_Repo tests all 273 auto-generated repo commands.
+// TestGenerated_Repo tests all 275 auto-generated repo commands.
 func TestGenerated_Repo(t *testing.T) {
 	skipIfNoInstance(t)
 	binary := buildFjBinary(t)
@@ -4100,20 +4113,6 @@ func TestGenerated_Repo(t *testing.T) {
 			if e := json.Unmarshal(trimmed, &v); e != nil {
 				t.Errorf("invalid JSON: %v\n%s", e, string(trimmed[:min(len(trimmed),200)]))
 			}
-		}
-	})
-	t.Run("RerunActionJob", func(t *testing.T) {
-		args := []string{"api", "repo", "rerun-action-job",
-			"--owner", testUser(),
-			"--repo", testRepo,
-			"--job-id", "1",
-		}
-		out, err := runFj(t, binary, args...)
-		if err != nil {
-			// Write commands: accept any HTTP error (404/403/409/422)
-			if isAcceptableError(out) { t.Skip("endpoint exists, write skipped (no body)") }
-			t.Errorf("%v\n%s", err, out)
-			return
 		}
 	})
 	t.Run("RerunActionRun", func(t *testing.T) {
@@ -5500,6 +5499,20 @@ func TestGenerated_Repo(t *testing.T) {
 			}
 		}
 	})
+	t.Run("lockIssue", func(t *testing.T) {
+		args := []string{"api", "repo", "lock-issue",
+			"--owner", testUser(),
+			"--repo", testRepo,
+			"--index", "1",
+		}
+		out, err := runFj(t, binary, args...)
+		if err != nil {
+			// Write commands: accept any HTTP error (404/403/409/422)
+			if isAcceptableError(out) { t.Skip("endpoint exists, write skipped (no body)") }
+			t.Errorf("%v\n%s", err, out)
+			return
+		}
+	})
 	t.Run("moveIssuePin", func(t *testing.T) {
 		args := []string{"api", "repo", "move-issue-pin",
 			"--owner", testUser(),
@@ -5764,6 +5777,8 @@ func TestGenerated_Repo(t *testing.T) {
 			"--owner", testUser(),
 			"--repo", testRepo,
 			"--basehead", "1",
+			"--verification", "1",
+			"--files", "1",
 		}
 		out, err := runFj(t, binary, args...)
 		if err != nil {
@@ -6603,6 +6618,9 @@ func TestGenerated_Repo(t *testing.T) {
 			"--job-id", "1",
 			"--attempt", "1",
 			"--step", "1",
+			"--q", "1",
+			"--qi", "1",
+			"--format", "1",
 		}
 		out, err := runFj(t, binary, args...)
 		if err != nil {
@@ -8253,6 +8271,20 @@ func TestGenerated_Repo(t *testing.T) {
 			return
 		}
 	})
+	t.Run("repoRerunActionJob", func(t *testing.T) {
+		args := []string{"api", "repo", "rerun-action-job",
+			"--owner", testUser(),
+			"--repo", testRepo,
+			"--job-id", "1",
+		}
+		out, err := runFj(t, binary, args...)
+		if err != nil {
+			// Write commands: accept any HTTP error (404/403/409/422)
+			if isAcceptableError(out) { t.Skip("endpoint exists, write skipped (no body)") }
+			t.Errorf("%v\n%s", err, out)
+			return
+		}
+	})
 	t.Run("repoSearch", func(t *testing.T) {
 		args := []string{"api", "repo", "search",
 			"--q", "1",
@@ -8588,6 +8620,20 @@ func TestGenerated_Repo(t *testing.T) {
 			if e := json.Unmarshal(trimmed, &v); e != nil {
 				t.Errorf("invalid JSON: %v\n%s", e, string(trimmed[:min(len(trimmed),200)]))
 			}
+		}
+	})
+	t.Run("unlockIssue", func(t *testing.T) {
+		args := []string{"api", "repo", "unlock-issue",
+			"--owner", testUser(),
+			"--repo", testRepo,
+			"--index", "1",
+		}
+		out, err := runFj(t, binary, args...)
+		if err != nil {
+			// Write commands: accept any HTTP error (404/403/409/422)
+			if isAcceptableError(out) { t.Skip("endpoint exists, write skipped (no body)") }
+			t.Errorf("%v\n%s", err, out)
+			return
 		}
 	})
 	t.Run("unpinIssue", func(t *testing.T) {

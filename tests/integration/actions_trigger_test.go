@@ -34,6 +34,7 @@ import (
 	"forgejo.org/modules/test"
 	webhook_module "forgejo.org/modules/webhook"
 	actions_service "forgejo.org/services/actions"
+	"forgejo.org/services/forms"
 	issue_service "forgejo.org/services/issue"
 	pull_service "forgejo.org/services/pull"
 	release_service "forgejo.org/services/release"
@@ -298,7 +299,7 @@ jobs:
 				doSomething: func() {
 					sha, err := baseGitRepo.GetRefCommitID(pr.GetGitRefName())
 					require.NoError(t, err)
-					err = issue_service.ChangeStatus(db.DefaultContext, pr.Issue, user2, sha, true)
+					err = issue_service.ChangeStatus(db.DefaultContext, pr.Issue, user2, &issues_model.PRNotificationInfo{MergedCommitID: sha}, true)
 					require.NoError(t, err)
 				},
 				actionRunCount: 1,
@@ -310,7 +311,7 @@ jobs:
 				doSomething: func() {
 					sha, err := baseGitRepo.GetRefCommitID(pr.GetGitRefName())
 					require.NoError(t, err)
-					err = issue_service.ChangeStatus(db.DefaultContext, pr.Issue, user2, sha, false)
+					err = issue_service.ChangeStatus(db.DefaultContext, pr.Issue, user2, &issues_model.PRNotificationInfo{MergedCommitID: sha}, false)
 					require.NoError(t, err)
 				},
 				actionRunCount: 1,
@@ -1432,7 +1433,7 @@ func TestActionsWorkflowDispatchReusableWorkflow(t *testing.T) {
 			switch j.JobID {
 			case "test":
 				parentJob = j
-			case "test.inner":
+			case "inner":
 				childJob = j
 			}
 		}
@@ -1583,6 +1584,82 @@ jobs:
 				assert.Equal(t, webhook_module.HookEventPullRequest, run.Event)
 				assert.Equal(t, actions_module.GithubEventPullRequest, run.TriggerEvent)
 				assert.Contains(t, run.Title, testCase.runTitle)
+			})
+		}
+	})
+}
+
+func TestActionWorkflowTitle(t *testing.T) {
+	runName := "awesome title"
+	workflow := fmt.Sprintf(`
+run-name: "%s"
+on:
+  push:
+  schedule:
+    - cron: "* * * * *"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps: []
+`, runName)
+
+	onApplicationRun(t, func(t *testing.T, u *url.URL) {
+		for _, tc := range []struct {
+			name string
+			fn   func(t testing.TB, owner *user_model.User, repo *repo_model.Repository) *actions_model.ActionRun
+		}{
+			{
+				name: "push",
+				fn: func(t testing.TB, owner *user_model.User, repo *repo_model.Repository) *actions_model.ActionRun {
+					return unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{
+						RepoID: repo.ID,
+						Event:  webhook_module.HookEventPush,
+					})
+				},
+			},
+			{
+				name: "schedule",
+				fn: func(t testing.TB, _ *user_model.User, repo *repo_model.Repository) *actions_model.ActionRun {
+					schedules, err := db.Find[actions_model.ActionSchedule](t.Context(), actions_model.FindScheduleOptions{RepoID: repo.ID})
+					require.NoError(t, err)
+
+					require.NoError(t, actions_service.CreateScheduleTask(t.Context(), schedules[0]))
+
+					return unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{
+						RepoID:     repo.ID,
+						ScheduleID: schedules[0].ID,
+					})
+				},
+			},
+
+			{
+				name: "workflow_dispatch",
+				fn: func(t testing.TB, owner *user_model.User, repo *repo_model.Repository) *actions_model.ActionRun {
+					gitRepo, err := gitrepo.OpenRepository(t.Context(), repo)
+					require.NoError(t, err)
+					defer gitRepo.Close()
+
+					workflow, err := actions_service.GetWorkflowFromCommit(gitRepo, repo.DefaultBranch, "workflow.yml")
+					require.NoError(t, err)
+
+					run, _, err := workflow.Dispatch(t.Context(), nil, repo, owner)
+					require.NoError(t, err)
+
+					return run
+				},
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				owner := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+				repo := forgery.CreateRepository(t, owner, &forgery.CreateRepositoryOptions{
+					Files: forgery.MapFS{
+						".forgejo/workflows/workflow.yml": forgery.MapFile(workflow),
+					},
+				})
+
+				assert.Equal(t, runName, tc.fn(t, owner, repo).Title)
 			})
 		}
 	})
@@ -1830,6 +1907,26 @@ func TestActionsForkPullRequest(t *testing.T) {
 		closed := "closed"
 		editPR(t, baseRepo, pr, token, api.EditIssueOption{State: &closed})
 	}
+	mergePR := func(t *testing.T, baseRepo *repo_model.Repository, pr *issues_model.PullRequest, token string, merge *forms.MergePullRequestForm) {
+		url := fmt.Sprintf("/api/v1/repos/%s/pulls/%d/merge", baseRepo.FullName(), pr.Index)
+		req := NewRequestWithJSON(t, "POST", url, merge).AddTokenAuth(token)
+		MakeRequest(t, req, http.StatusOK)
+	}
+	mergePRWithMerge := func(t *testing.T, baseRepo *repo_model.Repository, pr *issues_model.PullRequest, token string) {
+		mergePR(t, baseRepo, pr, token, &forms.MergePullRequestForm{
+			Do: "merge",
+		})
+	}
+	mergePRWithSquash := func(t *testing.T, baseRepo *repo_model.Repository, pr *issues_model.PullRequest, token string) {
+		mergePR(t, baseRepo, pr, token, &forms.MergePullRequestForm{
+			Do: "squash",
+		})
+	}
+	mergePRWithFastForward := func(t *testing.T, baseRepo *repo_model.Repository, pr *issues_model.PullRequest, token string) {
+		mergePR(t, baseRepo, pr, token, &forms.MergePullRequestForm{
+			Do: "fast-forward-only",
+		})
+	}
 	reopenPR := func(t *testing.T, baseRepo *repo_model.Repository, pr *issues_model.PullRequest, token string) {
 		closePR(t, baseRepo, pr, token)
 		open := "open"
@@ -1947,15 +2044,12 @@ func TestActionsForkPullRequest(t *testing.T) {
 		// Workflow defined in the PR base branch will be run, which is trusted code.  Therefore it will not require
 		// approval, and will be provided secrets.
 		runFromBase
-		// Workflow defined in the PR base branch will be run, which is trusted code.  Therefore it will not require
-		// approval, and will be provided secrets... but... due to a current implementation bug, some of these cases do
-		// not provide secrets, since they're marked as a pull request from a forked repo.  (This bug is outside the
-		// scope of the security fix currently being authored, and so it is documented & tested here, but should be
-		// remediated and changed to runFromBase).
-		runFromBaseWithBuggySecrets
 		// Workflow will be run without recognition that it is a pull request; for example when making a comment on a PR
 		// and triggering the issue_comment event.
 		runFromBaseWithoutPullRequest
+		// Workflow defined in the PR will be run, because it has been merged into the base.  Therefore it will not
+		// require approval, and will be provided secrets.
+		runFromMergedFork
 	)
 	type expectedRef int
 	const (
@@ -1983,43 +2077,43 @@ func TestActionsForkPullRequest(t *testing.T) {
 			name:             "pull_request-assigned",
 			workflowPreamble: "on: { pull_request: { types: [assigned] } }\n",
 			triggerEvent:     assignPR,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-unassigned",
 			workflowPreamble: "on: { pull_request: { types: [unassigned] } }\n",
 			triggerEvent:     unassignPR,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-labeled",
 			workflowPreamble: "on: { pull_request: { types: [labeled] } }\n",
 			triggerEvent:     labelPR,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-unlabeled",
 			workflowPreamble: "on: { pull_request: { types: [unlabeled] } }\n",
 			triggerEvent:     unlabelPR,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-edited",
 			workflowPreamble: "on: { pull_request: { types: [edited] } }\n",
 			triggerEvent:     editPRTitle,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-closed",
 			workflowPreamble: "on: { pull_request: { types: [closed] } }\n",
 			triggerEvent:     closePR,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-reopened",
 			workflowPreamble: "on: { pull_request: { types: [reopened] } }\n",
 			triggerEvent:     reopenPR,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-synchronize",
@@ -2031,25 +2125,25 @@ func TestActionsForkPullRequest(t *testing.T) {
 			name:             "pull_request-milestoned",
 			workflowPreamble: "on: { pull_request: { types: [milestoned] } }\n",
 			triggerEvent:     milestonePR,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-demilestoned",
 			workflowPreamble: "on: { pull_request: { types: [demilestoned] } }\n",
 			triggerEvent:     demilestonePR,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-review_requested",
 			workflowPreamble: "on: { pull_request: { types: [review_requested] } }\n",
 			triggerEvent:     requestReview,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request-review_request_removed",
 			workflowPreamble: "on: { pull_request: { types: [review_request_removed] } }\n",
 			triggerEvent:     removeReviewRequest,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request_target-assigned",
@@ -2091,6 +2185,27 @@ func TestActionsForkPullRequest(t *testing.T) {
 			workflowPreamble: "on: { pull_request_target: { types: [closed] } }\n",
 			triggerEvent:     closePR,
 			expectedResult:   runFromBase,
+			expectedRef:      refBaseBranch,
+		},
+		{
+			name:             "pull_request_target-closed-merge",
+			workflowPreamble: "on: { pull_request_target: { types: [closed] } }\n",
+			triggerEvent:     mergePRWithMerge,
+			expectedResult:   runFromMergedFork,
+			expectedRef:      refBaseBranch,
+		},
+		{
+			name:             "pull_request_target-closed-merge-squash",
+			workflowPreamble: "on: { pull_request_target: { types: [closed] } }\n",
+			triggerEvent:     mergePRWithSquash,
+			expectedResult:   runFromMergedFork,
+			expectedRef:      refBaseBranch,
+		},
+		{
+			name:             "pull_request_target-closed-merge-fast-forward",
+			workflowPreamble: "on: { pull_request_target: { types: [closed] } }\n",
+			triggerEvent:     mergePRWithFastForward,
+			expectedResult:   runFromMergedFork,
 			expectedRef:      refBaseBranch,
 		},
 		{
@@ -2139,25 +2254,25 @@ func TestActionsForkPullRequest(t *testing.T) {
 			name:             "pull_request_review",
 			workflowPreamble: "on: { pull_request_review: { } }",
 			triggerEvent:     createPRReview,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request_review-submitted",
 			workflowPreamble: "on: { pull_request_review: { types: [submitted] } }",
 			triggerEvent:     createPRReview,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request_review-edited",
 			workflowPreamble: "on: { pull_request_review: { types: [edited] } }",
 			triggerEvent:     createPRReview, // no API provided for editing, but editing & submitting are treated the same internally
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "pull_request_review_comment-created",
 			workflowPreamble: "on: { pull_request_review_comment: { types: [created] } }",
 			triggerEvent:     createPRReviewComment,
-			expectedResult:   runFromBaseWithBuggySecrets,
+			expectedResult:   runFromBase,
 		},
 		{
 			name:             "issue_comment-created",
@@ -2278,7 +2393,7 @@ jobs:
 					assert.True(t, actionRun.IsForkPullRequest, "run must be marked as IsForkPullRequest")
 					assert.True(t, actionRun.NeedApproval, "run must be marked as NeedApproval")
 					require.NoError(t, actions_service.UpdateTrustedWithPullRequest(t.Context(), user2.ID, pullRequest, actions_service.UserTrustedOnce))
-				case runFromBase, runFromBaseWithBuggySecrets:
+				case runFromBase, runFromMergedFork:
 					actionRun := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{RepoID: baseRepo.ID})
 					assert.True(t, actionRun.IsForkPullRequest, "run must be !IsForkPullRequest")
 					assert.False(t, actionRun.NeedApproval, "run must be !NeedApproval")
@@ -2286,6 +2401,8 @@ jobs:
 					actionRun := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{RepoID: baseRepo.ID})
 					assert.False(t, actionRun.IsForkPullRequest, "run must be !IsForkPullRequest")
 					assert.False(t, actionRun.NeedApproval, "run must be !NeedApproval")
+				default:
+					assert.Failf(t, "unexpected tc.expectedResult", "tc.expectedResult=%d was not implemented", tc.expectedResult)
 				}
 				if t.Failed() {
 					return // faster test exit rather than waiting for fetchTask to fail, as it runs a check loop
@@ -2304,18 +2421,15 @@ jobs:
 					// runFromFork should give us a token that only has read permissions to the repo's units, so a write
 					// to the repo should fail:
 					writeToRepoCode(t, baseRepo, task.Secrets["FORGEJO_TOKEN"], http.StatusForbidden)
+				case runFromMergedFork:
+					assert.Contains(t, string(task.GetWorkflowPayload()), "job-fork:") // job-fork would be in the base branch now that the PR is merged
+					// secrets should be present
+					assert.Contains(t, task.Secrets, "MY_SECRET")
+					assert.Len(t, task.Secrets, 4)
 				case runFromBase:
 					assert.Contains(t, string(task.GetWorkflowPayload()), "job-base:") // running the workflow from the base branch, not the fork, which is why it can be trusted
 					assert.Contains(t, task.Secrets, "MY_SECRET")
 					assert.Len(t, task.Secrets, 4)
-					// runFromBase... SHOULD give us a token that has write permissions to the repo's units, and which
-					// would return http.StatusOK to this request, but it doesn't.  Every one of these cases ends up
-					// marked as `IsForkPullRequest` (which is technically correct), and then the token only gets
-					// read-only permissions (which is a surprise).  This is a bug; StatusCreated is correct:
-					writeToRepoCode(t, baseRepo, task.Secrets["FORGEJO_TOKEN"], http.StatusForbidden)
-				case runFromBaseWithBuggySecrets:
-					assert.Contains(t, string(task.GetWorkflowPayload()), "job-base:") // running the workflow from the base branch, not the fork, which is why it can be trusted
-					assert.Len(t, task.Secrets, 3)                                     // runFromBaseWithBuggySecrets should be eliminated and act like runFromBase, because it's trusted, but has no repo secrets
 					// runFromBase... SHOULD give us a token that has write permissions to the repo's units, and which
 					// would return http.StatusOK to this request, but it doesn't.  Every one of these cases ends up
 					// marked as `IsForkPullRequest` (which is technically correct), and then the token only gets
@@ -2326,6 +2440,8 @@ jobs:
 					assert.Contains(t, task.Secrets, "MY_SECRET")
 					assert.Len(t, task.Secrets, 4)
 					writeToRepoCode(t, baseRepo, task.Secrets["FORGEJO_TOKEN"], http.StatusCreated)
+				default:
+					assert.Failf(t, "unexpected tc.expectedResult", "tc.expectedResult=%d was not implemented", tc.expectedResult)
 				}
 
 				ref, ok := task.Context.AsMap()["ref"]

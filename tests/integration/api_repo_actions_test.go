@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
 	actions_model "forgejo.org/models/actions"
 	auth_model "forgejo.org/models/auth"
@@ -18,7 +19,10 @@ import (
 	unit_model "forgejo.org/models/unit"
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
+	"forgejo.org/modules/setting"
 	api "forgejo.org/modules/structs"
+	"forgejo.org/modules/timeutil"
+	"forgejo.org/modules/util"
 	"forgejo.org/modules/webhook"
 	"forgejo.org/routers/api/v1/shared"
 	repo_service "forgejo.org/services/repository"
@@ -57,6 +61,7 @@ func TestActionsAPISearchActionJobs_RepoRunner(t *testing.T) {
 		RepoID:  1,
 		OwnerID: 1,
 		Name:    "job_2",
+		HTMLURL: setting.AppURL + "user2/repo1/actions/runs/187/jobs/1/attempt/1",
 		Needs:   nil,
 		RunsOn:  []string{"ubuntu-latest"},
 		TaskID:  47,
@@ -361,56 +366,113 @@ func TestActionsAPIGetActionRun(t *testing.T) {
 
 	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 63})
 	user := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: repo.OwnerID})
-	token := getUserToken(t, user.LowerName, auth_model.AccessTokenScopeWriteRepository)
+	run892 := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 892, RepoID: repo.ID})
 
-	testqueries := []struct {
-		name           string
-		runID          int64
-		expectedStatus int
-	}{
-		{
-			name:           "existing return ok",
-			runID:          892,
-			expectedStatus: http.StatusOK,
-		},
-		{
-			name:           "non existing run",
-			runID:          9876543210, // I hope this run will not exists, else just change it to another.
-			expectedStatus: http.StatusNotFound,
-		},
-		{
-			name:           "existing run but wrong repo should not be found",
-			runID:          891,
-			expectedStatus: http.StatusNotFound,
-		},
-	}
+	token := getUserToken(t, user.LowerName, auth_model.AccessTokenScopeReadRepository)
 
-	for _, tt := range testqueries {
-		t.Run(tt.name, func(t *testing.T) {
-			req := NewRequest(t, http.MethodGet,
-				fmt.Sprintf("/api/v1/repos/%s/%s/actions/runs/%d",
-					repo.OwnerName, repo.Name, tt.runID,
-				),
-			)
-			req.AddTokenAuth(token)
+	t.Run("Waiting run", func(t *testing.T) {
+		run := &actions_model.ActionRun{
+			Title:             "Update README.md",
+			RepoID:            repo.ID,
+			OwnerID:           user.ID,
+			WorkflowID:        "test.yaml",
+			Index:             4,
+			Ref:               "refs/heads/main",
+			IsRefDeleted:      false,
+			CommitSHA:         "dd7ec6d7d24b0718cf1832984dadfad4b7113620",
+			IsForkPullRequest: true,
+			NeedApproval:      true,
+			ApprovedBy:        28,
+			Event:             "push",
+			EventPayload:      `{"payload":true}`,
+			TriggerEvent:      "push",
+			Status:            actions_model.StatusWaiting,
+			TriggerUserID:     user.ID,
+		}
+		unittest.AssertSuccessfulInsert(t, run)
 
-			res := MakeRequest(t, req, tt.expectedStatus)
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/runs/%d", repo.FullName(), run.ID)
 
-			// Only interested in the data if 200 OK
-			if tt.expectedStatus != http.StatusOK {
-				return
-			}
+		req := NewRequest(t, http.MethodGet, requestURL)
+		req.AddTokenAuth(token)
 
-			dbRun := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: tt.runID})
-			apiRun := new(api.ActionRun)
-			DecodeJSON(t, res, apiRun)
+		res := MakeRequest(t, req, http.StatusOK)
+		var receivedRun map[string]any
+		DecodeJSON(t, res, &receivedRun)
 
-			assert.Equal(t, dbRun.Index, apiRun.Index)
-			assert.Equal(t, dbRun.Status.String(), apiRun.Status)
-			assert.Equal(t, dbRun.CommitSHA, apiRun.CommitSHA)
-			assert.Equal(t, dbRun.TriggerUserID, apiRun.TriggerUser.ID)
-		})
-	}
+		assert.EqualValues(t, run.ID, receivedRun["id"])
+		assert.Equal(t, "Update README.md", receivedRun["title"])
+		assert.NotNil(t, receivedRun["repository"])
+		assert.Equal(t, "test.yaml", receivedRun["workflow_id"])
+		assert.EqualValues(t, 4, receivedRun["index_in_repo"])
+		assert.NotNil(t, receivedRun["trigger_user"])
+		assert.Equal(t, "main", receivedRun["prettyref"])
+		assert.Equal(t, false, receivedRun["is_ref_deleted"])
+		assert.Equal(t, "dd7ec6d7d24b0718cf1832984dadfad4b7113620", receivedRun["commit_sha"])
+		assert.Equal(t, true, receivedRun["is_fork_pull_request"])
+		assert.Equal(t, true, receivedRun["need_approval"])
+		assert.EqualValues(t, 28, receivedRun["approved_by"])
+		assert.Equal(t, "push", receivedRun["event"])
+		assert.Equal(t, `{"payload":true}`, receivedRun["event_payload"])
+		assert.Equal(t, "push", receivedRun["trigger_event"])
+		assert.Equal(t, "waiting", receivedRun["status"])
+		assert.Nil(t, receivedRun["started"])
+		assert.Nil(t, receivedRun["stopped"])
+		assert.Equal(t, run.Created.AsLocalTime().Format(time.RFC3339), receivedRun["created"])
+		assert.Equal(t, run.Updated.AsLocalTime().Format(time.RFC3339), receivedRun["updated"])
+		assert.Nil(t, receivedRun["duration"])
+		assert.Equal(t, setting.AppURL+"user2/test_action_run_search/actions/runs/4", receivedRun["html_url"])
+	})
+
+	t.Run("Completed run", func(t *testing.T) {
+		run := &actions_model.ActionRun{
+			Title:      "Update package.json",
+			RepoID:     repo.ID,
+			OwnerID:    user.ID,
+			WorkflowID: "build.yaml",
+			Index:      5,
+			Status:     actions_model.StatusFailure,
+			Started:    timeutil.TimeStamp(1790017528),
+			Stopped:    timeutil.TimeStamp(1790018019),
+		}
+		unittest.AssertSuccessfulInsert(t, run)
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/runs/%d", repo.FullName(), run.ID)
+
+		req := NewRequest(t, http.MethodGet, requestURL)
+		req.AddTokenAuth(token)
+
+		res := MakeRequest(t, req, http.StatusOK)
+		var receivedRun map[string]any
+		DecodeJSON(t, res, &receivedRun)
+
+		assert.EqualValues(t, run.ID, receivedRun["id"])
+		assert.Equal(t, "Update package.json", receivedRun["title"])
+		assert.NotNil(t, receivedRun["repository"])
+		assert.Equal(t, "build.yaml", receivedRun["workflow_id"])
+		assert.Equal(t, "failure", receivedRun["status"])
+		assert.Equal(t, run.Started.AsLocalTime().Format(time.RFC3339), receivedRun["started"])
+		assert.Equal(t, run.Stopped.AsLocalTime().Format(time.RFC3339), receivedRun["stopped"])
+		assert.Equal(t, run.Created.AsLocalTime().Format(time.RFC3339), receivedRun["created"])
+		assert.Equal(t, run.Updated.AsLocalTime().Format(time.RFC3339), receivedRun["updated"])
+		assert.InEpsilon(t, 491*10e8 /* 491 seconds */, receivedRun["duration"], 1.0)
+	})
+
+	t.Run("Wrong repository", func(t *testing.T) {
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/runs/%d", repo.FullName(), run892.ID)
+
+		req := NewRequest(t, http.MethodGet, requestURL)
+		req.AddTokenAuth(token)
+
+		MakeRequest(t, req, http.StatusOK)
+
+		requestURL = fmt.Sprintf("/api/v1/repos/%s/actions/runs/%d", "wrong/repository", run892.ID)
+
+		req = NewRequest(t, http.MethodGet, requestURL)
+		req.AddTokenAuth(token)
+
+		MakeRequest(t, req, http.StatusNotFound)
+	})
 }
 
 func TestAPIRepoActionsRunnerRegistrationTokenOperations(t *testing.T) {
@@ -942,6 +1004,290 @@ func TestActionsAPICancelActionRun(t *testing.T) {
 	})
 }
 
+func TestActionsAPIRerunActionRun(t *testing.T) {
+	t.Run("Run rerun", func(t *testing.T) {
+		defer unittest.OverrideFixtures("tests/integration/fixtures/TestActionsAPIRerunActionRun")()
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo1 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		writeToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+
+		run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 35021})
+		failedJob := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48021, RunID: run.ID})
+		successfulJob := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48022, RunID: run.ID})
+		require.Equal(t, actions_model.StatusFailure, run.Status)
+		require.Equal(t, actions_model.StatusFailure, failedJob.Status)
+		require.Equal(t, actions_model.StatusSuccess, successfulJob.Status)
+		require.EqualValues(t, 1, successfulJob.Attempt)
+		require.EqualValues(t, 1, failedJob.Attempt)
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/runs/%d/rerun", repo1.FullName(), run.ID)
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(writeToken)
+		MakeRequest(t, request, http.StatusNoContent)
+
+		run = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: run.ID})
+		assert.Equal(t, actions_model.StatusWaiting, run.Status)
+		failedJob = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: failedJob.ID})
+		require.EqualValues(t, 48021, failedJob.ID)
+		assert.Equal(t, actions_model.StatusWaiting, failedJob.Status)
+		assert.EqualValues(t, 2, failedJob.Attempt)
+
+		// Verify that both jobs were rerun
+		successfulJob = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: successfulJob.ID})
+		require.EqualValues(t, 48022, successfulJob.ID)
+		assert.Equal(t, actions_model.StatusWaiting, successfulJob.Status)
+		assert.EqualValues(t, 2, successfulJob.Attempt)
+	})
+
+	t.Run("Still running run cannot be rerun", func(t *testing.T) {
+		defer unittest.OverrideFixtures("tests/integration/fixtures/TestActionsAPIRerunActionRun")()
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo1 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		writeToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+
+		run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 35022})
+		job := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48023, RunID: run.ID})
+		require.Equal(t, actions_model.StatusRunning, run.Status)
+		require.Equal(t, actions_model.StatusRunning, job.Status)
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/runs/%d/rerun", repo1.FullName(), run.ID)
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(writeToken)
+		MakeRequest(t, request, http.StatusBadRequest)
+
+		run = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: run.ID})
+		assert.Equal(t, actions_model.StatusRunning, run.Status)
+		job = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: job.ID})
+		assert.Equal(t, actions_model.StatusRunning, job.Status)
+		assert.EqualValues(t, 1, job.Attempt)
+	})
+
+	t.Run("Not found if run does not belong to repository", func(t *testing.T) {
+		defer unittest.OverrideFixtures("tests/integration/fixtures/TestActionsAPIRerunActionRun")()
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo62 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 62, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		writeToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+
+		run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 35021})
+		job := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48021, RunID: run.ID})
+		require.Equal(t, actions_model.StatusFailure, run.Status)
+		require.Equal(t, actions_model.StatusFailure, job.Status)
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/runs/%d/rerun", repo62.FullName(), run.ID)
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(writeToken)
+		MakeRequest(t, request, http.StatusNotFound)
+
+		run = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: run.ID})
+		assert.Equal(t, actions_model.StatusFailure, run.Status)
+		job = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: job.ID})
+		assert.Equal(t, actions_model.StatusFailure, job.Status)
+		assert.EqualValues(t, 1, job.Attempt)
+	})
+
+	t.Run("Not found if run does not exist", func(t *testing.T) {
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo1 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		writeToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+
+		unittest.AssertNotExistsBean(t, &actions_model.ActionRun{ID: 260871})
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/runs/260871/rerun", repo1.FullName())
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(writeToken)
+		MakeRequest(t, request, http.StatusNotFound)
+	})
+
+	t.Run("Run rerun requires write token", func(t *testing.T) {
+		defer unittest.OverrideFixtures("tests/integration/fixtures/TestActionsAPIRerunActionRun")()
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo1 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		readToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeReadRepository)
+
+		run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 35021})
+		job := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48021, RunID: run.ID})
+		require.Equal(t, actions_model.StatusFailure, run.Status)
+		require.Equal(t, actions_model.StatusFailure, job.Status)
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/runs/%d/rerun", repo1.FullName(), run.ID)
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(readToken)
+		response := MakeRequest(t, request, http.StatusForbidden)
+
+		type errorResponse struct {
+			Message string `json:"message"`
+		}
+
+		var errorMessage *errorResponse
+		DecodeJSON(t, response, &errorMessage)
+
+		assert.Equal(t, "token does not have at least one of required scope(s): [write:repository]", errorMessage.Message)
+
+		run = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: run.ID})
+		assert.Equal(t, actions_model.StatusFailure, run.Status)
+		job = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: job.ID})
+		assert.Equal(t, actions_model.StatusFailure, job.Status)
+		assert.EqualValues(t, 1, job.Attempt)
+	})
+}
+
+func TestActionsAPIRerunActionJob(t *testing.T) {
+	t.Run("Job rerun", func(t *testing.T) {
+		defer unittest.OverrideFixtures("tests/integration/fixtures/TestActionsAPIRerunActionJob")()
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo1 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		writeToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+
+		run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 35031})
+		job := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48031, RunID: run.ID})
+		independentJob := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48032, RunID: run.ID})
+		require.Equal(t, actions_model.StatusFailure, run.Status)
+		require.Equal(t, actions_model.StatusFailure, job.Status)
+		require.Equal(t, actions_model.StatusSuccess, independentJob.Status)
+		require.EqualValues(t, 1, job.Attempt)
+		require.EqualValues(t, 1, independentJob.Attempt)
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/jobs/%d/rerun", repo1.FullName(), job.ID)
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(writeToken)
+		MakeRequest(t, request, http.StatusNoContent)
+
+		run = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: run.ID})
+		assert.Equal(t, actions_model.StatusWaiting, run.Status)
+		job = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: job.ID})
+		assert.EqualValues(t, 48031, job.ID)
+		assert.Equal(t, actions_model.StatusWaiting, job.Status)
+		assert.EqualValues(t, 2, job.Attempt)
+
+		// Verify that the independent job was not rerun
+		independentJob = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: independentJob.ID})
+		require.EqualValues(t, 48032, independentJob.ID)
+		assert.Equal(t, actions_model.StatusSuccess, independentJob.Status)
+		assert.EqualValues(t, 1, independentJob.Attempt)
+	})
+
+	t.Run("Still running job cannot be rerun", func(t *testing.T) {
+		defer unittest.OverrideFixtures("tests/integration/fixtures/TestActionsAPIRerunActionJob")()
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo1 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		writeToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+
+		run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 35032})
+		job := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48033, RunID: run.ID})
+		require.Equal(t, actions_model.StatusRunning, run.Status)
+		require.Equal(t, actions_model.StatusRunning, job.Status)
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/jobs/%d/rerun", repo1.FullName(), job.ID)
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(writeToken)
+		MakeRequest(t, request, http.StatusBadRequest)
+
+		run = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: run.ID})
+		assert.Equal(t, actions_model.StatusRunning, run.Status)
+		job = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: job.ID})
+		assert.Equal(t, actions_model.StatusRunning, job.Status)
+		assert.EqualValues(t, 1, job.Attempt)
+	})
+
+	t.Run("Not found if job does not belong to repository", func(t *testing.T) {
+		defer unittest.OverrideFixtures("tests/integration/fixtures/TestActionsAPIRerunActionJob")()
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo62 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 62, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		writeToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+
+		run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 35031})
+		job := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48031, RunID: run.ID})
+		require.Equal(t, actions_model.StatusFailure, run.Status)
+		require.Equal(t, actions_model.StatusFailure, job.Status)
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/jobs/%d/rerun", repo62.FullName(), job.ID)
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(writeToken)
+		MakeRequest(t, request, http.StatusNotFound)
+
+		run = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: run.ID})
+		assert.Equal(t, actions_model.StatusFailure, run.Status)
+		job = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: job.ID})
+		assert.Equal(t, actions_model.StatusFailure, job.Status)
+		assert.EqualValues(t, 1, job.Attempt)
+	})
+
+	t.Run("Not found if job does not exist", func(t *testing.T) {
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo1 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		writeToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+
+		unittest.AssertNotExistsBean(t, &actions_model.ActionRunJob{ID: 260871})
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/jobs/260871/rerun", repo1.FullName())
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(writeToken)
+		MakeRequest(t, request, http.StatusNotFound)
+	})
+
+	t.Run("Job rerun requires write token", func(t *testing.T) {
+		defer unittest.OverrideFixtures("tests/integration/fixtures/TestActionsAPIRerunActionJob")()
+		defer tests.PrepareTestEnv(t)()
+
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo1 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1, OwnerID: user2.ID})
+		session := loginUser(t, user2.Name)
+		readToken := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeReadRepository)
+
+		run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 35031})
+		job := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 48031, RunID: run.ID})
+		require.Equal(t, actions_model.StatusFailure, run.Status)
+		require.Equal(t, actions_model.StatusFailure, job.Status)
+
+		requestURL := fmt.Sprintf("/api/v1/repos/%s/actions/jobs/%d/rerun", repo1.FullName(), job.ID)
+		request := NewRequest(t, "POST", requestURL)
+		request.AddTokenAuth(readToken)
+		response := MakeRequest(t, request, http.StatusForbidden)
+
+		type errorResponse struct {
+			Message string `json:"message"`
+		}
+
+		var errorMessage *errorResponse
+		DecodeJSON(t, response, &errorMessage)
+
+		assert.Equal(t, "token does not have at least one of required scope(s): [write:repository]", errorMessage.Message)
+
+		run = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: run.ID})
+		assert.Equal(t, actions_model.StatusFailure, run.Status)
+		job = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: job.ID})
+		assert.Equal(t, actions_model.StatusFailure, job.Status)
+		assert.EqualValues(t, 1, job.Attempt)
+	})
+}
+
 func TestActionsAPIListActionRunJobs(t *testing.T) {
 	defer tests.PrepareTestEnv(t)()
 
@@ -977,7 +1323,8 @@ func TestActionsAPIListActionRunJobs(t *testing.T) {
 				assert.Equal(t, expected.RepoID, actual.RepoID)
 				assert.Equal(t, expected.OwnerID, actual.OwnerID)
 				assert.Equal(t, expected.Name, actual.Name)
-				assert.Equal(t, expected.Needs, actual.Needs)
+				assert.NotEmpty(t, actual.HTMLURL)
+				assert.Equal(t, util.ConvertSlice[actions_model.LocalJobIdentifier, string](expected.Needs), actual.Needs)
 				assert.Equal(t, expected.RunsOn, actual.RunsOn)
 				assert.Equal(t, expected.TaskID, actual.TaskID)
 				assert.Equal(t, expected.Status.String(), actual.Status)
@@ -991,6 +1338,7 @@ func TestActionsAPIListActionRunJobs(t *testing.T) {
 						RepoID:  4,
 						OwnerID: 1,
 						Name:    "job1 (2)",
+						HTMLURL: setting.AppURL + "user5/repo4/actions/runs/189/jobs/1/attempt/1",
 						Needs:   nil,
 						RunsOn:  nil,
 						TaskID:  50,
@@ -1005,6 +1353,7 @@ func TestActionsAPIListActionRunJobs(t *testing.T) {
 						RepoID:  4,
 						OwnerID: 1,
 						Name:    "job1 (1)",
+						HTMLURL: setting.AppURL + "user5/repo4/actions/runs/191/jobs/0/attempt/1",
 						Needs:   nil,
 						RunsOn:  []string{"postmarketOS"},
 						TaskID:  54,

@@ -1538,6 +1538,7 @@ func TestPullRequestCommentPlacement(t *testing.T) {
 			content := tester.fileContent
 			content = strings.Replace(content, "Line 50\n", "", 1)
 			commit1 := tester.changeFile("file1.md", content)
+			t.Logf("pushed commit1, ID = %q", commit1)
 			tester.createPR()
 
 			comment := tester.commentOnPreviousFromFilesChanged("file1.md", 50)
@@ -1556,6 +1557,7 @@ func TestPullRequestCommentPlacement(t *testing.T) {
 			// Add a second commit to the PR which removes "Line 1" - "Line 10".
 			content = strings.Replace(content, "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\n", "", 1)
 			commit2 := tester.changeFile("file1.md", content)
+			t.Logf("pushed commit2, ID = %q", commit2)
 
 			diff2 := []diffTableRow{
 				{rowType: RowDelCode, code: "Line 9"},
@@ -1654,6 +1656,7 @@ func TestPullRequestCommentPlacement(t *testing.T) {
 			content := tester.fileContent
 			content = strings.Replace(content, "Line 50\n", "Line 50--modified\n", 1)
 			commit1 := tester.changeFile("file1.md", content)
+			t.Logf("pushed commit1, ID = %q", commit1)
 			tester.createPR()
 
 			// Place a comment on "Line 50" (removed side)
@@ -1673,7 +1676,8 @@ func TestPullRequestCommentPlacement(t *testing.T) {
 
 			// Add a second commit to the PR which removes  "Line 1" - "Line 10".
 			content = strings.Replace(content, "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\n", "", 1)
-			tester.changeFile("file1.md", content)
+			commit2 := tester.changeFile("file1.md", content)
+			t.Logf("pushed commit2, ID = %q", commit2)
 
 			// Now amend commit2v1 with an additional change, causing a force push of the branch
 			forcePushCommit := tester.withBranchCheckout(func(repoPath string) {
@@ -2692,7 +2696,7 @@ func assertDiffTable(t *testing.T, doc *HTMLDoc, rowAssertions []diffTableRow, n
 		for _, mm := range firstRowMismatches {
 			t.Logf("\t%s", mm)
 		}
-		require.Failf(t, "unable to find first row", "test %s: failed to find first row assertion", note)
+		require.Failf(t, "unable to find first row", "test %s: failed to find first row assertion", note) // assert place
 	}
 
 	for idx, assertion := range rowAssertions {

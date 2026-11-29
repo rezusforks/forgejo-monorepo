@@ -23,12 +23,12 @@ const (
 	packageVersion      = "0:1.0.1-te~st"
 	packageArchitecture = "amd64"
 	packageAuthor       = "KN4CK3R"
-	description         = "Description with multiple lines."
+	description         = "Description with multiple lines.\n\nNew paragraph!"
 	projectURL          = "https://gitea.io"
 )
 
 func TestParsePackage(t *testing.T) {
-	createArchive := func(files map[string][]byte) io.Reader {
+	createArchive := func(files map[string][]byte) io.ReaderAt {
 		var buf bytes.Buffer
 		aw := ar.NewWriter(&buf)
 		aw.WriteGlobalHeader()
@@ -41,7 +41,7 @@ func TestParsePackage(t *testing.T) {
 			aw.WriteHeader(hdr)
 			aw.Write(content)
 		}
-		return &buf
+		return bytes.NewReader(buf.Bytes())
 	}
 
 	t.Run("MissingControlFile", func(t *testing.T) {
@@ -141,7 +141,7 @@ func (nopCloser) Close() error {
 func TestParseControlFile(t *testing.T) {
 	buildContent := func(name, version, architecture string) *bytes.Buffer {
 		var buf bytes.Buffer
-		buf.WriteString("Package: " + name + "\nVersion: " + version + "\nArchitecture: " + architecture + "\nMaintainer: " + packageAuthor + " <kn4ck3r@gitea.io>\nHomepage: " + projectURL + "\nDepends: a,\n b\nDescription: Description\n with multiple\n lines.")
+		buf.WriteString("Package: " + name + "\nVersion: " + version + "\nArchitecture: " + architecture + "\nMaintainer: " + packageAuthor + " <kn4ck3r@gitea.io>\nHomepage: " + projectURL + "\nDepends: a,\n b\nDescription: Description\n with multiple\n lines.\n .\n New paragraph!")
 		return &buf
 	}
 

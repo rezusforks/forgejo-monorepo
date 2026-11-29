@@ -105,7 +105,6 @@ func LFSLocks(ctx *context.Context) {
 	// Clone base repo.
 	tmpBasePath, err := repo_module.CreateTemporaryPath("locks")
 	if err != nil {
-		log.Error("Failed to create temporary path: %v", err)
 		ctx.ServerError("LFSLocks", err)
 		return
 	}
@@ -119,14 +118,12 @@ func LFSLocks(ctx *context.Context) {
 		Bare:   true,
 		Shared: true,
 	}); err != nil {
-		log.Error("Failed to clone repository: %s (%v)", ctx.Repo.Repository.FullName(), err)
 		ctx.ServerError("LFSLocks", fmt.Errorf("failed to clone repository: %s (%w)", ctx.Repo.Repository.FullName(), err))
 		return
 	}
 
 	gitRepo, err := git.OpenRepository(ctx, tmpBasePath)
 	if err != nil {
-		log.Error("Unable to open temporary repository: %s (%v)", tmpBasePath, err)
 		ctx.ServerError("LFSLocks", fmt.Errorf("failed to open new temporary repository in: %s %w", tmpBasePath, err))
 		return
 	}
@@ -139,21 +136,18 @@ func LFSLocks(ctx *context.Context) {
 	}
 
 	if err := gitRepo.ReadTreeToIndex(ctx.Repo.Repository.DefaultBranch); err != nil {
-		log.Error("Unable to read the default branch to the index: %s (%v)", ctx.Repo.Repository.DefaultBranch, err)
 		ctx.ServerError("LFSLocks", fmt.Errorf("unable to read the default branch to the index: %s (%w)", ctx.Repo.Repository.DefaultBranch, err))
 		return
 	}
 
 	ctx.Data["Lockables"], err = lockablesGitAttributes(gitRepo, lfsLocks)
 	if err != nil {
-		log.Error("Unable to get lockablesGitAttributes in %s (%v)", tmpBasePath, err)
 		ctx.ServerError("LFSLocks", err)
 		return
 	}
 
 	filelist, err := gitRepo.LsFiles(filenames...)
 	if err != nil {
-		log.Error("Unable to lsfiles in %s (%v)", tmpBasePath, err)
 		ctx.ServerError("LFSLocks", err)
 		return
 	}
@@ -192,7 +186,7 @@ func lockablesGitAttributes(gitRepo *git.Repository, lfsLocks []*git_model.LFSLo
 // LFSLockFile locks a file
 func LFSLockFile(ctx *context.Context) {
 	if !setting.LFS.StartServer {
-		ctx.NotFound("LFSLocks", nil)
+		ctx.NotFound("LFSLockFile", nil)
 		return
 	}
 	originalPath := ctx.FormString("path")
@@ -277,10 +271,10 @@ func LFSFileGet(ctx *context.Context) {
 		return
 	}
 	defer dataRc.Close()
-	buf := make([]byte, 1024)
+	buf := make([]byte, lfs.BlobSizeCutoff)
 	n, err := util.ReadAtMost(dataRc, buf)
 	if err != nil {
-		ctx.ServerError("Data", err)
+		ctx.ServerError("LFSFileGet", err)
 		return
 	}
 	buf = buf[:n]
@@ -390,13 +384,13 @@ func LFSDelete(ctx *context.Context) {
 // LFSFileFind guesses a sha for the provided oid (or uses the provided sha) and then finds the commits that contain this sha
 func LFSFileFind(ctx *context.Context) {
 	if !setting.LFS.StartServer {
-		ctx.NotFound("LFSFind", nil)
+		ctx.NotFound("LFSFileFind", nil)
 		return
 	}
 	oid := ctx.FormString("oid")
 	size := ctx.FormInt64("size")
 	if len(oid) == 0 || size == 0 {
-		ctx.NotFound("LFSFind", nil)
+		ctx.NotFound("LFSFileFind", nil)
 		return
 	}
 	sha := ctx.FormString("sha")
@@ -418,8 +412,7 @@ func LFSFileFind(ctx *context.Context) {
 
 	results, err := pipeline.FindLFSFile(ctx.Repo.GitRepo, objectID)
 	if err != nil && err != io.EOF {
-		log.Error("Failure in FindLFSFile: %v", err)
-		ctx.ServerError("LFSFind: FindLFSFile.", err)
+		ctx.ServerError("LFSFileFind", err)
 		return
 	}
 
@@ -433,14 +426,29 @@ func LFSPointerFiles(ctx *context.Context) {
 		ctx.NotFound("LFSPointerFiles", nil)
 		return
 	}
+	ctx.Data["Title"] = ctx.Tr("repo.settings.lfs_findpointerfiles")
 	ctx.Data["PageIsSettingsLFS"] = true
 	ctx.Data["LFSFilesLink"] = ctx.Repo.RepoLink + "/settings/lfs"
+
+	if ctx.Repo.GitRepo == nil {
+		ctx.NotFound("LFSPointerFiles", nil)
+		return
+	}
 
 	var err error
 	err = func() error {
 		pointerChan := make(chan lfs.PointerBlob)
 		errChan := make(chan error, 1)
-		go lfs.SearchPointerBlobs(ctx, ctx.Repo.GitRepo, pointerChan, errChan)
+		go func() {
+			defer func() {
+				if r := recover(); r != nil {
+					log.Error("PANIC during SearchPointerBlobs: %v\nStacktrace: %s", r, log.Stack(2))
+					close(pointerChan) // assume channels weren't closed at the end of lfs.SearchPointerBlobs
+					close(errChan)
+				}
+			}()
+			lfs.SearchPointerBlobs(ctx, ctx.Repo.GitRepo, pointerChan, errChan)
+		}()
 
 		numPointers := 0
 		var numAssociated, numNoExist, numAssociatable int

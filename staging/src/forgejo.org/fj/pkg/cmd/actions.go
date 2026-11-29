@@ -126,7 +126,7 @@ func newActionsLogsCmd() *cobra.Command {
 				return err
 			}
 			if jobID != 0 {
-				logs, _, err := c.Repo.RepoGetActionJobLogs(context.Background(), owner, repo, jobID, attempt, step)
+				logs, _, err := c.Repo.RepoGetActionJobLogs(context.Background(), owner, repo, jobID, attempt, step, "", false, "")
 				if err != nil {
 					return err
 				}
@@ -338,7 +338,7 @@ run unless --job addresses it directly via its database id.`,
 				if failedOnly {
 					return fmt.Errorf("--failed-only and --job are mutually exclusive")
 				}
-				if _, err := c.Repo.RerunActionJob(context.Background(), owner, repo, jobID); err != nil {
+				if _, err := c.Repo.RepoRerunActionJob(context.Background(), owner, repo, jobID); err != nil {
 					return err
 				}
 				fmt.Printf("rerun queued for job %d\n", jobID)

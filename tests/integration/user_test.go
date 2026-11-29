@@ -485,7 +485,7 @@ func TestUserHints(t *testing.T) {
 			assert.Equal(t, enabled, hintChecked)
 
 			link, _ := htmlDoc.Find("form[action='/user/settings/appearance/language'] a").Attr("href")
-			assert.Equal(t, "https://forgejo.org/docs/next/contributor/localization/", link)
+			assert.Equal(t, "https://forgejo.org/docs/next/contributor/localization/", link) // NOT derived from setting.AppDocsVer (contrib docs aren't tied to the present version!)
 		}
 
 		t.Run("view", func(t *testing.T) {
@@ -1304,6 +1304,39 @@ func TestUserPasswordResetOAuth2(t *testing.T) {
 			htmlDoc.doc.Find(".ui.negative.message").Text(),
 			translation.NewLocale("en-US").TrString("auth.non_local_account"),
 		)
+	})
+}
+
+func TestMakeEmailAddressPrimary(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+
+	user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+	session := loginUser(t, user2.Name)
+
+	t.Run("Not activated", func(t *testing.T) {
+		defer tests.PrintCurrentTest(t)()
+
+		email := unittest.AssertExistsAndLoadBean(t, &user_model.EmailAddress{ID: 35, UID: user2.ID}, "is_activated = false")
+		req := NewRequestWithValues(t, "POST", "/user/settings/account/email", map[string]string{
+			"_method": "PRIMARY",
+			"id":      strconv.FormatInt(email.ID, 10),
+		})
+		session.MakeRequest(t, req, http.StatusSeeOther)
+
+		unittest.AssertExistsIf(t, true, &user_model.User{ID: user2.ID, Email: user2.Email})
+		unittest.AssertExistsIf(t, true, &user_model.EmailAddress{ID: email.ID}, "is_primary = false")
+	})
+
+	t.Run("Nonexistent", func(t *testing.T) {
+		defer tests.PrintCurrentTest(t)()
+
+		req := NewRequestWithValues(t, "POST", "/user/settings/account/email", map[string]string{
+			"_method": "PRIMARY",
+			"id":      strconv.FormatInt(unittest.NonexistentID, 10),
+		})
+		session.MakeRequest(t, req, http.StatusSeeOther)
+
+		unittest.AssertExistsIf(t, true, &user_model.User{ID: user2.ID, Email: user2.Email})
 	})
 }
 

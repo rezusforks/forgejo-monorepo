@@ -117,7 +117,7 @@ function initRepoDiffConversationForm() {
       for (const el of document.querySelectorAll(selector)) {
         el.classList.add('tw-invisible');
       }
-      $newConversationHolder.find('.dropdown').dropdown();
+      $newConversationHolder.find('.ui.dropdown').dropdown();
       initCompReactionSelector($newConversationHolder);
     } catch { // here the caught error might be a jQuery AJAX error (thrown by await $.post), which is not good to use for error message handling
       console.error('error when submitting conversation', e);
@@ -141,7 +141,7 @@ function initRepoDiffConversationForm() {
       if ($(this).closest('.conversation-holder').length) {
         const $conversation = $(data);
         $(this).closest('.conversation-holder').replaceWith($conversation);
-        $conversation.find('.dropdown').dropdown();
+        $conversation.find('.ui.dropdown').dropdown();
         initCompReactionSelector($conversation);
       } else {
         window.location.reload();
@@ -198,8 +198,16 @@ export async function loadMoreFiles(url) {
     const $resp = $(resp);
     // the response is a full HTML page, we need to extract the relevant contents:
     // 1. append the newly loaded file list items to the existing list
-    $('#diff-incomplete').replaceWith($resp.find('#diff-file-boxes').children());
-    // 2. re-execute the script to append the newly loaded items to the JS variables to refresh the DiffFileTree
+    $('#diff-file-boxes').append($resp.find('#diff-file-boxes').children());
+
+    // 2. if the response indicates the diff is incomplete show the load more button
+    $('#diff-incomplete').remove();
+    const $diffIncomplete = $resp.find('#diff-incomplete');
+    if ($diffIncomplete.length) {
+      $('#diff-content-container').append($diffIncomplete);
+    }
+
+    // 3. re-execute the script to append the newly loaded items to the JS variables to refresh the DiffFileTree
     $('body').append($resp.find('script#diff-data-script'));
 
     onShowMoreFiles();
