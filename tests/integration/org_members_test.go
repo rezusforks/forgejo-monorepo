@@ -351,6 +351,7 @@ func TestOrgAlreadyInvitedMemberFails(t *testing.T) {
 	isTeamMember, err := organization.IsTeamMember(t.Context(), team.OrgID, team.ID, user5.ID)
 	require.NoError(t, err)
 	assert.False(t, isTeamMember)
+<<<<<<< HEAD
 }
 
 func TestOrgAlreadyInvitedMemberFails(t *testing.T) {
@@ -381,4 +382,6 @@ func TestOrgAlreadyInvitedMemberFails(t *testing.T) {
 	isTeamMember, err := organization.IsTeamMember(t.Context(), team.OrgID, team.ID, user5.ID)
 	require.NoError(t, err)
 	assert.False(t, isTeamMember)
+=======
+>>>>>>> upstream/v17.0/forgejo
 }

@@ -238,7 +238,11 @@ func GetWorkflowFromCommit(gitRepo *git.Repository, ref, workflowID string) (*Wo
 		}
 	}
 	if workflowEntry == nil {
+<<<<<<< HEAD
 		return nil, util.NewNotExistErrorf("workflow %q not found", workflowID)
+=======
+		return nil, util.NewNotExistErrorf("workflow not found")
+>>>>>>> upstream/v17.0/forgejo
 	}
 
 	return &Workflow{

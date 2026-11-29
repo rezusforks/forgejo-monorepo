@@ -942,9 +942,12 @@ func Routes() *web.Route {
 						m.Delete("/{run_id}", reqToken(), reqAdmin(unit.TypeActions), repo.DeleteActionRun)
 						m.Post("/{run_id}/cancel", reqToken(), reqRepoWriter(unit.TypeActions), repo.CancelActionRun)
 						m.Post("/{run_id}/rerun", reqToken(), reqRepoWriter(unit.TypeActions), repo.RerunActionRun)
+<<<<<<< HEAD
 						m.Post("/{run_id}/rerun-failed", reqToken(), reqRepoWriter(unit.TypeActions), repo.RerunFailedActionRun)
 						// run-ID fallback: the web UI's index_in_repo addresses runs (#136)
 						m.Get("/index/{index}", repo.GetActionRunByIndex)
+=======
+>>>>>>> upstream/v17.0/forgejo
 						m.Get("/{run_id}/jobs", repo.ListActionRunJobs)
 						m.Get("/{run_id}/logs", repo.GetActionRunLogs)
 						m.Get("/{run_id}/artifacts", repo.ListActionRunArtifacts)

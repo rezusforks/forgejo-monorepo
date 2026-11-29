@@ -1,7 +1,11 @@
 // Copyright 2025 The Forgejo Authors. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+<<<<<<<< HEAD:runner/act/common/mutex_map_test.go
 package common
+========
+package sync
+>>>>>>>> upstream/v17.0/forgejo:modules/sync/mutex_map_test.go
 
 import (
 	"math/rand"
@@ -22,6 +26,31 @@ func TestMutexMap_BasicLockUnlock(t *testing.T) {
 	// Should be able to lock again
 	unlock2 := mm.Lock("test-key")
 	unlock2()
+}
+
+func TestMutexMap_BasicTryLockUnlock(t *testing.T) {
+	mm := &MutexMap{}
+
+	locked, unlock := mm.TryLock("test-key")
+	assert.True(t, locked)
+	unlock()
+
+	// Should be able to lock again
+	locked, unlock2 := mm.TryLock("test-key")
+	assert.True(t, locked)
+	unlock2()
+}
+
+func TestMutexMap_TryLock(t *testing.T) {
+	mm := &MutexMap{}
+
+	locked, unlock1 := mm.TryLock("test-key")
+	defer unlock1()
+	assert.True(t, locked)
+
+	locked, unlock2 := mm.TryLock("test-key")
+	defer unlock2()
+	assert.False(t, locked)
 }
 
 func TestMutexMap_ConcurrentSameKey(t *testing.T) {
@@ -89,6 +118,23 @@ func TestMutexMap_SimpleCleanup(t *testing.T) {
 	mm.mu.Unlock()
 
 	unlock1()
+
+	mm.mu.Lock()
+	assert.Empty(t, mm.mutexMap)
+	mm.mu.Unlock()
+}
+
+func TestMutexMap_TryLockCleanup(t *testing.T) {
+	mm := &MutexMap{}
+	_, unlock1 := mm.TryLock("test-key-1")
+	_, unlock2 := mm.TryLock("test-key-1")
+
+	mm.mu.Lock()
+	assert.Len(t, mm.mutexMap, 1)
+	mm.mu.Unlock()
+
+	unlock1()
+	unlock2()
 
 	mm.mu.Lock()
 	assert.Empty(t, mm.mutexMap)

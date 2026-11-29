@@ -296,11 +296,15 @@ func GetCombinedCommitStatusByRef(ctx *context.APIContext) {
 		return
 	}
 
+<<<<<<< HEAD
 	combiStatus, err := convert.ToCombinedStatus(ctx, statuses, convert.ToRepo(ctx, repo, ctx.Repo().Permission))
 	if err != nil {
 		ctx.Error(http.StatusInternalServerError, "GetCombinedCommitStatus", err)
 		return
 	}
+=======
+	combiStatus := convert.ToCombinedStatus(ctx, statuses, convert.ToRepo(ctx, repo, ctx.Repo().Permission))
+>>>>>>> upstream/v17.0/forgejo
 
 	ctx.SetTotalCountHeader(count)
 	ctx.JSON(http.StatusOK, combiStatus)
