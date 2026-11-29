@@ -40,7 +40,8 @@ jobs:
 
       - name: Fetch upstream release lines
         run: |
-          git remote add upstream https://codeberg.org/forgejo/forgejo
+          git remote add upstream https://codeberg.org/forgejo/forgejo 2>/dev/null \
+            || git remote set-url upstream https://codeberg.org/forgejo/forgejo
           git fetch upstream \
             +refs/heads/v16.0/forgejo:refs/remotes/upstream/v16.0/forgejo \
             +refs/heads/v17.0/forgejo:refs/remotes/upstream/v17.0/forgejo --no-tags
