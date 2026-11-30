@@ -13,11 +13,36 @@ name: ci
 
 on:
   push:
-    branches: [rezus/forgejo]
+    branches: [rezus/forgejo, rezus/forgejo-16, rezus/forgejo-17, rezus/dev]
   pull_request:
   workflow_dispatch:
 
 jobs:
+  # The feature→tool obligation matrix: every addon feature's spec identity
+  # + polished/generated CLI surface + chart markers + tests, proven on THIS
+  # checkout. Hermetic fixture first (gate semantics), then the real matrix
+  # (passes 1+2 — the spec-diff pass needs a merge-base and runs in the sync
+  # delegate instead). Blocks the PR on any lost obligation.
+  feature-matrix:
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: pinned yq (mikefarah v4 — the flavor the engine and worker image carry)
+        run: |
+          YQ="$HOME/.local/bin/yq"
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$YQ" https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
+          chmod +x "$YQ"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$YQ" --version
+      - name: fixture — the gate's semantics (green / red / amber / claims / absorption)
+        run: bash .github/fork/tests/check-features.test.sh
+      - name: real matrix on this checkout (passes 1+2)
+        run: bash .github/fork/check-features.sh
+
   integration:
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 45
