@@ -1,11 +1,13 @@
 # Upstream mirror — the trigger signal for event-driven fork-maintenance
 # (harmostes#192).
 #
-# Keeps refs/heads/v16.0/forgejo in this repo tracking Codeberg's
-# v16.0/forgejo. When the branch moves, GitHub fires a push webhook to
-# harmostes (HMAC-verified), which dispatches the fork-maintenance sync
-# (the mapping engine still fetches Codeberg itself for the merge — this
-# branch is a movement SIGNAL, not the sync transport).
+# Keeps refs/heads/v16.0/forgejo AND refs/heads/v17.0/forgejo in this repo
+# tracking Codeberg's release lines (branch-per-major: the fork tracks both
+# majors, each with its own mapping row and webhook workflow instance).
+# When a branch moves, GitHub fires a push webhook to harmostes
+# (HMAC-verified), which dispatches the fork-maintenance sync (the mapping
+# engine still fetches Codeberg itself for the merge — these branches are
+# movement SIGNALS, not the sync transport).
 #
 # When upstream is unchanged, `git push` reports "Everything up-to-date",
 # GitHub fires NO push event, and harmostes dispatches nothing. A weekly
@@ -36,11 +38,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Fetch upstream release line
+      - name: Fetch upstream release lines
         run: |
-          git remote add upstream https://codeberg.org/forgejo/forgejo
-          git fetch upstream +refs/heads/v16.0/forgejo:refs/remotes/upstream/v16.0/forgejo --no-tags
+          git remote add upstream https://codeberg.org/forgejo/forgejo 2>/dev/null \
+            || git remote set-url upstream https://codeberg.org/forgejo/forgejo
+          git fetch upstream \
+            +refs/heads/v16.0/forgejo:refs/remotes/upstream/v16.0/forgejo \
+            +refs/heads/v17.0/forgejo:refs/remotes/upstream/v17.0/forgejo --no-tags
 
-      - name: Push mirror branch (no-op when upstream is static)
+      - name: Push mirror branches (no-op when upstream is static)
         run: |
           git push --force origin refs/remotes/upstream/v16.0/forgejo:refs/heads/v16.0/forgejo
+          git push --force origin refs/remotes/upstream/v17.0/forgejo:refs/heads/v17.0/forgejo
