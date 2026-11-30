@@ -76,7 +76,16 @@ echo "== [3.5/4] behavioral gate: feature unit tests (harmostes#564 contract) ==
 (cd "$SDK_DIR" && go test -timeout=120s ./...)
 (cd "$FJ_DIR" && go test -timeout=120s ./pkg/...)
 
-echo "== [4/4] delta signatures intact =="
+echo "== [4/5] feature matrix (features.yaml — identity + tool coverage + spec-diff) =="
+# Deterministic feature→tool obligations: every addon feature's spec identity,
+# polished/generated CLI surface, chart markers and tests are re-proven on THIS
+# line at every merge. Red = a declared obligation was lost (blocks the push).
+# Amber = unclaimed upstream parameters, emitted to manifests/feature-tasks.json
+# (the generative residue — implement on the trunk, then graduate into the
+# manifest). The merge-base enables the spec-diff pass.
+bash .github/fork/check-features.sh "$MERGE_BASE"
+
+echo "== [5/5] delta signatures intact =="
 FAILED=0
 for sig in "${SIGNATURES[@]}"; do
   FILE="${sig%%|*}"; NEEDLE="${sig#*|}"
