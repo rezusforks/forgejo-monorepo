@@ -6603,6 +6603,9 @@ func TestGenerated_Repo(t *testing.T) {
 			"--job-id", "1",
 			"--attempt", "1",
 			"--step", "1",
+			"--q", "1",
+			"--qi", "1",
+			"--format", "1",
 		}
 		out, err := runFj(t, binary, args...)
 		if err != nil {

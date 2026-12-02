@@ -70,9 +70,27 @@ features:
       fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["workflows"]}
 
   - id: action-job-single              # #126/#127 — job by id + step-scoped logs
-    operations_any: [repoGetActionJob]
+    operations_any: [repoGetActionJob, repoGetActionJobLogs]
+    code:
+      - {file: routers/api/v1/repo/action.go, sig: "func GetActionJobLogs"}
     tools:
-      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["job", "attempt", "step"]}
+      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["job", "attempt", "step", "q", "qi", "format"]}
+      tests: [tests/integration/api_actions_job_logs_test.go]
+
+  - id: action-log-search              # #170 — q/qi substring filter + ndjson output
+    # Fork addon on the trunk: upstream v17 added log search; the backport makes
+    # the capability exist on EVERY line, so the SDK signature converges.
+    operations_any: [repoGetActionJobLogs]
+    code:
+      - {file: services/actions/job_logs.go, sig: "func WriteJobLogStream"}
+      - {file: services/actions/job_logs.go, sig: "type JobLogFilterOptions"}
+      - {file: modules/actions/log.go, sig: "MaxStoredLineSize = len(timeFormat) + MaxLineSize + 1"}
+    params_covered:                   # graduation marker: pass 3 treats these as claimed
+      suffix: /actions/jobs/{job_id}/logs
+      params: [q, qi, format]
+    tools:
+      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["q", "qi", "format"]}
+      tests: [services/actions/job_logs_test.go, tests/integration/api_actions_job_logs_test.go]
 
   # ── polished-only features (no new API; surface = the tool itself) ──
   - id: fj-status-group                # #135/#137 — combined + raw commit-status views
@@ -121,8 +139,6 @@ features:
 # not implemented yet. `claims` keeps pass 3 green while the tracking issue
 # is open; the polished surface lands on the trunk, propagation carries it
 # to every major, then the params graduate into real `fj:` obligations.
-claims:
-  - path_suffix: /actions/jobs/{job_id}/logs
-    params: [q, qi, format]
-    feature: action-log-search        # implement as fj actions logs --q/--qi/--format
-    issue: 170
+# Compare verification/files (upstream #6461/#13314) remain UNCLAIMED: fj has no
+# polished compare command, so exposing them is a new-command decision, not a
+# flag addition. Tracked separately — see the notes on issue #170.

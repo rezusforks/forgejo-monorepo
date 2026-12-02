@@ -8436,10 +8436,16 @@ actions, etc.) instead.`,
 		mc.Flags().Int64Var(&repogetactionjoblogs_attempt, "attempt", 0, "attempt")
 		var repogetactionjoblogs_step int
 		mc.Flags().IntVar(&repogetactionjoblogs_step, "step", 0, "step")
+		var repogetactionjoblogs_q string
+		mc.Flags().StringVar(&repogetactionjoblogs_q, "q", "", "q")
+		var repogetactionjoblogs_qi bool
+		mc.Flags().BoolVar(&repogetactionjoblogs_qi, "qi", false, "qi")
+		var repogetactionjoblogs_format string
+		mc.Flags().StringVar(&repogetactionjoblogs_format, "format", "", "format")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
-			res, _, err := cli.Repo.RepoGetActionJobLogs(context.Background(), repogetactionjoblogs_owner, repogetactionjoblogs_repo, repogetactionjoblogs_jobId, repogetactionjoblogs_attempt, repogetactionjoblogs_step)
+			res, _, err := cli.Repo.RepoGetActionJobLogs(context.Background(), repogetactionjoblogs_owner, repogetactionjoblogs_repo, repogetactionjoblogs_jobId, repogetactionjoblogs_attempt, repogetactionjoblogs_step, repogetactionjoblogs_q, repogetactionjoblogs_qi, repogetactionjoblogs_format)
 			if err != nil { return err }
 			j, _ := json.MarshalIndent(res, "", "  ")
 			fmt.Println(string(j))

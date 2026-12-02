@@ -733,6 +733,29 @@ func TestCLICommands(t *testing.T) {
 			t.Fatalf("logs --run <index> failed at flag parsing, not at the endpoint: %s", errOut)
 		}
 
+		// #170: job-log search flags bind (--q/--qi/--format) and an unknown
+		// --format is rejected locally, before any endpoint call.
+		for _, args := range [][]string{
+			{"actions", "logs", "--job", "1", "--q", "error", "-r", ownerRepo},
+			{"actions", "logs", "--job", "1", "--q", "error", "--qi", "-r", ownerRepo},
+			{"actions", "logs", "--job", "1", "--format", "ndjson", "-r", ownerRepo},
+		} {
+			_, errOut, err = runFjFull(t, binary, args...)
+			if err == nil {
+				continue // server may 404 the job; that is the endpoint, not the flag
+			}
+			if strings.Contains(errOut, "unknown flag") {
+				t.Fatalf("job-log search flags did not bind: %v — %s", args, errOut)
+			}
+		}
+		_, errOut, err = runFjFull(t, binary, "actions", "logs", "--job", "1", "--format", "yaml", "-r", ownerRepo)
+		if err == nil || strings.Contains(errOut, "unknown flag") {
+			t.Fatalf("invalid --format must be rejected locally (got err=%v, errOut=%s)", err, errOut)
+		}
+		if !strings.Contains(errOut, "invalid --format") {
+			t.Fatalf("expected 'invalid --format' error, got: %s", errOut)
+		}
+
 		// variables CRUD
 		if _, err := runFj(t, binary, "actions", "variables", "create",
 			"VAR_TEST", "v1", "-r", ownerRepo); err != nil {
