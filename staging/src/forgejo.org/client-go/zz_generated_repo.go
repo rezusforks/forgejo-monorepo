@@ -3309,11 +3309,14 @@ func (s *RepoService) RepoGetActionJob(ctx context.Context, owner string, repo s
 
 // RepoGetActionJobLogs — Download the plaintext logs of an action job
 // GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs
-func (s *RepoService) RepoGetActionJobLogs(ctx context.Context, owner string, repo string, jobId int64, attempt int64, step int) (string, *Response, error) {
+func (s *RepoService) RepoGetActionJobLogs(ctx context.Context, owner string, repo string, jobId int64, attempt int64, step int, q string, qi bool, format string) (string, *Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/actions/jobs/%d/logs", owner, repo, jobId))
 	qry := u.Query()
 	if attempt != 0 { qry.Set("attempt", fmt.Sprintf("%v", attempt)) }
 	if step != 0 { qry.Set("step", fmt.Sprintf("%v", step)) }
+	if q != "" { qry.Set("q", fmt.Sprintf("%v", q)) }
+	if qi != false { qry.Set("qi", fmt.Sprintf("%v", qi)) }
+	if format != "" { qry.Set("format", fmt.Sprintf("%v", format)) }
 	u.RawQuery = qry.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil { return "", nil, fmt.Errorf("request: %w", err) }
