@@ -139,3 +139,5 @@ tests/integration/api_activitypub_person_inbox_useractivity_test.go
 # Mise version management
 mise.toml
 /fj
+# Feature-matrix residue tasks — GENERATED at run time, never committed
+/manifests/
