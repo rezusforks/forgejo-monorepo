@@ -1,0 +1,144 @@
+# features.yaml — the addon feature→tool obligation matrix.
+#
+# THE CONTRACT (2026-11-30): every addon feature this fork carries must
+# declare its identity and the surfaces of the monorepo's internal tools
+# that expose it. `.github/fork/check-features.sh` walks this matrix after
+# EVERY sync/propagation on EVERY release line (it runs inside the
+# repo-local validation delegate, which receives the merge-base), so
+# "is feature X fully propagated to all tools on all majors?" is a gate,
+# not a memory exercise.
+#
+# Pass 1 — SPEC IDENTITY (red on loss): `operations_any` (≥1 operationId
+#   present in the swagger template — a list because upstream may absorb a
+#   fork endpoint and rename its operationId, e.g. RerunActionJob →
+#   repoRerunActionJob on v17) and `code` signatures (same grep -qF
+#   semantics as sync-validate.sh's SIGNATURES).
+# Pass 2 — TOOL COVERAGE (red on loss): each declared surface must exist
+#   in THIS line's tree:
+#     polish   — an entry in client-go gen/polish.json (the descriptor
+#                layer that generates zz_generated_polished.go)
+#     fj       — a hand-polished command file containing the flags
+#     chart    — a chart file containing a marker
+#     tests    — an integration/behavioral test file
+# Pass 3 — SPEC-DIFF INVENTORY (amber, never red): when the swagger
+#   template changed since the merge-base, new operations must have
+#   reached the GENERATED fj layer (regen skipped = red); NEW query/body
+#   parameters on existing endpoints must be CLAIMED by some feature row
+#   (`claims:` — planned work, with a tracking issue) or they are emitted
+#   to manifests/feature-tasks.json as ::warning — the generative residue.
+#   A claim keeps the gate green but names the owner; when the polished
+#   surface lands, graduate the params into real `fj:` obligations.
+#
+# Lifecycle: new fork feature → add a row (with its tool obligations) IN
+# THE SAME PR. New upstream capability → pass 3 flags it → implement the
+# tool surface (on the delta trunk — propagation carries it to every
+# major) → move its params from `claims:` to real obligations.
+
+features:
+  # ── API surface features ────────────────────────────────────────────
+  - id: review-thread-replies          # #115/#118/#119/#120 — reply + resolve
+    operations_any: [repoCreatePullReviewCommentReply, repoCreatePullReviewCommentResolution]
+    code:
+      - {file: routers/api/v1/repo/pull_review.go, sig: "func createPullReviewCommentReply"}
+      - {file: modules/structs/pull_review.go, sig: "CreatePullReviewCommentReplyOptions"}
+      - {file: services/convert/pull_review.go, sig: "codeConversationHeadID"}
+    tools:
+      polish: [repoCreatePullReviewCommentReply, repoCreatePullReviewCommentResolution]
+      tests: [tests/integration/api_pull_review_test.go]
+
+  - id: action-run-index               # #108/#133/#136/#138 — run by index + web fallback
+    operations_any: [ActionRunByIndex]
+    code:
+      - {file: routers/web/repo/actions/run_id_fallback.go, sig: "func RunIDFallback"}
+    tools:
+      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["run-id", "run-number"]}
+      tests: [tests/integration/api_actions_run_index_test.go]
+
+  - id: action-rerun                   # #153/#154 — rerun run/failed/job (v17 absorbed the API)
+    operations_any: [RerunActionRun, RerunFailedActionRun, RerunActionJob, repoRerunActionJob]
+    code:
+      - {file: routers/api/v1/repo/action.go, sig: "func RerunFailedActionRun"}
+    tools:
+      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["rerun <RUN>", "failed-only"]}
+      tests: [tests/integration/api_actions_rerun_test.go]
+
+  - id: workflow-list-dispatch         # #114/#124 — list workflows + dispatch 404 mapping
+    operations_any: [ListActionWorkflows, DispatchWorkflow]
+    code:
+      - {file: routers/api/v1/repo/action.go, sig: "func ListActionWorkflows"}
+    tools:
+      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["workflows"]}
+
+  - id: action-job-single              # #126/#127 — job by id + step-scoped logs
+    operations_any: [repoGetActionJob, repoGetActionJobLogs]
+    code:
+      - {file: routers/api/v1/repo/action.go, sig: "func GetActionJobLogs"}
+    tools:
+      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["job", "attempt", "step", "q", "qi", "format"]}
+      tests: [tests/integration/api_actions_job_logs_test.go]
+
+  - id: action-log-search              # #170 — q/qi substring filter + ndjson output
+    # Fork addon on the trunk: upstream v17 added log search; the backport makes
+    # the capability exist on EVERY line, so the SDK signature converges.
+    operations_any: [repoGetActionJobLogs]
+    code:
+      - {file: services/actions/job_logs.go, sig: "func WriteJobLogStream"}
+      - {file: services/actions/job_logs.go, sig: "type JobLogFilterOptions"}
+      - {file: modules/actions/log.go, sig: "MaxStoredLineSize = len(timeFormat) + MaxLineSize + 1"}
+    params_covered:                   # graduation marker: pass 3 treats these as claimed
+      suffix: /actions/jobs/{job_id}/logs
+      params: [q, qi, format]
+    tools:
+      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["q", "qi", "format"]}
+      tests: [services/actions/job_logs_test.go, tests/integration/api_actions_job_logs_test.go]
+
+  # ── polished-only features (no new API; surface = the tool itself) ──
+  - id: fj-status-group                # #135/#137 — combined + raw commit-status views
+    operations_any: [repoGetCombinedStatusByRef, repoListStatuses]
+    tools:
+      polish: [repoGetCombinedStatusByRef, repoListStatuses]
+
+  - id: fj-issue-group                 # #116/#117 — descriptor-driven issue group + reopen
+    operations_any: [issueEditIssue, repoEditIssue]
+    tools:
+      polish: [issueEditIssue, issueCreateIssue]
+
+  - id: fj-milestone                   # #73/#76 — descriptor-driven milestone group
+    operations_any: [issueGetMilestonesList]
+    tools:
+      polish: [issueCreateMilestone, issueEditMilestone]
+
+  - id: fj-org-create                  # #105/#139 — org create with friendly flags
+    operations_any: [orgCreate, adminCreateOrg]
+    tools:
+      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/org.go, contains: ["create", "description"]}
+
+  - id: fj-labels                      # #104/#134 — name-based issue/pr label management
+    operations_any: [issueAddLabel]
+    tools:
+      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/issue_label.go, contains: ["add", "remove"]}
+
+  # ── correctness fixes (code identity only; no new tool surface) ─────
+  - id: indexer-consistency            # #144 — never serve an empty list the DB contradicts
+    code:
+      - {file: modules/indexer/issues/indexer.go, sig: "contradicted by the database"}
+
+  - id: commit-status-serialization    # #147 — status insert must not panic on load error
+    code:
+      - {file: models/git/commit_status.go, sig: "must surface as an error, never"}
+
+  # ── monorepo infrastructure ─────────────────────────────────────────
+  - id: monorepo-staging               # k8s-style staging modules (client-go + fj)
+    code:
+      - {file: go.mod, sig: "forgejo.org/client-go => ./staging/src/forgejo.org/client-go"}
+      - {file: go.mod, sig: "forgejo.org/fj => ./staging/src/forgejo.org/fj"}
+    tools:
+      chart: {file: charts/forgejo-monorepo/Chart.yaml, contains: ["forgejo-monorepo"]}
+
+# Param claims — upstream capabilities this fork INTENDS to expose but has
+# not implemented yet. `claims` keeps pass 3 green while the tracking issue
+# is open; the polished surface lands on the trunk, propagation carries it
+# to every major, then the params graduate into real `fj:` obligations.
+# Compare verification/files (upstream #6461/#13314) remain UNCLAIMED: fj has no
+# polished compare command, so exposing them is a new-command decision, not a
+# flag addition. Tracked separately — see the notes on issue #170.

@@ -82,3 +82,25 @@ N+2 → app N, set at release time), so an upstream bump never bumps the local
 release line. Bump classes follow the same matrix as `runner/` (see
 `runners/README.md`): patch → auto PR + auto-merge after CI; minor → prepared
 PR + manual merge; major → advisory only.
+
+## Addon features and the feature matrix
+
+Fork-side development lands on the **delta trunk** (`rezus/dev`); each
+release line (`rezus/forgejo-16`, `rezus/forgejo-17`, …) pulls the trunk in
+on every sync, so a capability added once exists on every major. That is
+what lets the same `fj` CLI serve all lines.
+
+`.github/fork/features.yaml` declares every addon feature's identity and
+tool obligations (spec operationIds, code signatures, polished CLI flags,
+chart markers, tests). `.github/fork/check-features.sh` walks it inside the
+repo-local validation delegate at every merge: a lost obligation is RED
+(blocks the sync); new upstream parameters nobody claims are emitted as
+tasks (amber, never blocking). A feature row that already declares a new
+parameter's obligation carries `params_covered:`, which pass 3 treats as
+claimed — that marks **graduation** of the generative residue.
+
+Worked example: upstream v17 added `?q=`, `?qi=`, `?format=ndjson` to the
+job-logs endpoint. They are backported as a fork addon on the trunk (so the
+SDK signature converges on v16 and v17 alike) and exposed as
+`fj actions logs --q/--qi/--format`; the `action-log-search` feature row
+carries `params_covered:` so the matrix stops emitting a task for them.
