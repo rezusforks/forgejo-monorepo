@@ -52,8 +52,9 @@ ok()    { GREEN=$((GREEN+1)); echo "  ✓ $*"; }
 # exact param name.
 claim_for() {
   local path="$1" param="$2"
-  local n j suf params feat issue
-  n=$(yq '.claims | length' "$FEAT" 2>/dev/null || echo 0)
+  local n j suf params feat issue m k
+  # pre-graduation: claims (planned, tracked by an issue)
+  n=$(yq -r '.claims | length' "$FEAT" 2>/dev/null || echo 0)
   for ((j = 0; j < n; j++)); do
     suf=$(yq -r ".claims[$j].path_suffix" "$FEAT")
     params=$(yq -r ".claims[$j].params | join(\" \")" "$FEAT")
@@ -62,6 +63,17 @@ claim_for() {
     case "$path" in
       *"$suf")
         if [[ " $params " == *" $param "* ]]; then echo "$feat (issue #$issue)"; return; fi ;;
+    esac
+  done
+  # post-graduation: the feature row already declares this param's obligation
+  m=$(yq -r '.features | length' "$FEAT")
+  for ((k = 0; k < m; k++)); do
+    suf=$(yq -r ".features[$k].params_covered.suffix // \"\"" "$FEAT")
+    [ -n "$suf" ] || continue
+    params=$(yq -r ".features[$k].params_covered.params | join(\" \")" "$FEAT")
+    case "$path" in
+      *"$suf")
+        if [[ " $params " == *" $param "* ]]; then echo "$(yq -r ".features[$k].id" "$FEAT") (graduated)"; return; fi ;;
     esac
   done
 }

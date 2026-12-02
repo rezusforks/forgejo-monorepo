@@ -85,6 +85,9 @@ features:
       - {file: services/actions/job_logs.go, sig: "func WriteJobLogStream"}
       - {file: services/actions/job_logs.go, sig: "type JobLogFilterOptions"}
       - {file: modules/actions/log.go, sig: "MaxStoredLineSize = len(timeFormat) + MaxLineSize + 1"}
+    params_covered:                   # graduation marker: pass 3 treats these as claimed
+      suffix: /actions/jobs/{job_id}/logs
+      params: [q, qi, format]
     tools:
       fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["q", "qi", "format"]}
       tests: [services/actions/job_logs_test.go, tests/integration/api_actions_job_logs_test.go]

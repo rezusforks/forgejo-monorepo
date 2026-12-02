@@ -1,0 +1,24 @@
+{
+  "generated_at": "2026-12-02T16:11:38Z",
+  "note": "implement each polished surface on the delta trunk (propagation carries it to every major), then graduate the params into features.yaml obligations",
+  "tasks": [
+    {
+      "endpoint": "get /repos/{owner}/{repo}/actions/jobs/{job_id}/logs",
+      "param": "q",
+      "operation": "repoGetActionJobLogs",
+      "ask": "expose 'q' on the polished fj command for get /repos/{owner}/{repo}/actions/jobs/{job_id}/logs"
+    },
+    {
+      "endpoint": "get /repos/{owner}/{repo}/actions/jobs/{job_id}/logs",
+      "param": "qi",
+      "operation": "repoGetActionJobLogs",
+      "ask": "expose 'qi' on the polished fj command for get /repos/{owner}/{repo}/actions/jobs/{job_id}/logs"
+    },
+    {
+      "endpoint": "get /repos/{owner}/{repo}/actions/jobs/{job_id}/logs",
+      "param": "format",
+      "operation": "repoGetActionJobLogs",
+      "ask": "expose 'format' on the polished fj command for get /repos/{owner}/{repo}/actions/jobs/{job_id}/logs"
+    }
+  ]
+}
