@@ -116,6 +116,9 @@ func newActionsLogsCmd() *cobra.Command {
 	var rawID bool
 	var attempt int64
 	var step int
+	var query string
+	var ignoreCase bool
+	var format string
 	var outFile string
 	cmd := &cobra.Command{
 		Use:   "logs",
@@ -126,7 +129,10 @@ func newActionsLogsCmd() *cobra.Command {
 				return err
 			}
 			if jobID != 0 {
-				logs, _, err := c.Repo.RepoGetActionJobLogs(context.Background(), owner, repo, jobID, attempt, step)
+				if format != "" && format != "text" && format != "ndjson" {
+					return fmt.Errorf("invalid --format %q (want text or ndjson)", format)
+				}
+				logs, _, err := c.Repo.RepoGetActionJobLogs(context.Background(), owner, repo, jobID, attempt, step, query, ignoreCase, format)
 				if err != nil {
 					return err
 				}
@@ -160,6 +166,9 @@ func newActionsLogsCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&rawID, "run-id", false, "treat --run's value as the run's raw database id instead of its index")
 	cmd.Flags().Int64Var(&attempt, "attempt", 0, "with --job: fetch a specific historical attempt (default: latest)")
 	cmd.Flags().IntVar(&step, "step", 0, "with --job: narrow to one step (number from `fj actions job`; omit for all steps)")
+	cmd.Flags().StringVar(&query, "q", "", "with --job: substring-filter lines by content (plain match, no regex)")
+	cmd.Flags().BoolVar(&ignoreCase, "qi", false, "with --job and --q: case-insensitive substring match")
+	cmd.Flags().StringVar(&format, "format", "", "with --job: output shape, text (default) or ndjson (one {time,content} object per line)")
 	cmd.Flags().StringVar(&outFile, "out", "", "output file for --run (default: run-<id>-logs.zip)")
 	return cmd
 }
