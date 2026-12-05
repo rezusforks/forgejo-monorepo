@@ -1511,8 +1511,8 @@ func genIntegrationTests(spec *SwaggerSpec) string {
 	for _, n := range names {
 		fmt.Fprintf(&b, "\t%q: fixtureSet{}.%s,\n", n, n)
 	}
-	// the polished-command tests read seeded text by name too (fxTextFields)
-	for _, n := range sortedSet(fxTextFields) {
+	// the polished-command tests read seeded state by name too (fxNamedFields)
+	for _, n := range sortedSet(fxNamedFieldNames()) {
 		if !fields[n] {
 			fmt.Fprintf(&b, "\t%q: fixtureSet{}.%s,\n", n, n)
 		}
@@ -1656,8 +1656,11 @@ type PolishFlag struct {
 }
 
 type PolishBodyField struct {
-	Flag     string `json:"flag"`
-	Short    string `json:"short,omitempty"`
+	Flag  string `json:"flag"`
+	Short string `json:"short,omitempty"`
+	// Default pre-fills a string field (`--base main`); a required field
+	// cannot have one — the requirement would never bite.
+	Default  string `json:"default,omitempty"`
 	Required bool   `json:"required,omitempty"`
 	Help     string `json:"help,omitempty"`
 }
@@ -1693,7 +1696,13 @@ var polishRenderers = map[string]string{
 	"timeStr":        "s",
 	"valI64":         "d",
 	"commitStateStr": "s",
+	"optSuffix":      "s",
+	"iff":            "s",
 }
+
+// polishStringLitRe matches a Go string literal — a render helper's text
+// argument ('" — "', '" (branch deleted)"').
+var polishStringLitRe = regexp.MustCompile(`^"(?:[^"\\]|\\.)*"$`)
 
 // polishError is the panic polishFatal raises for a descriptor the generator
 // must refuse; main reports it and exits (tests can catch it instead).
@@ -1717,7 +1726,9 @@ func reportPolishError() {
 	}
 }
 
-var polishIdentRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+// a column identifier: a response field (or one level into an object field:
+// Head.Ref), or a bound arg/flag var
+var polishIdentRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?$`)
 var polishFuncRe = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)$`)
 
 // goFieldName replicates the zz_generated_types.go field naming (json name →
@@ -1775,6 +1786,8 @@ func verbForType(t string) string {
 
 // responseFields maps Go field name → printf verb for a spec definition.
 // Pointer-ish fields map to "" (wrap them: stateStr(State), timeStr(DueOn)).
+// An object field's own printable fields are flattened one level deep
+// (Head.Ref, Owner.Login): what a view of a nested object prints.
 func responseFields(def string, spec *SwaggerSpec) map[string]string {
 	s, ok := spec.Defs[def]
 	if !ok {
@@ -1787,6 +1800,20 @@ func responseFields(def string, spec *SwaggerSpec) map[string]string {
 			t = "*time.Time"
 		}
 		fields[goFieldName(pn)] = verbForType(t)
+	}
+	for pn, ps := range s.Props {
+		if ps.Ref == "" {
+			continue
+		}
+		nested, ok := spec.Defs[last(ps.Ref)]
+		if !ok {
+			continue
+		}
+		for nn, nps := range nested.Props {
+			if v := verbForType(gt(&nps, spec)); v != "" {
+				fields[goFieldName(pn)+"."+goFieldName(nn)] = v
+			}
+		}
 	}
 	return fields
 }
@@ -1808,6 +1835,52 @@ func polishResolve(name, recv string, fields, vars map[string]string, where stri
 
 // polishArgExpr renders an expression in helper-argument position. Pointer
 // fields are exactly what helpers exist for, so no bare-print restriction.
+// polishCallArgs renders a helper call's argument list: each argument is a
+// Go string literal or a resolvable expression (optSuffix(" — ", FullName),
+// iff(deleteBranch, " (branch deleted)")). Commas inside literals or nested
+// calls do not split the list.
+func polishCallArgs(args, recv string, fields, vars map[string]string, where string, touched *bool) []string {
+	args = strings.TrimSpace(args)
+	if args == "" {
+		return nil
+	}
+	var parts []string
+	depth, start := 0, 0
+	quote, escaped := false, false
+	for i, r := range args {
+		switch {
+		case escaped:
+			escaped = false
+		case quote && r == '\\':
+			escaped = true
+		case r == '"':
+			quote = !quote
+		case quote:
+		case r == '(':
+			depth++
+		case r == ')':
+			depth--
+		case r == ',' && depth == 0:
+			parts = append(parts, args[start:i])
+			start = i + 1
+		}
+	}
+	parts = append(parts, args[start:])
+	if len(parts) > 2 {
+		polishFatal("%s: a render helper takes at most two arguments", where)
+	}
+	out := make([]string, len(parts))
+	for i, a := range parts {
+		a = strings.TrimSpace(a)
+		if polishStringLitRe.MatchString(a) {
+			out[i] = a
+			continue
+		}
+		out[i] = polishArgExpr(a, recv, fields, vars, where, touched)
+	}
+	return out
+}
+
 func polishArgExpr(e, recv string, fields, vars map[string]string, where string, touched *bool) string {
 	e = strings.TrimSpace(e)
 	if m := polishFuncRe.FindStringSubmatch(e); m != nil && !strings.Contains(m[2], ",") {
@@ -1832,12 +1905,9 @@ func polishArgExpr(e, recv string, fields, vars map[string]string, where string,
 // response field was referenced (decides if the SDK result is bound).
 func polishRenderExpr(e, recv string, fields, vars map[string]string, where string, touched *bool) (string, string) {
 	e = strings.TrimSpace(e)
-	if m := polishFuncRe.FindStringSubmatch(e); m != nil && !strings.Contains(m[2], ",") {
-		verb, ok := polishRenderers[m[1]]
-		if !ok {
-			polishFatal("%s: unknown render helper %q", where, m[1])
-		}
-		return m[1] + "(" + polishArgExpr(m[2], recv, fields, vars, where, touched) + ")", verb
+	if m := polishFuncRe.FindStringSubmatch(e); m != nil && polishRenderers[m[1]] != "" {
+		verb := polishRenderers[m[1]]
+		return m[1] + "(" + strings.Join(polishCallArgs(m[2], recv, fields, vars, where, touched), ", ") + ")", verb
 	}
 	if polishIdentRe.MatchString(e) {
 		expr, verb := polishResolve(e, recv, fields, vars, where, touched)
@@ -1968,6 +2038,20 @@ func genPolishGroup(g PolishGroup, ops map[string]polishOpRef, spec *SwaggerSpec
 	return b.String()
 }
 
+// repoScopedOp reports whether an operation addresses a repository: its path
+// carries both {owner} and {repo}. Such a command resolves owner/repo (from
+// -r, flags or the git remote) and its tests run on a fixture clone; anything
+// else is host-scoped and resolves only the host.
+func repoScopedOp(m MD) bool {
+	seen := map[string]bool{}
+	for _, p := range m.Params {
+		if p.In == "path" && (p.Name == "owner" || p.Name == "repo") {
+			seen[p.Name] = true
+		}
+	}
+	return seen["owner"] && seen["repo"]
+}
+
 func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef, spec *SwaggerSpec) string {
 	where := fmt.Sprintf("%s.%s", g.Name, c.Name)
 	ref, ok := ops[c.Op]
@@ -1989,14 +2073,15 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 	}
 
 	// ---- resolve bindings ------------------------------------------------
-	// args: path params as positionals
+	// args: path params (and, when a descriptor wants a positional filter, query
+	// params) as positionals
 	argVars := map[string]string{} // param name -> var name
 	argVerbs := map[string]string{}
 	for _, a := range c.Args {
 		found := false
 		for i := range m.Params {
 			p := &m.Params[i]
-			if p.Name == a.Name && p.In == "path" {
+			if p.Name == a.Name && (p.In == "path" || p.In == "query") {
 				found = true
 				switch pt(p, spec) {
 				case "int64", "int":
@@ -2010,7 +2095,7 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			}
 		}
 		if !found {
-			polishFatal("%s: arg %q is not a path param of %s", where, a.Name, c.Op)
+			polishFatal("%s: arg %q is not a path or query param of %s", where, a.Name, c.Op)
 		}
 	}
 
@@ -2030,6 +2115,9 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		if !ok {
 			continue
 		}
+		if _, isArg := argVars[p.Name]; isArg {
+			polishFatal("%s: %s is bound both as an arg and as a param", where, p.Name)
+		}
 		t := pt(p, spec)
 		var kind string
 		switch {
@@ -2043,6 +2131,8 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			kind = "int"
 		case t == "time.Time":
 			kind = "time"
+		case t == "[]interface{}":
+			kind = "strslice" // a comma-separated string flag, parsed at the call
 		default:
 			polishFatal("%s: param %s has unsupported type %s", where, p.Name, t)
 		}
@@ -2090,6 +2180,9 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		}
 		if _, dup := c.BodyConst[jn]; dup {
 			polishFatal("%s: body field %q bound twice (flag + const)", where, jn)
+		}
+		if f.Required && f.Default != "" {
+			polishFatal("%s: body field %q is required and has a default", where, jn)
 		}
 		t := gt(&ps, spec)
 		var kind string
@@ -2164,11 +2257,13 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			vars[pb.varName] = "d"
 		}
 	}
-	for jn, bb := range bodyBinds {
-		if bb.kind == "string" || bb.kind == "stringalias" {
+	for _, bb := range bodyBinds {
+		switch bb.kind {
+		case "string", "stringalias":
 			vars[safeVar(bb.f.Flag)] = "s"
+		case "bool":
+			vars[safeVar(bb.f.Flag)] = "t"
 		}
-		_ = jn
 	}
 
 	type outLine struct {
@@ -2239,7 +2334,9 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 				polishFatal("%s: unlessEmpty field %q not in %s", where, ln.UnlessEmpty, base)
 			}
 			gn := goFieldName(ln.UnlessEmpty)
-			if ps.Type == "string" && ps.Format == "" {
+			// any string format (plain, email, uri, …) is a Go string guarded
+			// by emptiness; a date-time is an optional time guarded by nil
+			if ps.Type == "string" && ps.Format != "date-time" {
 				ol.guard = fmt.Sprintf("res.%s != \"\"", gn)
 			} else if ps.Type == "string" && ps.Format == "date-time" {
 				ol.guard = fmt.Sprintf("res.%s != nil", gn)
@@ -2302,6 +2399,9 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		case "time":
 			varDecls = append(varDecls, fmt.Sprintf("\tvar %s string", pb.varName))
 			reg(pb.varName, pb.flag.Flag, pb.flag.Short, "", help)
+		case "strslice":
+			varDecls = append(varDecls, fmt.Sprintf("\tvar %s string", pb.varName))
+			reg(pb.varName, pb.flag.Flag, pb.flag.Short, "", help+" (comma-separated)")
 		case "bool":
 			varDecls = append(varDecls, fmt.Sprintf("\tvar %s bool", pb.varName))
 			flagRegs = append(flagRegs, fmt.Sprintf("\tcmd.Flags().BoolVar(&%s, %q, false, %q)", pb.varName, pb.flag.Flag, eq(help)))
@@ -2329,7 +2429,7 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		switch bb.kind {
 		case "string", "stringalias":
 			varDecls = append(varDecls, fmt.Sprintf("\tvar %s string", vn))
-			reg(vn, bb.f.Flag, bb.f.Short, "", help)
+			reg(vn, bb.f.Flag, bb.f.Short, bb.f.Default, help)
 		case "time":
 			varDecls = append(varDecls, fmt.Sprintf("\tvar %s string", vn))
 			reg(vn, bb.f.Flag, bb.f.Short, "", help)
@@ -2404,7 +2504,7 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		kind := ""
 		for i := range m.Params {
 			p := &m.Params[i]
-			if p.Name == a.Name && p.In == "path" {
+			if p.Name == a.Name && (p.In == "path" || p.In == "query") {
 				if t := pt(p, spec); t == "int64" || t == "int" {
 					kind = "int"
 				} else {
@@ -2420,22 +2520,25 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		}
 	}
 
-	b.WriteString("\t\t\tc, owner, repo, err := resolveClient(cmd)\n")
-	b.WriteString("\t\t\tif err != nil { return err }\n")
+	if repoScopedOp(m) {
+		b.WriteString("\t\t\tc, owner, repo, err := resolveClient(cmd)\n")
+		b.WriteString("\t\t\tif err != nil { return err }\n")
+	} else {
+		b.WriteString("\t\t\thost, _ := cmd.Flags().GetString(\"host\")\n")
+		b.WriteString("\t\t\tc, err := resolveHostClient(cmd, host)\n")
+		b.WriteString("\t\t\tif err != nil { return err }\n")
+	}
 
 	// call args in spec order (mirrors the SDK signature exactly)
 	var callArgs []string
-	sawOwner, sawRepo := false, false
 	for i := range m.Params {
 		p := &m.Params[i]
 		switch p.In {
 		case "path":
 			switch p.Name {
 			case "owner":
-				sawOwner = true
 				callArgs = append(callArgs, "owner")
 			case "repo":
-				sawRepo = true
 				callArgs = append(callArgs, "repo")
 			default:
 				if _, ok := argVars[p.Name]; ok {
@@ -2447,10 +2550,15 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 				}
 			}
 		case "query":
-			if pb, ok := paramBinds[p.Name]; ok {
-				if pb.kind == "time" {
+			if v, ok := argVars[p.Name]; ok {
+				callArgs = append(callArgs, v)
+			} else if pb, ok := paramBinds[p.Name]; ok {
+				switch pb.kind {
+				case "time":
 					callArgs = append(callArgs, "timeArg("+pb.varName+"Val)")
-				} else {
+				case "strslice":
+					callArgs = append(callArgs, "parseStringSlice("+pb.varName+")")
+				default:
 					callArgs = append(callArgs, pb.varName)
 				}
 			} else if cv, ok := c.Consts[p.Name]; ok {
@@ -2480,9 +2588,6 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			}
 			callArgs = append(callArgs, lit)
 		}
-	}
-	if !sawOwner || !sawRepo {
-		polishFatal("%s: polished commands are repo-scoped; %s has no owner/repo path params", where, c.Op)
 	}
 
 	callStr := fmt.Sprintf("c.%s.%s(context.Background()", svcFld, methodName)
