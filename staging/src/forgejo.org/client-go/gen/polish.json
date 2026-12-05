@@ -1478,6 +1478,9 @@
           "also": [
             {
               "name": "missing-head",
+              "flags": {
+                "title": "fx-test pull request"
+              },
               "fail": "--head is required"
             }
           ]

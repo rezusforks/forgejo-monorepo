@@ -43,7 +43,7 @@ var polishCases = []polishCase{
 	{Name: "pr/list:closed", OpID: "repoListPullRequests", Args: nil, Flags: [][2]string{{"--state", "closed"}}, Needs: 0, Mutating: false, RepoScoped: true, Expect: []string{"no pull requests"}, After: nil, Fail: ""},
 	{Name: "pr/view", OpID: "repoGetPullRequest", Args: []string{"{PullIndex}"}, Flags: nil, Needs: fxPRBranch | fxPull, Mutating: false, RepoScoped: true, Expect: []string{"#{PullIndex}", "{PRTitle}", "State: open", "Head: {PRBranch}"}, After: nil, Fail: ""},
 	{Name: "pr/create", OpID: "repoCreatePullRequest", Args: nil, Flags: [][2]string{{"--base", "{Branch}"}, {"--head", "{PRBranch}"}, {"--title", "fx-test pull request"}}, Needs: fxPRBranch | fxRepo, Mutating: true, RepoScoped: true, Expect: []string{"Created #{ID}: fx-test pull request"}, After: &polishAfter{Path: "/repos/{Owner}/{Repo}/pulls/{ID}", Query: nil, Status: 200, Contains: "\"title\":\"fx-test pull request\"", RowCount: false}, Fail: ""},
-	{Name: "pr/create:missing-head", OpID: "repoCreatePullRequest", Args: nil, Flags: nil, Needs: fxRepo, Mutating: true, RepoScoped: true, Expect: nil, After: nil, Fail: "--head is required"},
+	{Name: "pr/create:missing-head", OpID: "repoCreatePullRequest", Args: nil, Flags: [][2]string{{"--title", "fx-test pull request"}}, Needs: fxRepo, Mutating: true, RepoScoped: true, Expect: nil, After: nil, Fail: "--head is required"},
 	{Name: "pr/merge", OpID: "repoMergePullRequest", Args: []string{"{PullIndex}"}, Flags: nil, Needs: fxPull | fxRepo, Mutating: true, RepoScoped: true, Expect: []string{"Merged #{PullIndex} (merge)"}, After: &polishAfter{Path: "/repos/{Owner}/{Repo}/pulls/{PullIndex}", Query: nil, Status: 200, Contains: "\"merged\":true", RowCount: false}, Fail: ""},
 }
 

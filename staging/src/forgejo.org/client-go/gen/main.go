@@ -1866,6 +1866,9 @@ func polishCallArgs(args, recv string, fields, vars map[string]string, where str
 		}
 	}
 	parts = append(parts, args[start:])
+	if len(parts) > 2 {
+		polishFatal("%s: a render helper takes at most two arguments", where)
+	}
 	out := make([]string, len(parts))
 	for i, a := range parts {
 		a = strings.TrimSpace(a)
@@ -1874,9 +1877,6 @@ func polishCallArgs(args, recv string, fields, vars map[string]string, where str
 			continue
 		}
 		out[i] = polishArgExpr(a, recv, fields, vars, where, touched)
-	}
-	if len(out) > 2 {
-		polishFatal("%s: a render helper takes at most two arguments", where)
 	}
 	return out
 }
