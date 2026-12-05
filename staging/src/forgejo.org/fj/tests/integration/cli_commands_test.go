@@ -255,45 +255,28 @@ func TestCLICommands(t *testing.T) {
 		}
 	})
 
-	// ---- pull request: seed branch via API, then create/list/view/status/merge
+	// ---- pr: what the descriptor cannot state — `status` (two operations:
+	// PR → head SHA → combined status) and the `label` mount (#104). list,
+	// view, create and merge are descriptor-driven; their tests are generated
+	// (zz_generated_command_test.go).
 	t.Run("pr", func(t *testing.T) {
-		createFileOnBranch(t, repo, "feature.txt", "", "feature-branch", "hello")
-		out, err := runFj(t, binary, "pr", "create", "-r", ownerRepo,
-			"-t", "fj integration PR", "--head", "feature-branch", "--base", "main")
+		// a PR with no CI checks must say so, not crash
+		fx := fxShared(t)
+		out, err := runFj(t, binary, "pr", "status", strconv.FormatInt(fx.PullIndex, 10),
+			"-r", fx.Owner+"/"+fx.Repo)
 		if err != nil {
 			t.Fatal(err)
 		}
-		idx := extractID(t, out)
-
-		if out, err = runFj(t, binary, "pr", "list", "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration PR")
-
-		if out, err = runFj(t, binary, "pr", "view", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration PR")
-
-		// status must not crash even when there are no CI checks yet
-		if _, err = runFj(t, binary, "pr", "status", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
+		contains(t, out, "no status checks reported")
 
 		// a PR is an issue to the labels API — the same command under `pr`
-		// must work unchanged (#104)
-		if out, err = runFj(t, binary, "pr", "label", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo, "--add", "area/cli"); err != nil {
+		// must work unchanged (#104), on a clone so the shared graph stays read-only
+		f := fxClone(t, fxPull|fxLabel)
+		if out, err = runFj(t, binary, "pr", "label", strconv.FormatInt(f.PullIndex, 10),
+			"-r", f.Owner+"/"+f.Repo, "--add", "fx-label"); err != nil {
 			t.Fatal(err)
 		}
-		contains(t, out, "area/cli")
-
-		if _, err = runFj(t, binary, "pr", "merge", strconv.FormatInt(idx, 10),
-			"-s", "merge", "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
+		contains(t, out, "fx-label")
 	})
 
 	// ---- status: combined + raw commit-status views. The per-entry JSON
@@ -415,86 +398,6 @@ func TestCLICommands(t *testing.T) {
 		contains(t, out, "v-tag-test")
 		if _, err = runFj(t, binary, "tag", "delete", "v-tag-test", "-r", ownerRepo); err != nil {
 			t.Fatal(err)
-		}
-	})
-
-	// ---- user: view / search / repos (host-scoped) --------------------
-	// ---- user: `user repos` renders the server's default page, where a
-	// just-created repo is not guaranteed to land on a loaded instance — so
-	// the subject is a fresh user with exactly one repo.
-	t.Run("user", func(t *testing.T) {
-		if out, err := runFj(t, binary, "user", "view", testUser()); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, testUser())
-		}
-		u := fmt.Sprintf("fxuser%d", time.Now().UnixNano())
-		if code, body := apiJSON(t, "POST", "/admin/users", map[string]any{
-			"username": u, "email": u + "@example.com", "password": "FxPassw0rd!xyz", "must_change_password": false,
-		}); code >= 300 {
-			t.Fatalf("create user: %d %s", code, body)
-		}
-		r := u + "-repo"
-		if code, body := apiJSON(t, "POST", "/admin/users/"+u+"/repos", map[string]any{"name": r, "private": true}); code >= 300 {
-			t.Fatalf("create repo for user: %d %s", code, body)
-		}
-		if out, err := runFj(t, binary, "user", "search", u); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, u) // the search renders its rows — it used to print a placeholder
-		}
-		if out, err := runFj(t, binary, "user", "repos", u); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, r)
-		}
-	})
-
-	// ---- org: seed via API, then list / view --------------------------
-	// ---- org: `org list` reads page 1 of ALL orgs, so its binding is proven
-	// by row-count parity with the same page rather than by membership of a
-	// just-created org (not guaranteed on a loaded instance); view and the
-	// create surface are addressed by name and stay membership-based.
-	t.Run("org", func(t *testing.T) {
-		org := fmt.Sprintf("org-%d", time.Now().UnixNano())
-		createOrg(t, org)
-		code, body := apiJSON(t, "GET", "/orgs?limit=50&page=1", nil)
-		if code >= 300 {
-			t.Fatalf("list orgs: %d %s", code, body)
-		}
-		var orgs []json.RawMessage
-		if err := json.Unmarshal([]byte(body), &orgs); err != nil {
-			t.Fatal(err)
-		}
-		if out, err := runFj(t, binary, "org", "list"); err != nil {
-			t.Fatal(err)
-		} else if rows := len(strings.Split(strings.TrimSpace(out), "\n")); rows != len(orgs) {
-			t.Errorf("org list printed %d rows, the API's first page holds %d orgs:\n%s", rows, len(orgs), out)
-		}
-		if out, err := runFj(t, binary, "org", "view", org); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, org)
-		}
-
-		// the friendly create surface (#105): --username maps into the body
-		// field the raw api command's --organization blob could never reach
-		created := fmt.Sprintf("org-fj-%d", time.Now().UnixNano())
-		if out, err := runFj(t, binary, "org", "create", "--username", created,
-			"--full-name", "fj integration", "--visibility", "limited"); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, created)
-			contains(t, out, "limited")
-		}
-		if out, err := runFj(t, binary, "org", "view", created); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, "fj integration")
-		}
-		// missing --username fails before any request
-		if _, err := runFj(t, binary, "org", "create"); err == nil {
-			t.Fatal("expected org create without --username to fail")
 		}
 	})
 

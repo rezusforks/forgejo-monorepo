@@ -1,14 +1,17 @@
 package integration
 
 // runPolishCase executes one generated polished-command test
-// (zz_generated_command_test.go): `fj <group> <name> <args> [flags] -r
-// owner/repo` against the fixture graph — a fresh clone for a mutating
+// (zz_generated_command_test.go): `fj <group> <name> <args> [flags] [-r
+// owner/repo]` against the fixture graph — a fresh clone for a mutating
 // command, the shared graph for a read — asserting the declared output and
-// then the declared post-condition through the raw API.
+// then the declared post-condition through the raw API. A `fail` block
+// asserts the refusal instead: a non-zero exit whose stderr says why.
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -22,18 +25,23 @@ import (
 type polishCase struct {
 	Name     string // "<group>/<name>[:<scenario>]" — the test name; before ':' the command path
 	OpID     string
-	Args     []string    // positional args as fixtureSet field names
+	Args     []string    // positional args as {Field}/{Unique} placeholders
 	Flags    [][2]string // ("--flag", value), after the positionals
 	Needs    fxNeeds     // what a mutating command's clone must seed
 	Mutating bool        // runs on a fresh fixture clone
-	Expect   []string    // stdout must contain each ({Field}/{ID} placeholders)
-	After    *polishAfter
+	// RepoScoped: the command takes -r owner/repo; a host-scoped one does not.
+	RepoScoped bool
+	Expect     []string // stdout must contain each ({Field}/{ID}/{Unique} placeholders)
+	After      *polishAfter
+	Fail       string // stderr must contain this and the exit must be non-zero
 }
 
 type polishAfter struct {
-	Path     string // api/v1 path with {Field}/{ID} placeholders
-	Status   int    // required status
-	Contains string // the body must contain this ("" = any)
+	Path     string      // api/v1 path with {Field}/{ID}/{Unique} placeholders
+	Query    [][2]string // literal query parameters, sorted by name
+	Status   int         // required status
+	Contains string      // the body must contain this ("" = any)
+	RowCount bool        // stdout lines == len(array body)
 }
 
 var placeholderRe = regexp.MustCompile(`\{[A-Za-z]+\}`)
@@ -44,16 +52,27 @@ func runPolishCase(t *testing.T, binary string, c polishCase) {
 	if c.Mutating {
 		f = fxClone(t, c.Needs)
 	}
+	unique := uniqueRepoName("fx-u") // one token per case: every {Unique} in it resolves alike
 	group, name, _ := strings.Cut(c.Name, "/")
 	name, _, _ = strings.Cut(name, ":") // a scenario suffix names the test, not the command
 	args := []string{group, name}
 	for _, a := range c.Args {
-		args = append(args, f.value(t, a))
+		args = append(args, f.expand(t, a, -1, unique))
 	}
 	for _, fl := range c.Flags {
-		args = append(args, fl[0], fl[1])
+		args = append(args, fl[0], f.expand(t, fl[1], -1, unique))
 	}
-	args = append(args, "-r", f.Owner+"/"+f.Repo)
+	if c.RepoScoped {
+		args = append(args, "-r", f.Owner+"/"+f.Repo)
+	}
+	if c.Fail != "" {
+		out, errOut, err := runFjFull(t, binary, args...)
+		if err == nil {
+			t.Fatalf("fj %s: expected a non-zero exit, got success\n%s", strings.Join(args, " "), out)
+		}
+		contains(t, errOut, f.expand(t, c.Fail, -1, unique))
+		return
+	}
 	out, err := runFj(t, binary, args...)
 	if err != nil {
 		t.Fatalf("fj %s: %v\nstdout:\n%s", strings.Join(args[2:], " "), err, out)
@@ -63,18 +82,36 @@ func runPolishCase(t *testing.T, binary string, c polishCase) {
 		id = extractID(t, out)
 	}
 	for _, e := range c.Expect {
-		contains(t, out, f.expand(t, e, id))
+		contains(t, out, f.expand(t, e, id, unique))
 	}
 	if a := c.After; a != nil {
-		path := f.expand(t, a.Path, id)
-		status, body := rawGet(t, path)
+		path := f.expand(t, a.Path, id, unique)
+		query := url.Values{}
+		for _, kv := range a.Query {
+			query.Set(f.expand(t, kv[0], id, unique), f.expand(t, kv[1], id, unique))
+		}
+		shown := path
+		if len(query) > 0 {
+			shown += "?" + query.Encode()
+		}
+		status, body := rawGet(t, path, query)
 		if status != a.Status {
-			t.Fatalf("fj %s: after GET /api/v1%s: status %d, want %d\n%s", c.Name, path, status, a.Status, body)
+			t.Fatalf("fj %s: after GET /api/v1%s: status %d, want %d\n%s", c.Name, shown, status, a.Status, body)
 		}
 		if a.Contains != "" {
-			want := f.expand(t, a.Contains, id)
+			want := f.expand(t, a.Contains, id, unique)
 			if !strings.Contains(body, want) {
-				t.Fatalf("fj %s: after GET /api/v1%s: body lacks %q\n%s", c.Name, path, want, body)
+				t.Fatalf("fj %s: after GET /api/v1%s: body lacks %q\n%s", c.Name, shown, want, body)
+			}
+		}
+		if a.RowCount {
+			var entries []json.RawMessage
+			if err := json.Unmarshal([]byte(body), &entries); err != nil {
+				t.Fatalf("fj %s: after GET /api/v1%s: rowCount needs an array body, got %v\n%s", c.Name, shown, err, body)
+			}
+			rows := len(strings.Split(strings.TrimRight(out, "\n"), "\n"))
+			if rows != len(entries) {
+				t.Errorf("fj %s printed %d rows, the API's page holds %d:\n%s", c.Name, rows, len(entries), out)
 			}
 		}
 	}
@@ -87,19 +124,34 @@ func (c polishCase) usesID() bool {
 			return true
 		}
 	}
-	return c.After != nil && (strings.Contains(c.After.Path, "{ID}") || strings.Contains(c.After.Contains, "{ID}"))
+	if c.After == nil {
+		return false
+	}
+	a := c.After
+	if strings.Contains(a.Path, "{ID}") || strings.Contains(a.Contains, "{ID}") {
+		return true
+	}
+	for _, kv := range a.Query {
+		if strings.Contains(kv[0], "{ID}") || strings.Contains(kv[1], "{ID}") {
+			return true
+		}
+	}
+	return false
 }
 
-// expand resolves {Field} placeholders from the fixture set and {ID} from the
-// command's output.
-func (f *fixtureSet) expand(t *testing.T, s string, id int64) string {
+// expand resolves {Field} placeholders from the fixture set, {ID} from the
+// command's output and {Unique} from the case's own token.
+func (f *fixtureSet) expand(t *testing.T, s string, id int64, unique string) string {
 	t.Helper()
 	return placeholderRe.ReplaceAllStringFunc(s, func(m string) string {
-		if m == "{ID}" {
+		switch m {
+		case "{ID}":
 			if id < 0 {
 				t.Fatalf("{ID} used but the command printed no #ID in %q", s)
 			}
 			return strconv.FormatInt(id, 10)
+		case "{Unique}":
+			return unique
 		}
 		return f.value(t, m[1:len(m)-1])
 	})
@@ -107,9 +159,11 @@ func (f *fixtureSet) expand(t *testing.T, s string, id int64) string {
 
 // rawGet performs an authenticated GET against /api/v1 and returns the
 // status and body — the post-condition's independent view of the state.
-func rawGet(t *testing.T, path string) (int, string) {
+func rawGet(t *testing.T, path string, query url.Values) (int, string) {
 	t.Helper()
-	req, err := http.NewRequest("GET", apiBase(t).JoinPath(path).String(), nil)
+	u := apiBase(t).JoinPath(path)
+	u.RawQuery = query.Encode()
+	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		t.Fatalf("rawGet %s: %v", path, err)
 	}

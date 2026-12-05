@@ -71,7 +71,9 @@ var _fxFields = map[string]any{
 	"CommentBody":       fixtureSet{}.CommentBody,
 	"IssueTitle":        fixtureSet{}.IssueTitle,
 	"MilestoneTitle":    fixtureSet{}.MilestoneTitle,
+	"PRTitle":           fixtureSet{}.PRTitle,
 	"StatusDescription": fixtureSet{}.StatusDescription,
+	"UserRepo":          fixtureSet{}.UserRepo,
 }
 
 // apiBodyTypes lets the harness marshal a synthesized body through the SDK

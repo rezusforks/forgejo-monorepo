@@ -147,26 +147,61 @@ func TestPolishPlannerRefuses(t *testing.T) {
 		{"{ID} as a positional arg", "cannot use {ID}",
 			base.with(t, "status/view", func(c *PolishCommand) { c.Test.Args = map[string]string{"ref": "{ID}"} })},
 		{"skip naming no command", "names no polished command", staleSkip},
-		{"empty expect", "at least one expect",
+		{"neither expect nor fail", "needs an expect, a fail, or a row-count",
 			base.with(t, "issue/close", func(c *PolishCommand) { c.Test.Expect = nil })},
+		{"fail with an expect", "asserts the stderr and nothing else",
+			base.with(t, "issue/close", func(c *PolishCommand) { c.Test.Fail = "nope" })},
+		{"{ID} in a flag value", "cannot use {ID}",
+			base.with(t, "issue/create", func(c *PolishCommand) { c.Test.Flags["title"] = "t{ID}" })},
+		{"after query naming a path param", "is not a query param",
+			base.with(t, "issue/view", func(c *PolishCommand) {
+				c.Test.After = &PolishAfter{Op: "issueGetIssue", Query: map[string]string{"index": "1"}, Contains: "x"}
+			})},
+		{"rowCount on a single object", "to return an array",
+			base.with(t, "issue/view", func(c *PolishCommand) {
+				c.Test.After = &PolishAfter{Op: "issueGetIssue", RowCount: true, Contains: "x"}
+			})},
+		{"a flag naming seeded state records its need", "",
+			base.with(t, "issue/create", func(c *PolishCommand) { c.Test.Flags["title"] = "{MilestoneTitle}" })},
 	}
 	for _, p := range probes {
+		if p.want == "" {
+			continue // a positive probe: planned below, it must carry the need
+		}
 		msg := refusal(t, func() { planPolishTests(spec, p.pd) })
 		if !strings.Contains(msg, p.want) {
 			t.Errorf("%s: refusal %q does not say %q", p.name, msg, p.want)
 		}
 	}
+	// naming a named field anywhere in a test block implies its need — here a
+	// body flag, so the clone seeds the milestone the title comes from
+	cases := planPolishTests(spec, probes[len(probes)-1].pd)
+	for _, c := range cases {
+		if c.Name == "issue/create" && !strings.Contains(c.Needs, "fxMilestone") {
+			t.Errorf("issue/create naming {MilestoneTitle} plans needs %q, want fxMilestone", c.Needs)
+		}
+	}
+	// a mutating repo-scoped case's clone must seed the repo — whatever its
+	// args and after-check name (a read runs on the shared graph, which has it)
+	for _, c := range planPolishTests(spec, base) {
+		if c.RepoScoped && c.Mutating && !strings.Contains(c.Needs, "fxRepo") {
+			t.Errorf("%s mutates a repo but plans needs %q without fxRepo — its clone would run against an empty -r", c.Name, c.Needs)
+		}
+		if !c.RepoScoped && strings.Contains(c.Needs, "fxRepo") {
+			t.Errorf("%s is host-scoped but plans fxRepo", c.Name)
+		}
+	}
 }
 
-// TestFxTextFieldsArePinned: every seeded-text field the expectations may
-// read by name is pinned into _fxFields by the integration emitter, so a
-// rename fails the build.
-func TestFxTextFieldsArePinned(t *testing.T) {
+// TestFxNamedFieldsArePinned: every field a test block may read by name is
+// pinned into _fxFields by the integration emitter, so a rename fails the
+// build.
+func TestFxNamedFieldsArePinned(t *testing.T) {
 	src := genIntegrationTests(loadSpec(t))
-	for _, f := range fxTextFields {
+	for _, f := range fxNamedFieldNames() {
 		// the emitter canonicalizes the file, so the key's padding varies
 		if !regexp.MustCompile(fmt.Sprintf(`"%s":\s+fixtureSet\{}\.%s,`, f, f)).MatchString(src) {
-			t.Errorf("fxTextFields.%s is not pinned into _fxFields", f)
+			t.Errorf("fxNamedFields.%s is not pinned into _fxFields", f)
 		}
 	}
 }

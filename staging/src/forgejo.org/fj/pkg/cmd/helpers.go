@@ -83,6 +83,25 @@ func stateStr(s *forgejo.StateType) string {
 	return string(*s)
 }
 
+// optSuffix renders prefix+value when value is non-empty, "" otherwise —
+// the optional tail of a row (a login with its full name, a repo with its
+// description) inside one format string.
+func optSuffix(prefix, v string) string {
+	if v == "" {
+		return ""
+	}
+	return prefix + v
+}
+
+// iff renders s when cond holds — the optional tail a flag switches on
+// (" (branch deleted)" after a merge).
+func iff(cond bool, s string) string {
+	if !cond {
+		return ""
+	}
+	return s
+}
+
 // timeStr formats an optional timestamp for display ("" if absent/zero).
 // Accepts the generated SDK's optional *time.Time fields directly.
 func timeStr(t any) string {
