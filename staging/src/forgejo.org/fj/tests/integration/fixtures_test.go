@@ -187,12 +187,14 @@ func fxShared(t *testing.T) *fixtureSet {
 // fxClone seeds a fresh namespace carrying only the requested entities.
 func fxClone(t *testing.T, needs fxNeeds) *fixtureSet {
 	t.Helper()
-	f := newFixtureSet(t)
+	// recover BEFORE anything seeds: every seed failure panics and this is
+	// what turns it into a failure of this case instead of the process
 	defer func() {
 		if r := recover(); r != nil {
 			t.Fatalf("fixture clone: %s", r)
 		}
 	}()
+	f := newFixtureSet(t)
 	f.ensure(t, needs)
 	return f
 }
@@ -266,19 +268,19 @@ func (f *fixtureSet) upload(t *testing.T, path string) map[string]any {
 	h.Set("Content-Type", "text/plain")
 	part, err := w.CreatePart(h)
 	if err != nil {
-		t.Fatalf("multipart part: %v", err)
+		panic(fmt.Sprintf("fixture: multipart part: %v", err))
 	}
 	_, _ = part.Write([]byte("hello asset"))
 	_ = w.Close()
 	req, err := http.NewRequest("POST", testURL()+"/api/v1"+path+"?name=fx-asset.txt", &buf)
 	if err != nil {
-		t.Fatalf("build upload: %v", err)
+		panic(fmt.Sprintf("fixture: build upload: %v", err))
 	}
 	req.Header.Set("Authorization", "token "+testToken())
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	resp, err := probeClient.Do(req)
 	if err != nil {
-		t.Fatalf("upload %s: %v", path, err)
+		panic(fmt.Sprintf("fixture: upload %s: %v", path, err))
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
@@ -563,7 +565,7 @@ func newSSHKey(t *testing.T) string {
 	t.Helper()
 	pub, _, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
-		t.Fatalf("generate ed25519 key: %v", err)
+		panic(fmt.Sprintf("fixture: generate ed25519 key: %v", err))
 	}
 	wire := append(sshString([]byte("ssh-ed25519")), sshString(pub)...)
 	return "ssh-ed25519 " + base64.StdEncoding.EncodeToString(wire) + " fx-fixture"

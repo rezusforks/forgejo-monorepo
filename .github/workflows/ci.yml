@@ -158,7 +158,9 @@ jobs:
           # the same spec as the command (issue #176) and resolved against the
           # fixture graph (fixtures_test.go); and TestCLICommands — the
           # hand-written UX lifecycles and rendered output.
-          go test -count=1 ./tests/integration/...
+          # explicit timeout: a hung test must fail the gate, not stall it
+          # (30m, under the job's 45m)
+          go test -count=1 -timeout=30m ./tests/integration/...
 
       - name: Teardown Forgejo container
         if: always()
