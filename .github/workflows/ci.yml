@@ -5,7 +5,10 @@ name: ci
 # exercise BOTH read and write commands (create issue/PR/release/tag,
 # comment, merge, delete, ...) with zero risk to any real server.
 #
-# Three gates, cheapest first:
+# Four gates, cheapest first:
+#   0. scope — one `git diff` decides whether anything but `*.md` changed; a
+#      documentation-only change skips the gates below (shown as skipped, so
+#      the run is still a record — never silence);
 #   1. the generated layer is current — the outputs the generator derives
 #      from the swagger template + gen/polish.json are re-rendered and must
 #      match the committed tree (a stale zz_generated_* fails the PR);
@@ -33,12 +36,46 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Scope: docs-only = every changed path ends in .md. A pull request is
+  # diffed from its merge-base with the base branch (its own changes, never a
+  # stale base's); a trunk push from the branch's previous tip; a manual run
+  # is always "code". The two gates below keep their names and run only on code.
+  scope:
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          set -euo pipefail
+          case "${{ github.event_name }}" in
+            pull_request) base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)" ;;
+            workflow_dispatch) base="" ;;
+            *) base="${{ github.event.before }}" ;;
+          esac
+          # a new branch has no previous tip: treat it as code
+          [ "$base" = "0000000000000000000000000000000000000000" ] && base=""
+          # a plain pathspec's `*` crosses directories, so one exclude covers
+          # AGENTS.md and charts/.../README.md alike
+          if [ -n "$base" ] && git diff --quiet "$base" HEAD -- . ':(exclude)*.md'; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "docs-only change:"; git diff --name-only "$base" HEAD
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
   # The feature→tool obligation matrix: every addon feature's spec identity
   # + polished/generated CLI surface + chart markers + tests, proven on THIS
   # checkout. Hermetic fixture first (gate semantics), then the real matrix
   # (passes 1+2 — the spec-diff pass needs a merge-base and runs in the sync
   # delegate instead). Blocks the PR on any lost obligation.
   feature-matrix:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
     steps:
@@ -59,6 +96,8 @@ jobs:
         run: bash .github/fork/check-features.sh
 
   integration:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 45
     steps:
