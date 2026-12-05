@@ -836,11 +836,12 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 
 	// Separate params by type
 	type cliParam struct {
-		flagName string
-		goName   string
-		goType   string
-		required bool
-		isBody   bool
+		flagName  string
+		shorthand string
+		goName    string
+		goType    string
+		required  bool
+		isBody    bool
 		// bodyDef: when the body param refs a definition, its name — lets the
 		// emitter detect option structs with a required string `body` property
 		// and accept plain text for them (r130).
@@ -855,6 +856,13 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 				goType:   pt(&p, spec),
 				required: p.In == "path",
 				isBody:   p.In == "body",
+				// The repo path param takes the global -r shorthand. Without it the
+				// local --repo shadowed the persistent -r and `-r owner/name` died at
+				// parsing ("unknown shorthand flag: 'r'") on every generated command,
+				// while every polished command accepted it (#178). With the shorthand
+				// the value lands on the local flag and cmd.adoptRepoFlag splits it
+				// into owner+repo before cobra validates required flags.
+				shorthand: shorthandFor(p),
 			}
 			if p.In == "body" && p.Schema != nil && p.Schema.Ref != "" {
 				cp.bodyDef = strings.TrimPrefix(p.Schema.Ref, "#/definitions/")
@@ -896,8 +904,14 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 			b.WriteString(fmt.Sprintf("\t\tvar %s bool\n", flag))
 			b.WriteString(fmt.Sprintf("\t\tmc.Flags().BoolVar(&%s, %q, false, %q)\n", flag, cp.flagName, cp.flagName))
 		} else {
+			// A shorthand is only ever needed for the repo param (a string); the
+			// other kinds keep the plain registration they have always had.
 			b.WriteString(fmt.Sprintf("\t\tvar %s string\n", flag))
-			b.WriteString(fmt.Sprintf("\t\tmc.Flags().StringVar(&%s, %q, \"\", %q)\n", flag, cp.flagName, cp.flagName))
+			if cp.shorthand != "" {
+				b.WriteString(fmt.Sprintf("\t\tmc.Flags().StringVarP(&%s, %q, %q, \"\", %q)\n", flag, cp.flagName, cp.shorthand, cp.flagName))
+			} else {
+				b.WriteString(fmt.Sprintf("\t\tmc.Flags().StringVar(&%s, %q, \"\", %q)\n", flag, cp.flagName, cp.flagName))
+			}
 		}
 	}
 
@@ -1000,6 +1014,18 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 	b.WriteString("\t\t}\n")
 
 	return b.String()
+}
+
+// shorthandFor gives the generated tree the repo shorthand the polished surface
+// already has. Only a `repo` path param qualifies: without the shorthand the
+// command's own --repo shadows the persistent -r, so `-r owner/name` is rejected
+// at parsing on every generated command while every polished command accepts it
+// (#178). No other param needs a shorthand.
+func shorthandFor(p Param) string {
+	if p.In == "path" && p.Name == "repo" {
+		return "r"
+	}
+	return ""
 }
 
 // dashCase converts camelCase or snake_case to kebab-case for CLI flags/commands.

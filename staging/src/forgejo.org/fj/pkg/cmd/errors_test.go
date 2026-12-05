@@ -1,0 +1,463 @@
+package cmd
+
+// Hermetic tests for the fj error and usage surface (issue #178).
+//
+// The two failures the CLI must never confuse — OUR git/flag broke, THE
+// SERVER'S git broke — are both exercised here with no server beyond a local
+// httptest handler: a flag mistake (one-line usage, no server accusation) and a
+// server-side git failure (status first, origin named, body exactly once, no
+// usage block).
+
+import (
+	"bytes"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	forgejo "forgejo.org/client-go"
+	"github.com/spf13/cobra"
+)
+
+// runRoot runs argv through the real surface and captures both process streams.
+// ExecuteRoot writes the diagnostic to os.Stderr; the generated commands print
+// payloads with fmt.Println and help text goes to cobra's default stdout, so
+// both are captured as the real process would write them.
+func runRoot(t *testing.T, root *cobra.Command, argv ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	root.SetArgs(argv)
+
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("pipe: %v", err)
+	}
+	errR, errW, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("pipe: %v", err)
+	}
+	oldOut, oldErr := os.Stdout, os.Stderr
+	os.Stdout, os.Stderr = outW, errW
+	outCh := make(chan string, 1)
+	errCh := make(chan string, 1)
+	go func() {
+		var b bytes.Buffer
+		_, _ = io.Copy(&b, outR)
+		outCh <- b.String()
+	}()
+	go func() {
+		var b bytes.Buffer
+		_, _ = io.Copy(&b, errR)
+		errCh <- b.String()
+	}()
+
+	code = ExecuteRoot(root)
+
+	_ = outW.Close()
+	_ = errW.Close()
+	os.Stdout, os.Stderr = oldOut, oldErr
+	return code, <-outCh, <-errCh
+}
+
+func newSurfaceRoot() *cobra.Command {
+	return &cobra.Command{Use: "fj"}
+}
+
+// TestFlagErrorShape: a flag mistake gets THAT command's one-line usage — not
+// the full command-tree dump, and never the message twice.
+func TestFlagErrorShape(t *testing.T) {
+	tests := []struct {
+		name  string
+		argv  []string
+		build func() *cobra.Command
+		want  []string
+		deny  []string
+	}{
+		{
+			name: "unknown flag",
+			build: func() *cobra.Command {
+				root := newSurfaceRoot()
+				sub := &cobra.Command{Use: "do", RunE: func(*cobra.Command, []string) error { return nil }}
+				sub.Flags().String("known", "", "known")
+				root.AddCommand(sub)
+				return root
+			},
+			argv: []string{"do", "--nope"},
+			want: []string{"error: unknown flag: --nope", "usage: fj do [flags]"},
+			deny: []string{"Error:", "Available Commands", "Global Flags", "Usage:"},
+		},
+		{
+			name: "missing required flag",
+			build: func() *cobra.Command {
+				root := newSurfaceRoot()
+				sub := &cobra.Command{Use: "compare", RunE: func(*cobra.Command, []string) error { return nil }}
+				sub.Flags().String("basehead", "", "basehead")
+				sub.Flags().Bool("files", false, "files")
+				_ = sub.MarkFlagRequired("basehead")
+				root.AddCommand(sub)
+				return root
+			},
+			argv: []string{"compare"},
+			want: []string{
+				`error: required flag(s) "basehead" not set`,
+				"usage: fj compare --basehead <string> [flags]",
+			},
+			deny: []string{"Available Commands", "Usage:"},
+		},
+		{
+			name: "unknown subcommand",
+			build: func() *cobra.Command {
+				root := newSurfaceRoot()
+				sub := &cobra.Command{Use: "pull"}
+				sub.AddCommand(&cobra.Command{Use: "list", RunE: func(*cobra.Command, []string) error { return nil }})
+				root.AddCommand(sub)
+				return root
+			},
+			argv: []string{"pull", "merge"},
+			want: []string{`unknown command "merge"`, "usage: fj pull [command]"},
+			deny: []string{"Available Commands"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			code, stdout, stderr := runRoot(t, tc.build(), tc.argv...)
+			if code != 1 {
+				t.Errorf("exit code = %d, want 1 (stderr=%q)", code, stderr)
+			}
+			if stdout != "" {
+				t.Errorf("stdout = %q, want empty (diagnostics belong on stderr)", stdout)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(stderr, w) {
+					t.Errorf("stderr missing %q:\n%s", w, stderr)
+				}
+			}
+			for _, d := range tc.deny {
+				if strings.Contains(stderr, d) {
+					t.Errorf("stderr contains %q:\n%s", d, stderr)
+				}
+			}
+			if n := strings.Count(stderr, "not set"); n > 1 {
+				t.Errorf("message printed %d times, want once:\n%s", n, stderr)
+			}
+		})
+	}
+}
+
+// TestAPIErrorShape is the #178 symptom reproduced locally: a 500 whose body is
+// a git message read as fj's own git failure, because the status was buried
+// mid-sentence and the bytes were printed twice.
+func TestAPIErrorShape(t *testing.T) {
+	const gitBody = `{"errors":["exit status 128 - error: Could not read da7c4ca3f4d1b6f0d5a4","exit status 128"]}`
+	const notFoundBody = `{"errors":["The requested resource does not exist"]}`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/boom500") {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(gitBody))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(notFoundBody))
+	}))
+	defer srv.Close()
+
+	for _, tc := range []struct {
+		name   string
+		path   string
+		status int
+		origin string
+		body   string
+	}{
+		{name: "500 server git failure", path: "boom500", status: 500, origin: "server error", body: "Could not read da7c4ca3f4d1b6f0d5a4"},
+		{name: "404 request rejected", path: "missing404", status: 404, origin: "request rejected", body: "does not exist"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, stdout, stderr := runRoot(t, serverErrorRoot(tc.path, srv.URL, tc.status), "api", tc.path)
+			if code != 1 {
+				t.Errorf("exit = %d, want 1", code)
+			}
+			if stdout != "" {
+				t.Errorf("stdout = %q, want empty", stdout)
+			}
+			head, rest, found := strings.Cut(stderr, "\n")
+			if !found {
+				t.Fatalf("stderr has no status line: %q", stderr)
+			}
+			if !strings.HasPrefix(head, "GET /api/v1") {
+				t.Errorf("first line = %q, want the request line leading", head)
+			}
+			if !strings.Contains(head, "-> HTTP "+strconv.Itoa(tc.status)) {
+				t.Errorf("first line = %q, want the status leading the diagnostic", head)
+			}
+			if !strings.Contains(head, tc.origin) {
+				t.Errorf("first line = %q, want the origin named (%s)", head, tc.origin)
+			}
+			if strings.Contains(rest, "Available Commands") || strings.Contains(rest, "Usage:") {
+				t.Errorf("usage block printed over a server error:\n%s", stderr)
+			}
+			if n := strings.Count(stderr, tc.body); n != 1 {
+				t.Errorf("server body printed %d times, want exactly once:\n%s", n, stderr)
+			}
+			if strings.Contains(stderr, "\n\n") {
+				t.Errorf("blank line in output (a body that looks printed twice):\n%s", stderr)
+			}
+		})
+	}
+}
+
+// serverErrorRoot builds `fj api <path>` whose RunE returns exactly what
+// client-go's handleError returns for a >=400 response: the SDK's own
+// ErrorResponse, with the real *http.Response and body bytes behind it.
+func serverErrorRoot(path, srvURL string, status int) *cobra.Command {
+	root := newSurfaceRoot()
+	api := &cobra.Command{Use: "api"}
+	api.AddCommand(&cobra.Command{Use: path, RunE: func(*cobra.Command, []string) error {
+		resp, err := http.Get(srvURL + "/api/v1/repos/o/r/" + path)
+		if err != nil {
+			return err
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return &forgejo.ErrorResponse{
+			Response: resp,
+			Message:  strings.TrimSpace(string(body)),
+			RawBody:  body,
+		}
+	}})
+	root.AddCommand(api)
+	return root
+}
+
+// TestVerboseRawDump: -v/--verbose is the only way to see status, headers and
+// the body byte-for-byte; until now that required an external recording proxy.
+func TestVerboseRawDump(t *testing.T) {
+	const raw = "exit status 128 - error: Could not read da7c4ca3f4d1b6f0d5a4"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Header().Set("X-Test-Marker", "raw-visible")
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(raw))
+	}))
+	defer srv.Close()
+
+	root := newSurfaceRoot()
+	root.PersistentFlags().String("host", "", "host")
+	api := &cobra.Command{Use: "api"}
+	api.AddCommand(&cobra.Command{Use: "boom", RunE: func(*cobra.Command, []string) error {
+		resp, err := http.Get(srv.URL + "/api/v1/boom")
+		if err != nil {
+			return err
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return &forgejo.ErrorResponse{Response: resp, RawBody: body}
+	}})
+	root.AddCommand(api)
+
+	code, _, stderr := runRoot(t, root, "-v", "api", "boom")
+	if code != 1 {
+		t.Errorf("exit = %d, want 1", code)
+	}
+	for _, want := range []string{"-> HTTP 500", "X-Test-Marker: raw-visible", raw} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("-v output missing %q:\n%s", want, stderr)
+		}
+	}
+	if strings.Contains(stderr, "server said:") {
+		t.Errorf("-v must dump raw bytes, not the shaped body:\n%s", stderr)
+	}
+}
+
+// TestHelpShowsRequiredFlags is the discoverability half of #178: a required
+// path param was indistinguishable from an optional query flag in one flat
+// list, so the first guess cost a live round-trip to a running instance.
+func TestHelpShowsRequiredFlags(t *testing.T) {
+	code, stdout, stderr := runRoot(t, NewRootCmd(), "api", "repo", "get", "--help")
+	if code != 0 {
+		t.Fatalf("exit = %d (stderr=%s)", code, stderr)
+	}
+	if !strings.Contains(stdout, "Required Flags:") {
+		t.Fatalf("--help has no Required Flags section:\n%s", stdout)
+	}
+	req := stdout[strings.Index(stdout, "Required Flags:"):strings.Index(stdout, "\nFlags:")]
+	for _, want := range []string{"--owner", "--repo"} {
+		if !strings.Contains(req, want) {
+			t.Errorf("Required Flags section missing %s:\n%s", want, req)
+		}
+	}
+	if strings.Contains(req, "--verbose") {
+		t.Errorf("an optional flag leaked into Required Flags:\n%s", req)
+	}
+
+	// The parent listing names each subcommand's required flags inline.
+	code, stdout, stderr = runRoot(t, NewRootCmd(), "api", "repo", "--help")
+	if code != 0 {
+		t.Fatalf("exit = %d (stderr=%s)", code, stderr)
+	}
+	line := commandListingLine(stdout, "get")
+	if line == "" {
+		t.Fatalf("`get` not in the `fj api repo` listing:\n%s", stdout)
+	}
+	if !strings.Contains(line, "[--owner <string> --repo <string>]") {
+		t.Errorf("listing line missing the required flags: %q", line)
+	}
+}
+
+func commandListingLine(help, name string) string {
+	for _, l := range strings.Split(help, "\n") {
+		if t := strings.TrimSpace(l); t == name || strings.HasPrefix(t, name+" ") {
+			return t
+		}
+	}
+	return ""
+}
+
+// TestRepoShorthandWorksOnGeneratedTree: `fj api repo get -r owner/name` died
+// at parsing ("unknown shorthand flag: 'r'") because the generated local --repo
+// shadowed the persistent -r. The assertion is the path the server actually
+// receives — the only proof the owner/name split happened.
+func TestRepoShorthandWorksOnGeneratedTree(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":1,"name":"rhesadox","full_name":"tibrez/rhesadox"}`))
+	}))
+	defer srv.Close()
+	t.Setenv("FORGEJO_TOKEN", "test-token")
+
+	code, stdout, stderr := runRoot(t, NewRootCmd(), "--host", srv.URL, "api", "repo", "get", "-r", "tibrez/rhesadox")
+	if code != 0 {
+		t.Fatalf("exit = %d\nstderr: %s\nstdout: %s", code, stderr, stdout)
+	}
+	if want := "/api/v1/repos/tibrez/rhesadox"; got != want {
+		t.Errorf("server saw %q, want %q (-r owner/name must fill the path params)", got, want)
+	}
+	if !strings.Contains(stdout, "rhesadox") {
+		t.Errorf("stdout missing the payload: %s", stdout)
+	}
+}
+
+// TestAdoptKeepsOwnerRepoWhole: the polished surface reads the persistent -r
+// value itself (resolveClient splits it there). A command with NO local --repo
+// must not be rewritten, or `-r tibrez/rhesadox` would reach those commands as
+// `rhesadox`.
+func TestAdoptKeepsOwnerRepoWhole(t *testing.T) {
+	var observed string
+	root := NewRootCmd()
+	root.AddCommand(&cobra.Command{Use: "probe", RunE: func(c *cobra.Command, _ []string) error {
+		observed = c.Flag("repo").Value.String()
+		return nil
+	}})
+
+	code, _, stderr := runRoot(t, root, "probe", "-r", "tibrez/rhesadox")
+	if code != 0 {
+		t.Fatalf("exit = %d\n%s", code, stderr)
+	}
+	if observed != "tibrez/rhesadox" {
+		t.Errorf("persistent -r became %q, want the untouched owner/name", observed)
+	}
+}
+
+// TestGeneratedRepoFlagsCarryShorthand pins the generator output that makes the
+// above possible, so a regen cannot silently drop it.
+func TestGeneratedRepoFlagsCarryShorthand(t *testing.T) {
+	api := findSubCmd(NewRootCmd(), "api")
+	if api == nil {
+		t.Fatal("`api` group not registered")
+	}
+	repo := findSubCmd(api, "repo")
+	if repo == nil {
+		t.Fatal("`api repo` group not registered")
+	}
+	var missing []int
+	total := 0
+	walk(repo, func(c *cobra.Command) {
+		f := c.LocalFlags().Lookup("repo")
+		if f == nil {
+			return
+		}
+		total++
+		if f.Shorthand != "r" {
+			missing = append(missing, 1)
+			t.Errorf("%s: local --repo lacks -r", c.CommandPath())
+		}
+	})
+	if total == 0 {
+		t.Fatal("`api repo` has no generated --repo flags — the walk proves nothing")
+	}
+	if len(missing) > 0 {
+		t.Errorf("%d of %d generated --repo flags lack -r", len(missing), total)
+	}
+}
+
+func walk(c *cobra.Command, fn func(*cobra.Command)) {
+	fn(c)
+	for _, sub := range c.Commands() {
+		walk(sub, fn)
+	}
+}
+
+// TestNoUsageBlockOnRuntimeError: a runtime failure that is not a flag problem
+// (the polished inline guards, an auth failure) must not print a usage block —
+// usage implies a usage problem, which over a server failure is a false
+// accusation.
+func TestNoUsageBlockOnRuntimeError(t *testing.T) {
+	root := newSurfaceRoot()
+	root.AddCommand(&cobra.Command{Use: "review", RunE: func(*cobra.Command, []string) error {
+		return &loginError{host: "git.rezus.cloud"}
+	}})
+	code, _, stderr := runRoot(t, root, "review")
+	if code != 1 {
+		t.Errorf("exit = %d, want 1", code)
+	}
+	if !strings.Contains(stderr, "error: not logged in to git.rezus.cloud") {
+		t.Errorf("stderr lost the cause:\n%s", stderr)
+	}
+	if strings.Contains(stderr, "Usage:") || strings.Contains(stderr, "Available Commands") {
+		t.Errorf("usage block printed for a runtime error:\n%s", stderr)
+	}
+}
+
+type loginError struct{ host string }
+
+func (l *loginError) Error() string { return "not logged in to " + l.host }
+
+// TestHarnessErrorContract: the container integration harness reads the status
+// out of the CLI's stderr. This is the hermetic guard for that contract — if the
+// shape changes, this test fails before the 515 container tests do.
+func TestHarnessErrorContract(t *testing.T) {
+	// The harness regex (api_case_test.go), mirrored here.
+	statusRe := regexp.MustCompile(`(?m)^([A-Z]+) (\S+) -> HTTP (\d{3}) `)
+
+	u, _ := url.Parse("http://instance/api/v1/repos/o/r/issues/1")
+	root := newSurfaceRoot()
+	api := &cobra.Command{Use: "api"}
+	api.AddCommand(&cobra.Command{Use: "gone", RunE: func(*cobra.Command, []string) error {
+		return &forgejo.ErrorResponse{
+			Response: &http.Response{
+				StatusCode: http.StatusForbidden,
+				Request:    &http.Request{Method: "DELETE", URL: u},
+			},
+			RawBody: []byte(`{"errors":["issue is closed"]}`),
+			Message: "issue is closed",
+		}
+	}})
+	root.AddCommand(api)
+
+	_, _, stderr := runRoot(t, root, "api", "gone")
+	m := statusRe.FindStringSubmatch(stderr)
+	if m == nil {
+		t.Fatalf("harness regex does not match the surface:\n%s", stderr)
+	}
+	if m[1] != "DELETE" || m[2] != "/api/v1/repos/o/r/issues/1" || m[3] != "403" {
+		t.Errorf("parsed %q %q %q, want DELETE /api/v1/repos/o/r/issues/1 403", m[1], m[2], m[3])
+	}
+}

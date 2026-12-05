@@ -258,7 +258,7 @@ actions, etc.) instead.`,
 		var adminadoptrepository_owner string
 		mc.Flags().StringVar(&adminadoptrepository_owner, "owner", "", "owner")
 		var adminadoptrepository_repo string
-		mc.Flags().StringVar(&adminadoptrepository_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&adminadoptrepository_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -514,7 +514,7 @@ actions, etc.) instead.`,
 		var admindeleteunadoptedrepository_owner string
 		mc.Flags().StringVar(&admindeleteunadoptedrepository_owner, "owner", "", "owner")
 		var admindeleteunadoptedrepository_repo string
-		mc.Flags().StringVar(&admindeleteunadoptedrepository_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&admindeleteunadoptedrepository_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -1707,7 +1707,7 @@ actions, etc.) instead.`,
 		var orgaddteamrepository_org string
 		mc.Flags().StringVar(&orgaddteamrepository_org, "org", "", "org")
 		var orgaddteamrepository_repo string
-		mc.Flags().StringVar(&orgaddteamrepository_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&orgaddteamrepository_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -1863,7 +1863,7 @@ actions, etc.) instead.`,
 		var orglistteamrepo_org string
 		mc.Flags().StringVar(&orglistteamrepo_org, "org", "", "org")
 		var orglistteamrepo_repo string
-		mc.Flags().StringVar(&orglistteamrepo_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&orglistteamrepo_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -1924,7 +1924,7 @@ actions, etc.) instead.`,
 		var orgremoveteamrepository_org string
 		mc.Flags().StringVar(&orgremoveteamrepository_org, "org", "", "org")
 		var orgremoveteamrepository_repo string
-		mc.Flags().StringVar(&orgremoveteamrepository_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&orgremoveteamrepository_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -2251,7 +2251,7 @@ actions, etc.) instead.`,
 		var usercurrentcheckstarring_owner string
 		mc.Flags().StringVar(&usercurrentcheckstarring_owner, "owner", "", "owner")
 		var usercurrentcheckstarring_repo string
-		mc.Flags().StringVar(&usercurrentcheckstarring_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&usercurrentcheckstarring_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -2310,7 +2310,7 @@ actions, etc.) instead.`,
 		var usercurrentdeletestar_owner string
 		mc.Flags().StringVar(&usercurrentdeletestar_owner, "owner", "", "owner")
 		var usercurrentdeletestar_repo string
-		mc.Flags().StringVar(&usercurrentdeletestar_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&usercurrentdeletestar_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -2548,7 +2548,7 @@ actions, etc.) instead.`,
 		var usercurrentputstar_owner string
 		mc.Flags().StringVar(&usercurrentputstar_owner, "owner", "", "owner")
 		var usercurrentputstar_repo string
-		mc.Flags().StringVar(&usercurrentputstar_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&usercurrentputstar_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -4147,7 +4147,7 @@ actions, etc.) instead.`,
 		var actionrun_owner string
 		mc.Flags().StringVar(&actionrun_owner, "owner", "", "owner")
 		var actionrun_repo string
-		mc.Flags().StringVar(&actionrun_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&actionrun_repo, "repo", "r", "", "repo")
 		var actionrun_runId int64
 		mc.Flags().Int64Var(&actionrun_runId, "run-id", 0, "run-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4169,7 +4169,7 @@ actions, etc.) instead.`,
 		var actionrunbyindex_owner string
 		mc.Flags().StringVar(&actionrunbyindex_owner, "owner", "", "owner")
 		var actionrunbyindex_repo string
-		mc.Flags().StringVar(&actionrunbyindex_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&actionrunbyindex_repo, "repo", "r", "", "repo")
 		var actionrunbyindex_index int64
 		mc.Flags().Int64Var(&actionrunbyindex_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4191,7 +4191,7 @@ actions, etc.) instead.`,
 		var cancelactionrun_owner string
 		mc.Flags().StringVar(&cancelactionrun_owner, "owner", "", "owner")
 		var cancelactionrun_repo string
-		mc.Flags().StringVar(&cancelactionrun_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&cancelactionrun_repo, "repo", "r", "", "repo")
 		var cancelactionrun_runId int64
 		mc.Flags().Int64Var(&cancelactionrun_runId, "run-id", 0, "run-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4211,7 +4211,7 @@ actions, etc.) instead.`,
 		var deleteactionartifact_owner string
 		mc.Flags().StringVar(&deleteactionartifact_owner, "owner", "", "owner")
 		var deleteactionartifact_repo string
-		mc.Flags().StringVar(&deleteactionartifact_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&deleteactionartifact_repo, "repo", "r", "", "repo")
 		var deleteactionartifact_artifactId int64
 		mc.Flags().Int64Var(&deleteactionartifact_artifactId, "artifact-id", 0, "artifact-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4231,7 +4231,7 @@ actions, etc.) instead.`,
 		var deleteactionrun_owner string
 		mc.Flags().StringVar(&deleteactionrun_owner, "owner", "", "owner")
 		var deleteactionrun_repo string
-		mc.Flags().StringVar(&deleteactionrun_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&deleteactionrun_repo, "repo", "r", "", "repo")
 		var deleteactionrun_runId int64
 		mc.Flags().Int64Var(&deleteactionrun_runId, "run-id", 0, "run-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4251,7 +4251,7 @@ actions, etc.) instead.`,
 		var dispatchworkflow_owner string
 		mc.Flags().StringVar(&dispatchworkflow_owner, "owner", "", "owner")
 		var dispatchworkflow_repo string
-		mc.Flags().StringVar(&dispatchworkflow_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&dispatchworkflow_repo, "repo", "r", "", "repo")
 		var dispatchworkflow_workflowfilename string
 		mc.Flags().StringVar(&dispatchworkflow_workflowfilename, "workflowfilename", "", "workflowfilename")
 		var dispatchworkflow_body string
@@ -4279,7 +4279,7 @@ actions, etc.) instead.`,
 		var downloadactionartifact_owner string
 		mc.Flags().StringVar(&downloadactionartifact_owner, "owner", "", "owner")
 		var downloadactionartifact_repo string
-		mc.Flags().StringVar(&downloadactionartifact_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&downloadactionartifact_repo, "repo", "r", "", "repo")
 		var downloadactionartifact_artifactId int64
 		mc.Flags().Int64Var(&downloadactionartifact_artifactId, "artifact-id", 0, "artifact-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4299,7 +4299,7 @@ actions, etc.) instead.`,
 		var getactionartifact_owner string
 		mc.Flags().StringVar(&getactionartifact_owner, "owner", "", "owner")
 		var getactionartifact_repo string
-		mc.Flags().StringVar(&getactionartifact_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&getactionartifact_repo, "repo", "r", "", "repo")
 		var getactionartifact_artifactId int64
 		mc.Flags().Int64Var(&getactionartifact_artifactId, "artifact-id", 0, "artifact-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4321,7 +4321,7 @@ actions, etc.) instead.`,
 		var getannotatedtag_owner string
 		mc.Flags().StringVar(&getannotatedtag_owner, "owner", "", "owner")
 		var getannotatedtag_repo string
-		mc.Flags().StringVar(&getannotatedtag_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&getannotatedtag_repo, "repo", "r", "", "repo")
 		var getannotatedtag_sha string
 		mc.Flags().StringVar(&getannotatedtag_sha, "sha", "", "sha")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4343,7 +4343,7 @@ actions, etc.) instead.`,
 		var getblob_owner string
 		mc.Flags().StringVar(&getblob_owner, "owner", "", "owner")
 		var getblob_repo string
-		mc.Flags().StringVar(&getblob_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&getblob_repo, "repo", "r", "", "repo")
 		var getblob_sha string
 		mc.Flags().StringVar(&getblob_sha, "sha", "", "sha")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4365,7 +4365,7 @@ actions, etc.) instead.`,
 		var getblobs_owner string
 		mc.Flags().StringVar(&getblobs_owner, "owner", "", "owner")
 		var getblobs_repo string
-		mc.Flags().StringVar(&getblobs_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&getblobs_repo, "repo", "r", "", "repo")
 		var getblobs_shas string
 		mc.Flags().StringVar(&getblobs_shas, "shas", "", "shas")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4388,7 +4388,7 @@ actions, etc.) instead.`,
 		var gettree_owner string
 		mc.Flags().StringVar(&gettree_owner, "owner", "", "owner")
 		var gettree_repo string
-		mc.Flags().StringVar(&gettree_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&gettree_repo, "repo", "r", "", "repo")
 		var gettree_sha string
 		mc.Flags().StringVar(&gettree_sha, "sha", "", "sha")
 		var gettree_recursive bool
@@ -4416,7 +4416,7 @@ actions, etc.) instead.`,
 		var listactionartifacts_owner string
 		mc.Flags().StringVar(&listactionartifacts_owner, "owner", "", "owner")
 		var listactionartifacts_repo string
-		mc.Flags().StringVar(&listactionartifacts_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&listactionartifacts_repo, "repo", "r", "", "repo")
 		var listactionartifacts_name string
 		mc.Flags().StringVar(&listactionartifacts_name, "name", "", "name")
 		var listactionartifacts_page int
@@ -4443,7 +4443,7 @@ actions, etc.) instead.`,
 		var listactionrunartifacts_owner string
 		mc.Flags().StringVar(&listactionrunartifacts_owner, "owner", "", "owner")
 		var listactionrunartifacts_repo string
-		mc.Flags().StringVar(&listactionrunartifacts_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&listactionrunartifacts_repo, "repo", "r", "", "repo")
 		var listactionrunartifacts_runId int64
 		mc.Flags().Int64Var(&listactionrunartifacts_runId, "run-id", 0, "run-id")
 		var listactionrunartifacts_name string
@@ -4473,7 +4473,7 @@ actions, etc.) instead.`,
 		var listactionrunjobs_owner string
 		mc.Flags().StringVar(&listactionrunjobs_owner, "owner", "", "owner")
 		var listactionrunjobs_repo string
-		mc.Flags().StringVar(&listactionrunjobs_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&listactionrunjobs_repo, "repo", "r", "", "repo")
 		var listactionrunjobs_runId int64
 		mc.Flags().Int64Var(&listactionrunjobs_runId, "run-id", 0, "run-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4497,7 +4497,7 @@ actions, etc.) instead.`,
 		var listactionruns_owner string
 		mc.Flags().StringVar(&listactionruns_owner, "owner", "", "owner")
 		var listactionruns_repo string
-		mc.Flags().StringVar(&listactionruns_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&listactionruns_repo, "repo", "r", "", "repo")
 		var listactionruns_page int
 		mc.Flags().IntVar(&listactionruns_page, "page", 0, "page")
 		var listactionruns_limit int
@@ -4532,7 +4532,7 @@ actions, etc.) instead.`,
 		var listactiontasks_owner string
 		mc.Flags().StringVar(&listactiontasks_owner, "owner", "", "owner")
 		var listactiontasks_repo string
-		mc.Flags().StringVar(&listactiontasks_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&listactiontasks_repo, "repo", "r", "", "repo")
 		var listactiontasks_page int
 		mc.Flags().IntVar(&listactiontasks_page, "page", 0, "page")
 		var listactiontasks_limit int
@@ -4557,7 +4557,7 @@ actions, etc.) instead.`,
 		var listactionworkflows_owner string
 		mc.Flags().StringVar(&listactionworkflows_owner, "owner", "", "owner")
 		var listactionworkflows_repo string
-		mc.Flags().StringVar(&listactionworkflows_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&listactionworkflows_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -4576,7 +4576,7 @@ actions, etc.) instead.`,
 		var rerunactionjob_owner string
 		mc.Flags().StringVar(&rerunactionjob_owner, "owner", "", "owner")
 		var rerunactionjob_repo string
-		mc.Flags().StringVar(&rerunactionjob_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&rerunactionjob_repo, "repo", "r", "", "repo")
 		var rerunactionjob_jobId int64
 		mc.Flags().Int64Var(&rerunactionjob_jobId, "job-id", 0, "job-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4596,7 +4596,7 @@ actions, etc.) instead.`,
 		var rerunactionrun_owner string
 		mc.Flags().StringVar(&rerunactionrun_owner, "owner", "", "owner")
 		var rerunactionrun_repo string
-		mc.Flags().StringVar(&rerunactionrun_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&rerunactionrun_repo, "repo", "r", "", "repo")
 		var rerunactionrun_runId int64
 		mc.Flags().Int64Var(&rerunactionrun_runId, "run-id", 0, "run-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4616,7 +4616,7 @@ actions, etc.) instead.`,
 		var rerunfailedactionrun_owner string
 		mc.Flags().StringVar(&rerunfailedactionrun_owner, "owner", "", "owner")
 		var rerunfailedactionrun_repo string
-		mc.Flags().StringVar(&rerunfailedactionrun_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&rerunfailedactionrun_repo, "repo", "r", "", "repo")
 		var rerunfailedactionrun_runId int64
 		mc.Flags().Int64Var(&rerunfailedactionrun_runId, "run-id", 0, "run-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4636,7 +4636,7 @@ actions, etc.) instead.`,
 		var acceptrepotransfer_owner string
 		mc.Flags().StringVar(&acceptrepotransfer_owner, "owner", "", "owner")
 		var acceptrepotransfer_repo string
-		mc.Flags().StringVar(&acceptrepotransfer_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&acceptrepotransfer_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -4653,7 +4653,7 @@ actions, etc.) instead.`,
 		var createfork_owner string
 		mc.Flags().StringVar(&createfork_owner, "owner", "", "owner")
 		var createfork_repo string
-		mc.Flags().StringVar(&createfork_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&createfork_repo, "repo", "r", "", "repo")
 		var createfork_body string
 		mc.Flags().StringVar(&createfork_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4676,7 +4676,7 @@ actions, etc.) instead.`,
 		var createrepovariable_owner string
 		mc.Flags().StringVar(&createrepovariable_owner, "owner", "", "owner")
 		var createrepovariable_repo string
-		mc.Flags().StringVar(&createrepovariable_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&createrepovariable_repo, "repo", "r", "", "repo")
 		var createrepovariable_variablename string
 		mc.Flags().StringVar(&createrepovariable_variablename, "variablename", "", "variablename")
 		var createrepovariable_body string
@@ -4702,7 +4702,7 @@ actions, etc.) instead.`,
 		var deletereporunner_owner string
 		mc.Flags().StringVar(&deletereporunner_owner, "owner", "", "owner")
 		var deletereporunner_repo string
-		mc.Flags().StringVar(&deletereporunner_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&deletereporunner_repo, "repo", "r", "", "repo")
 		var deletereporunner_runnerId string
 		mc.Flags().StringVar(&deletereporunner_runnerId, "runner-id", "", "runner-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4722,7 +4722,7 @@ actions, etc.) instead.`,
 		var deletereposecret_owner string
 		mc.Flags().StringVar(&deletereposecret_owner, "owner", "", "owner")
 		var deletereposecret_repo string
-		mc.Flags().StringVar(&deletereposecret_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&deletereposecret_repo, "repo", "r", "", "repo")
 		var deletereposecret_secretname string
 		mc.Flags().StringVar(&deletereposecret_secretname, "secretname", "", "secretname")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4742,7 +4742,7 @@ actions, etc.) instead.`,
 		var deleterepovariable_owner string
 		mc.Flags().StringVar(&deleterepovariable_owner, "owner", "", "owner")
 		var deleterepovariable_repo string
-		mc.Flags().StringVar(&deleterepovariable_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&deleterepovariable_repo, "repo", "r", "", "repo")
 		var deleterepovariable_variablename string
 		mc.Flags().StringVar(&deleterepovariable_variablename, "variablename", "", "variablename")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4787,7 +4787,7 @@ actions, etc.) instead.`,
 		var getreporunner_owner string
 		mc.Flags().StringVar(&getreporunner_owner, "owner", "", "owner")
 		var getreporunner_repo string
-		mc.Flags().StringVar(&getreporunner_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&getreporunner_repo, "repo", "r", "", "repo")
 		var getreporunner_runnerId string
 		mc.Flags().StringVar(&getreporunner_runnerId, "runner-id", "", "runner-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4809,7 +4809,7 @@ actions, etc.) instead.`,
 		var getreporunners_owner string
 		mc.Flags().StringVar(&getreporunners_owner, "owner", "", "owner")
 		var getreporunners_repo string
-		mc.Flags().StringVar(&getreporunners_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&getreporunners_repo, "repo", "r", "", "repo")
 		var getreporunners_visible bool
 		mc.Flags().BoolVar(&getreporunners_visible, "visible", false, "visible")
 		var getreporunners_page int
@@ -4836,7 +4836,7 @@ actions, etc.) instead.`,
 		var getrepovariable_owner string
 		mc.Flags().StringVar(&getrepovariable_owner, "owner", "", "owner")
 		var getrepovariable_repo string
-		mc.Flags().StringVar(&getrepovariable_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&getrepovariable_repo, "repo", "r", "", "repo")
 		var getrepovariable_variablename string
 		mc.Flags().StringVar(&getrepovariable_variablename, "variablename", "", "variablename")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4858,7 +4858,7 @@ actions, etc.) instead.`,
 		var getrepovariableslist_owner string
 		mc.Flags().StringVar(&getrepovariableslist_owner, "owner", "", "owner")
 		var getrepovariableslist_repo string
-		mc.Flags().StringVar(&getrepovariableslist_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&getrepovariableslist_repo, "repo", "r", "", "repo")
 		var getrepovariableslist_page int
 		mc.Flags().IntVar(&getrepovariableslist_page, "page", 0, "page")
 		var getrepovariableslist_limit int
@@ -4883,7 +4883,7 @@ actions, etc.) instead.`,
 		var issueaddlabel_owner string
 		mc.Flags().StringVar(&issueaddlabel_owner, "owner", "", "owner")
 		var issueaddlabel_repo string
-		mc.Flags().StringVar(&issueaddlabel_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueaddlabel_repo, "repo", "r", "", "repo")
 		var issueaddlabel_index int64
 		mc.Flags().Int64Var(&issueaddlabel_index, "index", 0, "index")
 		var issueaddlabel_body string
@@ -4913,7 +4913,7 @@ actions, etc.) instead.`,
 		var issueaddsubscription_owner string
 		mc.Flags().StringVar(&issueaddsubscription_owner, "owner", "", "owner")
 		var issueaddsubscription_repo string
-		mc.Flags().StringVar(&issueaddsubscription_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueaddsubscription_repo, "repo", "r", "", "repo")
 		var issueaddsubscription_index int64
 		mc.Flags().Int64Var(&issueaddsubscription_index, "index", 0, "index")
 		var issueaddsubscription_user string
@@ -4936,7 +4936,7 @@ actions, etc.) instead.`,
 		var issueaddtime_owner string
 		mc.Flags().StringVar(&issueaddtime_owner, "owner", "", "owner")
 		var issueaddtime_repo string
-		mc.Flags().StringVar(&issueaddtime_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueaddtime_repo, "repo", "r", "", "repo")
 		var issueaddtime_index int64
 		mc.Flags().Int64Var(&issueaddtime_index, "index", 0, "index")
 		var issueaddtime_body string
@@ -4964,7 +4964,7 @@ actions, etc.) instead.`,
 		var issuechecksubscription_owner string
 		mc.Flags().StringVar(&issuechecksubscription_owner, "owner", "", "owner")
 		var issuechecksubscription_repo string
-		mc.Flags().StringVar(&issuechecksubscription_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuechecksubscription_repo, "repo", "r", "", "repo")
 		var issuechecksubscription_index int64
 		mc.Flags().Int64Var(&issuechecksubscription_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -4986,7 +4986,7 @@ actions, etc.) instead.`,
 		var issueclearlabels_owner string
 		mc.Flags().StringVar(&issueclearlabels_owner, "owner", "", "owner")
 		var issueclearlabels_repo string
-		mc.Flags().StringVar(&issueclearlabels_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueclearlabels_repo, "repo", "r", "", "repo")
 		var issueclearlabels_index int64
 		mc.Flags().Int64Var(&issueclearlabels_index, "index", 0, "index")
 		var issueclearlabels_body string
@@ -5012,7 +5012,7 @@ actions, etc.) instead.`,
 		var issuecreatecomment_owner string
 		mc.Flags().StringVar(&issuecreatecomment_owner, "owner", "", "owner")
 		var issuecreatecomment_repo string
-		mc.Flags().StringVar(&issuecreatecomment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuecreatecomment_repo, "repo", "r", "", "repo")
 		var issuecreatecomment_index int64
 		mc.Flags().Int64Var(&issuecreatecomment_index, "index", 0, "index")
 		var issuecreatecomment_body string
@@ -5046,7 +5046,7 @@ actions, etc.) instead.`,
 		var issuecreateissue_owner string
 		mc.Flags().StringVar(&issuecreateissue_owner, "owner", "", "owner")
 		var issuecreateissue_repo string
-		mc.Flags().StringVar(&issuecreateissue_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuecreateissue_repo, "repo", "r", "", "repo")
 		var issuecreateissue_body string
 		mc.Flags().StringVar(&issuecreateissue_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5077,7 +5077,7 @@ actions, etc.) instead.`,
 		var issuecreateissueattachment_owner string
 		mc.Flags().StringVar(&issuecreateissueattachment_owner, "owner", "", "owner")
 		var issuecreateissueattachment_repo string
-		mc.Flags().StringVar(&issuecreateissueattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuecreateissueattachment_repo, "repo", "r", "", "repo")
 		var issuecreateissueattachment_index int64
 		mc.Flags().Int64Var(&issuecreateissueattachment_index, "index", 0, "index")
 		var issuecreateissueattachment_name string
@@ -5103,7 +5103,7 @@ actions, etc.) instead.`,
 		var issuecreateissueblocking_owner string
 		mc.Flags().StringVar(&issuecreateissueblocking_owner, "owner", "", "owner")
 		var issuecreateissueblocking_repo string
-		mc.Flags().StringVar(&issuecreateissueblocking_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuecreateissueblocking_repo, "repo", "r", "", "repo")
 		var issuecreateissueblocking_index int64
 		mc.Flags().Int64Var(&issuecreateissueblocking_index, "index", 0, "index")
 		var issuecreateissueblocking_body string
@@ -5131,7 +5131,7 @@ actions, etc.) instead.`,
 		var issuecreateissuecommentattachment_owner string
 		mc.Flags().StringVar(&issuecreateissuecommentattachment_owner, "owner", "", "owner")
 		var issuecreateissuecommentattachment_repo string
-		mc.Flags().StringVar(&issuecreateissuecommentattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuecreateissuecommentattachment_repo, "repo", "r", "", "repo")
 		var issuecreateissuecommentattachment_id int64
 		mc.Flags().Int64Var(&issuecreateissuecommentattachment_id, "id", 0, "id")
 		var issuecreateissuecommentattachment_name string
@@ -5157,7 +5157,7 @@ actions, etc.) instead.`,
 		var issuecreateissuedependencies_owner string
 		mc.Flags().StringVar(&issuecreateissuedependencies_owner, "owner", "", "owner")
 		var issuecreateissuedependencies_repo string
-		mc.Flags().StringVar(&issuecreateissuedependencies_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuecreateissuedependencies_repo, "repo", "r", "", "repo")
 		var issuecreateissuedependencies_index int64
 		mc.Flags().Int64Var(&issuecreateissuedependencies_index, "index", 0, "index")
 		var issuecreateissuedependencies_body string
@@ -5185,7 +5185,7 @@ actions, etc.) instead.`,
 		var issuecreatelabel_owner string
 		mc.Flags().StringVar(&issuecreatelabel_owner, "owner", "", "owner")
 		var issuecreatelabel_repo string
-		mc.Flags().StringVar(&issuecreatelabel_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuecreatelabel_repo, "repo", "r", "", "repo")
 		var issuecreatelabel_body string
 		mc.Flags().StringVar(&issuecreatelabel_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5210,7 +5210,7 @@ actions, etc.) instead.`,
 		var issuecreatemilestone_owner string
 		mc.Flags().StringVar(&issuecreatemilestone_owner, "owner", "", "owner")
 		var issuecreatemilestone_repo string
-		mc.Flags().StringVar(&issuecreatemilestone_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuecreatemilestone_repo, "repo", "r", "", "repo")
 		var issuecreatemilestone_body string
 		mc.Flags().StringVar(&issuecreatemilestone_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5235,7 +5235,7 @@ actions, etc.) instead.`,
 		var issuedelete_owner string
 		mc.Flags().StringVar(&issuedelete_owner, "owner", "", "owner")
 		var issuedelete_repo string
-		mc.Flags().StringVar(&issuedelete_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedelete_repo, "repo", "r", "", "repo")
 		var issuedelete_index int64
 		mc.Flags().Int64Var(&issuedelete_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5255,7 +5255,7 @@ actions, etc.) instead.`,
 		var issuedeletecomment_owner string
 		mc.Flags().StringVar(&issuedeletecomment_owner, "owner", "", "owner")
 		var issuedeletecomment_repo string
-		mc.Flags().StringVar(&issuedeletecomment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeletecomment_repo, "repo", "r", "", "repo")
 		var issuedeletecomment_id int64
 		mc.Flags().Int64Var(&issuedeletecomment_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5275,7 +5275,7 @@ actions, etc.) instead.`,
 		var issuedeletecommentdeprecated_owner string
 		mc.Flags().StringVar(&issuedeletecommentdeprecated_owner, "owner", "", "owner")
 		var issuedeletecommentdeprecated_repo string
-		mc.Flags().StringVar(&issuedeletecommentdeprecated_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeletecommentdeprecated_repo, "repo", "r", "", "repo")
 		var issuedeletecommentdeprecated_index int
 		mc.Flags().IntVar(&issuedeletecommentdeprecated_index, "index", 0, "index")
 		var issuedeletecommentdeprecated_id int64
@@ -5298,7 +5298,7 @@ actions, etc.) instead.`,
 		var issuedeletecommentreaction_owner string
 		mc.Flags().StringVar(&issuedeletecommentreaction_owner, "owner", "", "owner")
 		var issuedeletecommentreaction_repo string
-		mc.Flags().StringVar(&issuedeletecommentreaction_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeletecommentreaction_repo, "repo", "r", "", "repo")
 		var issuedeletecommentreaction_id int64
 		mc.Flags().Int64Var(&issuedeletecommentreaction_id, "id", 0, "id")
 		var issuedeletecommentreaction_content string
@@ -5324,7 +5324,7 @@ actions, etc.) instead.`,
 		var issuedeleteissueattachment_owner string
 		mc.Flags().StringVar(&issuedeleteissueattachment_owner, "owner", "", "owner")
 		var issuedeleteissueattachment_repo string
-		mc.Flags().StringVar(&issuedeleteissueattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeleteissueattachment_repo, "repo", "r", "", "repo")
 		var issuedeleteissueattachment_index int64
 		mc.Flags().Int64Var(&issuedeleteissueattachment_index, "index", 0, "index")
 		var issuedeleteissueattachment_attachmentId int64
@@ -5347,7 +5347,7 @@ actions, etc.) instead.`,
 		var issuedeleteissuecommentattachment_owner string
 		mc.Flags().StringVar(&issuedeleteissuecommentattachment_owner, "owner", "", "owner")
 		var issuedeleteissuecommentattachment_repo string
-		mc.Flags().StringVar(&issuedeleteissuecommentattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeleteissuecommentattachment_repo, "repo", "r", "", "repo")
 		var issuedeleteissuecommentattachment_id int64
 		mc.Flags().Int64Var(&issuedeleteissuecommentattachment_id, "id", 0, "id")
 		var issuedeleteissuecommentattachment_attachmentId int64
@@ -5370,7 +5370,7 @@ actions, etc.) instead.`,
 		var issuedeleteissuereaction_owner string
 		mc.Flags().StringVar(&issuedeleteissuereaction_owner, "owner", "", "owner")
 		var issuedeleteissuereaction_repo string
-		mc.Flags().StringVar(&issuedeleteissuereaction_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeleteissuereaction_repo, "repo", "r", "", "repo")
 		var issuedeleteissuereaction_index int64
 		mc.Flags().Int64Var(&issuedeleteissuereaction_index, "index", 0, "index")
 		var issuedeleteissuereaction_content string
@@ -5396,7 +5396,7 @@ actions, etc.) instead.`,
 		var issuedeletelabel_owner string
 		mc.Flags().StringVar(&issuedeletelabel_owner, "owner", "", "owner")
 		var issuedeletelabel_repo string
-		mc.Flags().StringVar(&issuedeletelabel_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeletelabel_repo, "repo", "r", "", "repo")
 		var issuedeletelabel_id int64
 		mc.Flags().Int64Var(&issuedeletelabel_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5416,7 +5416,7 @@ actions, etc.) instead.`,
 		var issuedeletemilestone_owner string
 		mc.Flags().StringVar(&issuedeletemilestone_owner, "owner", "", "owner")
 		var issuedeletemilestone_repo string
-		mc.Flags().StringVar(&issuedeletemilestone_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeletemilestone_repo, "repo", "r", "", "repo")
 		var issuedeletemilestone_id int64
 		mc.Flags().Int64Var(&issuedeletemilestone_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5436,7 +5436,7 @@ actions, etc.) instead.`,
 		var issuedeletestopwatch_owner string
 		mc.Flags().StringVar(&issuedeletestopwatch_owner, "owner", "", "owner")
 		var issuedeletestopwatch_repo string
-		mc.Flags().StringVar(&issuedeletestopwatch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeletestopwatch_repo, "repo", "r", "", "repo")
 		var issuedeletestopwatch_index int64
 		mc.Flags().Int64Var(&issuedeletestopwatch_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5456,7 +5456,7 @@ actions, etc.) instead.`,
 		var issuedeletesubscription_owner string
 		mc.Flags().StringVar(&issuedeletesubscription_owner, "owner", "", "owner")
 		var issuedeletesubscription_repo string
-		mc.Flags().StringVar(&issuedeletesubscription_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeletesubscription_repo, "repo", "r", "", "repo")
 		var issuedeletesubscription_index int64
 		mc.Flags().Int64Var(&issuedeletesubscription_index, "index", 0, "index")
 		var issuedeletesubscription_user string
@@ -5479,7 +5479,7 @@ actions, etc.) instead.`,
 		var issuedeletetime_owner string
 		mc.Flags().StringVar(&issuedeletetime_owner, "owner", "", "owner")
 		var issuedeletetime_repo string
-		mc.Flags().StringVar(&issuedeletetime_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuedeletetime_repo, "repo", "r", "", "repo")
 		var issuedeletetime_index int64
 		mc.Flags().Int64Var(&issuedeletetime_index, "index", 0, "index")
 		var issuedeletetime_id int64
@@ -5502,7 +5502,7 @@ actions, etc.) instead.`,
 		var issueeditcomment_owner string
 		mc.Flags().StringVar(&issueeditcomment_owner, "owner", "", "owner")
 		var issueeditcomment_repo string
-		mc.Flags().StringVar(&issueeditcomment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueeditcomment_repo, "repo", "r", "", "repo")
 		var issueeditcomment_id int64
 		mc.Flags().Int64Var(&issueeditcomment_id, "id", 0, "id")
 		var issueeditcomment_body string
@@ -5536,7 +5536,7 @@ actions, etc.) instead.`,
 		var issueeditcommentdeprecated_owner string
 		mc.Flags().StringVar(&issueeditcommentdeprecated_owner, "owner", "", "owner")
 		var issueeditcommentdeprecated_repo string
-		mc.Flags().StringVar(&issueeditcommentdeprecated_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueeditcommentdeprecated_repo, "repo", "r", "", "repo")
 		var issueeditcommentdeprecated_index int
 		mc.Flags().IntVar(&issueeditcommentdeprecated_index, "index", 0, "index")
 		var issueeditcommentdeprecated_id int64
@@ -5573,7 +5573,7 @@ actions, etc.) instead.`,
 		var issueeditissue_owner string
 		mc.Flags().StringVar(&issueeditissue_owner, "owner", "", "owner")
 		var issueeditissue_repo string
-		mc.Flags().StringVar(&issueeditissue_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueeditissue_repo, "repo", "r", "", "repo")
 		var issueeditissue_index int64
 		mc.Flags().Int64Var(&issueeditissue_index, "index", 0, "index")
 		var issueeditissue_body string
@@ -5607,7 +5607,7 @@ actions, etc.) instead.`,
 		var issueeditissueattachment_owner string
 		mc.Flags().StringVar(&issueeditissueattachment_owner, "owner", "", "owner")
 		var issueeditissueattachment_repo string
-		mc.Flags().StringVar(&issueeditissueattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueeditissueattachment_repo, "repo", "r", "", "repo")
 		var issueeditissueattachment_index int64
 		mc.Flags().Int64Var(&issueeditissueattachment_index, "index", 0, "index")
 		var issueeditissueattachment_attachmentId int64
@@ -5638,7 +5638,7 @@ actions, etc.) instead.`,
 		var issueeditissuecommentattachment_owner string
 		mc.Flags().StringVar(&issueeditissuecommentattachment_owner, "owner", "", "owner")
 		var issueeditissuecommentattachment_repo string
-		mc.Flags().StringVar(&issueeditissuecommentattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueeditissuecommentattachment_repo, "repo", "r", "", "repo")
 		var issueeditissuecommentattachment_id int64
 		mc.Flags().Int64Var(&issueeditissuecommentattachment_id, "id", 0, "id")
 		var issueeditissuecommentattachment_attachmentId int64
@@ -5669,7 +5669,7 @@ actions, etc.) instead.`,
 		var issueeditissuedeadline_owner string
 		mc.Flags().StringVar(&issueeditissuedeadline_owner, "owner", "", "owner")
 		var issueeditissuedeadline_repo string
-		mc.Flags().StringVar(&issueeditissuedeadline_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueeditissuedeadline_repo, "repo", "r", "", "repo")
 		var issueeditissuedeadline_index int64
 		mc.Flags().Int64Var(&issueeditissuedeadline_index, "index", 0, "index")
 		var issueeditissuedeadline_body string
@@ -5697,7 +5697,7 @@ actions, etc.) instead.`,
 		var issueeditlabel_owner string
 		mc.Flags().StringVar(&issueeditlabel_owner, "owner", "", "owner")
 		var issueeditlabel_repo string
-		mc.Flags().StringVar(&issueeditlabel_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueeditlabel_repo, "repo", "r", "", "repo")
 		var issueeditlabel_id int64
 		mc.Flags().Int64Var(&issueeditlabel_id, "id", 0, "id")
 		var issueeditlabel_body string
@@ -5725,7 +5725,7 @@ actions, etc.) instead.`,
 		var issueeditmilestone_owner string
 		mc.Flags().StringVar(&issueeditmilestone_owner, "owner", "", "owner")
 		var issueeditmilestone_repo string
-		mc.Flags().StringVar(&issueeditmilestone_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueeditmilestone_repo, "repo", "r", "", "repo")
 		var issueeditmilestone_id int64
 		mc.Flags().Int64Var(&issueeditmilestone_id, "id", 0, "id")
 		var issueeditmilestone_body string
@@ -5753,7 +5753,7 @@ actions, etc.) instead.`,
 		var issuegetcomment_owner string
 		mc.Flags().StringVar(&issuegetcomment_owner, "owner", "", "owner")
 		var issuegetcomment_repo string
-		mc.Flags().StringVar(&issuegetcomment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetcomment_repo, "repo", "r", "", "repo")
 		var issuegetcomment_id int64
 		mc.Flags().Int64Var(&issuegetcomment_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5775,7 +5775,7 @@ actions, etc.) instead.`,
 		var issuegetcommentreactions_owner string
 		mc.Flags().StringVar(&issuegetcommentreactions_owner, "owner", "", "owner")
 		var issuegetcommentreactions_repo string
-		mc.Flags().StringVar(&issuegetcommentreactions_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetcommentreactions_repo, "repo", "r", "", "repo")
 		var issuegetcommentreactions_id int64
 		mc.Flags().Int64Var(&issuegetcommentreactions_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5799,7 +5799,7 @@ actions, etc.) instead.`,
 		var issuegetcomments_owner string
 		mc.Flags().StringVar(&issuegetcomments_owner, "owner", "", "owner")
 		var issuegetcomments_repo string
-		mc.Flags().StringVar(&issuegetcomments_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetcomments_repo, "repo", "r", "", "repo")
 		var issuegetcomments_index int64
 		mc.Flags().Int64Var(&issuegetcomments_index, "index", 0, "index")
 		var issuegetcomments_since string
@@ -5827,7 +5827,7 @@ actions, etc.) instead.`,
 		var issuegetcommentsandtimeline_owner string
 		mc.Flags().StringVar(&issuegetcommentsandtimeline_owner, "owner", "", "owner")
 		var issuegetcommentsandtimeline_repo string
-		mc.Flags().StringVar(&issuegetcommentsandtimeline_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetcommentsandtimeline_repo, "repo", "r", "", "repo")
 		var issuegetcommentsandtimeline_index int64
 		mc.Flags().Int64Var(&issuegetcommentsandtimeline_index, "index", 0, "index")
 		var issuegetcommentsandtimeline_since string
@@ -5859,7 +5859,7 @@ actions, etc.) instead.`,
 		var issuegetissue_owner string
 		mc.Flags().StringVar(&issuegetissue_owner, "owner", "", "owner")
 		var issuegetissue_repo string
-		mc.Flags().StringVar(&issuegetissue_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetissue_repo, "repo", "r", "", "repo")
 		var issuegetissue_index int64
 		mc.Flags().Int64Var(&issuegetissue_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5881,7 +5881,7 @@ actions, etc.) instead.`,
 		var issuegetissueattachment_owner string
 		mc.Flags().StringVar(&issuegetissueattachment_owner, "owner", "", "owner")
 		var issuegetissueattachment_repo string
-		mc.Flags().StringVar(&issuegetissueattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetissueattachment_repo, "repo", "r", "", "repo")
 		var issuegetissueattachment_index int64
 		mc.Flags().Int64Var(&issuegetissueattachment_index, "index", 0, "index")
 		var issuegetissueattachment_attachmentId int64
@@ -5906,7 +5906,7 @@ actions, etc.) instead.`,
 		var issuegetissuecommentattachment_owner string
 		mc.Flags().StringVar(&issuegetissuecommentattachment_owner, "owner", "", "owner")
 		var issuegetissuecommentattachment_repo string
-		mc.Flags().StringVar(&issuegetissuecommentattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetissuecommentattachment_repo, "repo", "r", "", "repo")
 		var issuegetissuecommentattachment_id int64
 		mc.Flags().Int64Var(&issuegetissuecommentattachment_id, "id", 0, "id")
 		var issuegetissuecommentattachment_attachmentId int64
@@ -5931,7 +5931,7 @@ actions, etc.) instead.`,
 		var issuegetissuereactions_owner string
 		mc.Flags().StringVar(&issuegetissuereactions_owner, "owner", "", "owner")
 		var issuegetissuereactions_repo string
-		mc.Flags().StringVar(&issuegetissuereactions_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetissuereactions_repo, "repo", "r", "", "repo")
 		var issuegetissuereactions_index int64
 		mc.Flags().Int64Var(&issuegetissuereactions_index, "index", 0, "index")
 		var issuegetissuereactions_page int
@@ -5959,7 +5959,7 @@ actions, etc.) instead.`,
 		var issuegetlabel_owner string
 		mc.Flags().StringVar(&issuegetlabel_owner, "owner", "", "owner")
 		var issuegetlabel_repo string
-		mc.Flags().StringVar(&issuegetlabel_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetlabel_repo, "repo", "r", "", "repo")
 		var issuegetlabel_id int64
 		mc.Flags().Int64Var(&issuegetlabel_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -5981,7 +5981,7 @@ actions, etc.) instead.`,
 		var issuegetlabels_owner string
 		mc.Flags().StringVar(&issuegetlabels_owner, "owner", "", "owner")
 		var issuegetlabels_repo string
-		mc.Flags().StringVar(&issuegetlabels_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetlabels_repo, "repo", "r", "", "repo")
 		var issuegetlabels_index int64
 		mc.Flags().Int64Var(&issuegetlabels_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6005,7 +6005,7 @@ actions, etc.) instead.`,
 		var issuegetmilestone_owner string
 		mc.Flags().StringVar(&issuegetmilestone_owner, "owner", "", "owner")
 		var issuegetmilestone_repo string
-		mc.Flags().StringVar(&issuegetmilestone_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetmilestone_repo, "repo", "r", "", "repo")
 		var issuegetmilestone_id int64
 		mc.Flags().Int64Var(&issuegetmilestone_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6027,7 +6027,7 @@ actions, etc.) instead.`,
 		var issuegetmilestoneslist_owner string
 		mc.Flags().StringVar(&issuegetmilestoneslist_owner, "owner", "", "owner")
 		var issuegetmilestoneslist_repo string
-		mc.Flags().StringVar(&issuegetmilestoneslist_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetmilestoneslist_repo, "repo", "r", "", "repo")
 		var issuegetmilestoneslist_state string
 		mc.Flags().StringVar(&issuegetmilestoneslist_state, "state", "", "state")
 		var issuegetmilestoneslist_name string
@@ -6056,7 +6056,7 @@ actions, etc.) instead.`,
 		var issuegetrepocomments_owner string
 		mc.Flags().StringVar(&issuegetrepocomments_owner, "owner", "", "owner")
 		var issuegetrepocomments_repo string
-		mc.Flags().StringVar(&issuegetrepocomments_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuegetrepocomments_repo, "repo", "r", "", "repo")
 		var issuegetrepocomments_since string
 		mc.Flags().StringVar(&issuegetrepocomments_since, "since", "", "since")
 		var issuegetrepocomments_before string
@@ -6085,7 +6085,7 @@ actions, etc.) instead.`,
 		var issuelistblocks_owner string
 		mc.Flags().StringVar(&issuelistblocks_owner, "owner", "", "owner")
 		var issuelistblocks_repo string
-		mc.Flags().StringVar(&issuelistblocks_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuelistblocks_repo, "repo", "r", "", "repo")
 		var issuelistblocks_index int64
 		mc.Flags().Int64Var(&issuelistblocks_index, "index", 0, "index")
 		var issuelistblocks_page int
@@ -6113,7 +6113,7 @@ actions, etc.) instead.`,
 		var issuelistissueattachments_owner string
 		mc.Flags().StringVar(&issuelistissueattachments_owner, "owner", "", "owner")
 		var issuelistissueattachments_repo string
-		mc.Flags().StringVar(&issuelistissueattachments_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuelistissueattachments_repo, "repo", "r", "", "repo")
 		var issuelistissueattachments_index int64
 		mc.Flags().Int64Var(&issuelistissueattachments_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6137,7 +6137,7 @@ actions, etc.) instead.`,
 		var issuelistissuecommentattachments_owner string
 		mc.Flags().StringVar(&issuelistissuecommentattachments_owner, "owner", "", "owner")
 		var issuelistissuecommentattachments_repo string
-		mc.Flags().StringVar(&issuelistissuecommentattachments_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuelistissuecommentattachments_repo, "repo", "r", "", "repo")
 		var issuelistissuecommentattachments_id int64
 		mc.Flags().Int64Var(&issuelistissuecommentattachments_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6161,7 +6161,7 @@ actions, etc.) instead.`,
 		var issuelistissuedependencies_owner string
 		mc.Flags().StringVar(&issuelistissuedependencies_owner, "owner", "", "owner")
 		var issuelistissuedependencies_repo string
-		mc.Flags().StringVar(&issuelistissuedependencies_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuelistissuedependencies_repo, "repo", "r", "", "repo")
 		var issuelistissuedependencies_index int64
 		mc.Flags().Int64Var(&issuelistissuedependencies_index, "index", 0, "index")
 		var issuelistissuedependencies_page int
@@ -6189,7 +6189,7 @@ actions, etc.) instead.`,
 		var issuelistissues_owner string
 		mc.Flags().StringVar(&issuelistissues_owner, "owner", "", "owner")
 		var issuelistissues_repo string
-		mc.Flags().StringVar(&issuelistissues_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuelistissues_repo, "repo", "r", "", "repo")
 		var issuelistissues_state string
 		mc.Flags().StringVar(&issuelistissues_state, "state", "", "state")
 		var issuelistissues_labels string
@@ -6236,7 +6236,7 @@ actions, etc.) instead.`,
 		var issuelistlabels_owner string
 		mc.Flags().StringVar(&issuelistlabels_owner, "owner", "", "owner")
 		var issuelistlabels_repo string
-		mc.Flags().StringVar(&issuelistlabels_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuelistlabels_repo, "repo", "r", "", "repo")
 		var issuelistlabels_sort string
 		mc.Flags().StringVar(&issuelistlabels_sort, "sort", "", "sort")
 		var issuelistlabels_page int
@@ -6263,7 +6263,7 @@ actions, etc.) instead.`,
 		var issuepostcommentreaction_owner string
 		mc.Flags().StringVar(&issuepostcommentreaction_owner, "owner", "", "owner")
 		var issuepostcommentreaction_repo string
-		mc.Flags().StringVar(&issuepostcommentreaction_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuepostcommentreaction_repo, "repo", "r", "", "repo")
 		var issuepostcommentreaction_id int64
 		mc.Flags().Int64Var(&issuepostcommentreaction_id, "id", 0, "id")
 		var issuepostcommentreaction_content string
@@ -6291,7 +6291,7 @@ actions, etc.) instead.`,
 		var issuepostissuereaction_owner string
 		mc.Flags().StringVar(&issuepostissuereaction_owner, "owner", "", "owner")
 		var issuepostissuereaction_repo string
-		mc.Flags().StringVar(&issuepostissuereaction_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuepostissuereaction_repo, "repo", "r", "", "repo")
 		var issuepostissuereaction_index int64
 		mc.Flags().Int64Var(&issuepostissuereaction_index, "index", 0, "index")
 		var issuepostissuereaction_content string
@@ -6319,7 +6319,7 @@ actions, etc.) instead.`,
 		var issueremoveissueblocking_owner string
 		mc.Flags().StringVar(&issueremoveissueblocking_owner, "owner", "", "owner")
 		var issueremoveissueblocking_repo string
-		mc.Flags().StringVar(&issueremoveissueblocking_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueremoveissueblocking_repo, "repo", "r", "", "repo")
 		var issueremoveissueblocking_index int64
 		mc.Flags().Int64Var(&issueremoveissueblocking_index, "index", 0, "index")
 		var issueremoveissueblocking_body string
@@ -6347,7 +6347,7 @@ actions, etc.) instead.`,
 		var issueremoveissuedependencies_owner string
 		mc.Flags().StringVar(&issueremoveissuedependencies_owner, "owner", "", "owner")
 		var issueremoveissuedependencies_repo string
-		mc.Flags().StringVar(&issueremoveissuedependencies_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueremoveissuedependencies_repo, "repo", "r", "", "repo")
 		var issueremoveissuedependencies_index int64
 		mc.Flags().Int64Var(&issueremoveissuedependencies_index, "index", 0, "index")
 		var issueremoveissuedependencies_body string
@@ -6375,7 +6375,7 @@ actions, etc.) instead.`,
 		var issueremovelabel_owner string
 		mc.Flags().StringVar(&issueremovelabel_owner, "owner", "", "owner")
 		var issueremovelabel_repo string
-		mc.Flags().StringVar(&issueremovelabel_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueremovelabel_repo, "repo", "r", "", "repo")
 		var issueremovelabel_index int64
 		mc.Flags().Int64Var(&issueremovelabel_index, "index", 0, "index")
 		var issueremovelabel_identifier string
@@ -6404,7 +6404,7 @@ actions, etc.) instead.`,
 		var issuereplacelabels_owner string
 		mc.Flags().StringVar(&issuereplacelabels_owner, "owner", "", "owner")
 		var issuereplacelabels_repo string
-		mc.Flags().StringVar(&issuereplacelabels_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuereplacelabels_repo, "repo", "r", "", "repo")
 		var issuereplacelabels_index int64
 		mc.Flags().Int64Var(&issuereplacelabels_index, "index", 0, "index")
 		var issuereplacelabels_body string
@@ -6434,7 +6434,7 @@ actions, etc.) instead.`,
 		var issueresettime_owner string
 		mc.Flags().StringVar(&issueresettime_owner, "owner", "", "owner")
 		var issueresettime_repo string
-		mc.Flags().StringVar(&issueresettime_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issueresettime_repo, "repo", "r", "", "repo")
 		var issueresettime_index int64
 		mc.Flags().Int64Var(&issueresettime_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6505,7 +6505,7 @@ actions, etc.) instead.`,
 		var issuestartstopwatch_owner string
 		mc.Flags().StringVar(&issuestartstopwatch_owner, "owner", "", "owner")
 		var issuestartstopwatch_repo string
-		mc.Flags().StringVar(&issuestartstopwatch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuestartstopwatch_repo, "repo", "r", "", "repo")
 		var issuestartstopwatch_index int64
 		mc.Flags().Int64Var(&issuestartstopwatch_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6525,7 +6525,7 @@ actions, etc.) instead.`,
 		var issuestopstopwatch_owner string
 		mc.Flags().StringVar(&issuestopstopwatch_owner, "owner", "", "owner")
 		var issuestopstopwatch_repo string
-		mc.Flags().StringVar(&issuestopstopwatch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuestopstopwatch_repo, "repo", "r", "", "repo")
 		var issuestopstopwatch_index int64
 		mc.Flags().Int64Var(&issuestopstopwatch_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6545,7 +6545,7 @@ actions, etc.) instead.`,
 		var issuesubscriptions_owner string
 		mc.Flags().StringVar(&issuesubscriptions_owner, "owner", "", "owner")
 		var issuesubscriptions_repo string
-		mc.Flags().StringVar(&issuesubscriptions_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuesubscriptions_repo, "repo", "r", "", "repo")
 		var issuesubscriptions_index int64
 		mc.Flags().Int64Var(&issuesubscriptions_index, "index", 0, "index")
 		var issuesubscriptions_page int
@@ -6573,7 +6573,7 @@ actions, etc.) instead.`,
 		var issuetrackedtimes_owner string
 		mc.Flags().StringVar(&issuetrackedtimes_owner, "owner", "", "owner")
 		var issuetrackedtimes_repo string
-		mc.Flags().StringVar(&issuetrackedtimes_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&issuetrackedtimes_repo, "repo", "r", "", "repo")
 		var issuetrackedtimes_index int64
 		mc.Flags().Int64Var(&issuetrackedtimes_index, "index", 0, "index")
 		var issuetrackedtimes_user string
@@ -6607,7 +6607,7 @@ actions, etc.) instead.`,
 		var listforks_owner string
 		mc.Flags().StringVar(&listforks_owner, "owner", "", "owner")
 		var listforks_repo string
-		mc.Flags().StringVar(&listforks_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&listforks_repo, "repo", "r", "", "repo")
 		var listforks_page int
 		mc.Flags().IntVar(&listforks_page, "page", 0, "page")
 		var listforks_limit int
@@ -6632,7 +6632,7 @@ actions, etc.) instead.`,
 		var moveissuepin_owner string
 		mc.Flags().StringVar(&moveissuepin_owner, "owner", "", "owner")
 		var moveissuepin_repo string
-		mc.Flags().StringVar(&moveissuepin_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&moveissuepin_repo, "repo", "r", "", "repo")
 		var moveissuepin_index int64
 		mc.Flags().Int64Var(&moveissuepin_index, "index", 0, "index")
 		var moveissuepin_position int64
@@ -6655,7 +6655,7 @@ actions, etc.) instead.`,
 		var notifygetrepolist_owner string
 		mc.Flags().StringVar(&notifygetrepolist_owner, "owner", "", "owner")
 		var notifygetrepolist_repo string
-		mc.Flags().StringVar(&notifygetrepolist_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&notifygetrepolist_repo, "repo", "r", "", "repo")
 		var notifygetrepolist_all bool
 		mc.Flags().BoolVar(&notifygetrepolist_all, "all", false, "all")
 		var notifygetrepolist_statusTypes string
@@ -6690,7 +6690,7 @@ actions, etc.) instead.`,
 		var notifyreadrepolist_owner string
 		mc.Flags().StringVar(&notifyreadrepolist_owner, "owner", "", "owner")
 		var notifyreadrepolist_repo string
-		mc.Flags().StringVar(&notifyreadrepolist_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&notifyreadrepolist_repo, "repo", "r", "", "repo")
 		var notifyreadrepolist_all bool
 		mc.Flags().BoolVar(&notifyreadrepolist_all, "all", false, "all")
 		var notifyreadrepolist_statusTypes string
@@ -6715,7 +6715,7 @@ actions, etc.) instead.`,
 		var pinissue_owner string
 		mc.Flags().StringVar(&pinissue_owner, "owner", "", "owner")
 		var pinissue_repo string
-		mc.Flags().StringVar(&pinissue_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&pinissue_repo, "repo", "r", "", "repo")
 		var pinissue_index int64
 		mc.Flags().Int64Var(&pinissue_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6735,7 +6735,7 @@ actions, etc.) instead.`,
 		var registerreporunner_owner string
 		mc.Flags().StringVar(&registerreporunner_owner, "owner", "", "owner")
 		var registerreporunner_repo string
-		mc.Flags().StringVar(&registerreporunner_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&registerreporunner_repo, "repo", "r", "", "repo")
 		var registerreporunner_body string
 		mc.Flags().StringVar(&registerreporunner_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6760,7 +6760,7 @@ actions, etc.) instead.`,
 		var rejectrepotransfer_owner string
 		mc.Flags().StringVar(&rejectrepotransfer_owner, "owner", "", "owner")
 		var rejectrepotransfer_repo string
-		mc.Flags().StringVar(&rejectrepotransfer_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&rejectrepotransfer_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -6779,7 +6779,7 @@ actions, etc.) instead.`,
 		var repoaddcollaborator_owner string
 		mc.Flags().StringVar(&repoaddcollaborator_owner, "owner", "", "owner")
 		var repoaddcollaborator_repo string
-		mc.Flags().StringVar(&repoaddcollaborator_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoaddcollaborator_repo, "repo", "r", "", "repo")
 		var repoaddcollaborator_collaborator string
 		mc.Flags().StringVar(&repoaddcollaborator_collaborator, "collaborator", "", "collaborator")
 		var repoaddcollaborator_body string
@@ -6805,7 +6805,7 @@ actions, etc.) instead.`,
 		var repoaddflag_owner string
 		mc.Flags().StringVar(&repoaddflag_owner, "owner", "", "owner")
 		var repoaddflag_repo string
-		mc.Flags().StringVar(&repoaddflag_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoaddflag_repo, "repo", "r", "", "repo")
 		var repoaddflag_flag string
 		mc.Flags().StringVar(&repoaddflag_flag, "flag", "", "flag")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6825,7 +6825,7 @@ actions, etc.) instead.`,
 		var repoaddpushmirror_owner string
 		mc.Flags().StringVar(&repoaddpushmirror_owner, "owner", "", "owner")
 		var repoaddpushmirror_repo string
-		mc.Flags().StringVar(&repoaddpushmirror_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoaddpushmirror_repo, "repo", "r", "", "repo")
 		var repoaddpushmirror_body string
 		mc.Flags().StringVar(&repoaddpushmirror_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6850,7 +6850,7 @@ actions, etc.) instead.`,
 		var repoaddteam_owner string
 		mc.Flags().StringVar(&repoaddteam_owner, "owner", "", "owner")
 		var repoaddteam_repo string
-		mc.Flags().StringVar(&repoaddteam_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoaddteam_repo, "repo", "r", "", "repo")
 		var repoaddteam_team string
 		mc.Flags().StringVar(&repoaddteam_team, "team", "", "team")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6870,7 +6870,7 @@ actions, etc.) instead.`,
 		var repoaddtopic_owner string
 		mc.Flags().StringVar(&repoaddtopic_owner, "owner", "", "owner")
 		var repoaddtopic_repo string
-		mc.Flags().StringVar(&repoaddtopic_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoaddtopic_repo, "repo", "r", "", "repo")
 		var repoaddtopic_topic string
 		mc.Flags().StringVar(&repoaddtopic_topic, "topic", "", "topic")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6890,7 +6890,7 @@ actions, etc.) instead.`,
 		var repoapplydiffpatch_owner string
 		mc.Flags().StringVar(&repoapplydiffpatch_owner, "owner", "", "owner")
 		var repoapplydiffpatch_repo string
-		mc.Flags().StringVar(&repoapplydiffpatch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoapplydiffpatch_repo, "repo", "r", "", "repo")
 		var repoapplydiffpatch_body string
 		mc.Flags().StringVar(&repoapplydiffpatch_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6915,7 +6915,7 @@ actions, etc.) instead.`,
 		var repocancelscheduledautomerge_owner string
 		mc.Flags().StringVar(&repocancelscheduledautomerge_owner, "owner", "", "owner")
 		var repocancelscheduledautomerge_repo string
-		mc.Flags().StringVar(&repocancelscheduledautomerge_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocancelscheduledautomerge_repo, "repo", "r", "", "repo")
 		var repocancelscheduledautomerge_index int64
 		mc.Flags().Int64Var(&repocancelscheduledautomerge_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6935,7 +6935,7 @@ actions, etc.) instead.`,
 		var repochangefiles_owner string
 		mc.Flags().StringVar(&repochangefiles_owner, "owner", "", "owner")
 		var repochangefiles_repo string
-		mc.Flags().StringVar(&repochangefiles_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repochangefiles_repo, "repo", "r", "", "repo")
 		var repochangefiles_body string
 		mc.Flags().StringVar(&repochangefiles_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6960,7 +6960,7 @@ actions, etc.) instead.`,
 		var repocheckcollaborator_owner string
 		mc.Flags().StringVar(&repocheckcollaborator_owner, "owner", "", "owner")
 		var repocheckcollaborator_repo string
-		mc.Flags().StringVar(&repocheckcollaborator_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocheckcollaborator_repo, "repo", "r", "", "repo")
 		var repocheckcollaborator_collaborator string
 		mc.Flags().StringVar(&repocheckcollaborator_collaborator, "collaborator", "", "collaborator")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -6980,7 +6980,7 @@ actions, etc.) instead.`,
 		var repocheckflag_owner string
 		mc.Flags().StringVar(&repocheckflag_owner, "owner", "", "owner")
 		var repocheckflag_repo string
-		mc.Flags().StringVar(&repocheckflag_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocheckflag_repo, "repo", "r", "", "repo")
 		var repocheckflag_flag string
 		mc.Flags().StringVar(&repocheckflag_flag, "flag", "", "flag")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7000,7 +7000,7 @@ actions, etc.) instead.`,
 		var repocheckteam_owner string
 		mc.Flags().StringVar(&repocheckteam_owner, "owner", "", "owner")
 		var repocheckteam_repo string
-		mc.Flags().StringVar(&repocheckteam_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocheckteam_repo, "repo", "r", "", "repo")
 		var repocheckteam_team string
 		mc.Flags().StringVar(&repocheckteam_team, "team", "", "team")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7022,7 +7022,7 @@ actions, etc.) instead.`,
 		var repocomparediff_owner string
 		mc.Flags().StringVar(&repocomparediff_owner, "owner", "", "owner")
 		var repocomparediff_repo string
-		mc.Flags().StringVar(&repocomparediff_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocomparediff_repo, "repo", "r", "", "repo")
 		var repocomparediff_basehead string
 		mc.Flags().StringVar(&repocomparediff_basehead, "basehead", "", "basehead")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7044,7 +7044,7 @@ actions, etc.) instead.`,
 		var repoconvert_owner string
 		mc.Flags().StringVar(&repoconvert_owner, "owner", "", "owner")
 		var repoconvert_repo string
-		mc.Flags().StringVar(&repoconvert_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoconvert_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -7063,7 +7063,7 @@ actions, etc.) instead.`,
 		var repocreatebranch_owner string
 		mc.Flags().StringVar(&repocreatebranch_owner, "owner", "", "owner")
 		var repocreatebranch_repo string
-		mc.Flags().StringVar(&repocreatebranch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatebranch_repo, "repo", "r", "", "repo")
 		var repocreatebranch_body string
 		mc.Flags().StringVar(&repocreatebranch_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7088,7 +7088,7 @@ actions, etc.) instead.`,
 		var repocreatebranchprotection_owner string
 		mc.Flags().StringVar(&repocreatebranchprotection_owner, "owner", "", "owner")
 		var repocreatebranchprotection_repo string
-		mc.Flags().StringVar(&repocreatebranchprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatebranchprotection_repo, "repo", "r", "", "repo")
 		var repocreatebranchprotection_body string
 		mc.Flags().StringVar(&repocreatebranchprotection_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7113,7 +7113,7 @@ actions, etc.) instead.`,
 		var repocreatefile_owner string
 		mc.Flags().StringVar(&repocreatefile_owner, "owner", "", "owner")
 		var repocreatefile_repo string
-		mc.Flags().StringVar(&repocreatefile_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatefile_repo, "repo", "r", "", "repo")
 		var repocreatefile_filepath string
 		mc.Flags().StringVar(&repocreatefile_filepath, "filepath", "", "filepath")
 		var repocreatefile_body string
@@ -7141,7 +7141,7 @@ actions, etc.) instead.`,
 		var repocreatehook_owner string
 		mc.Flags().StringVar(&repocreatehook_owner, "owner", "", "owner")
 		var repocreatehook_repo string
-		mc.Flags().StringVar(&repocreatehook_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatehook_repo, "repo", "r", "", "repo")
 		var repocreatehook_body string
 		mc.Flags().StringVar(&repocreatehook_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7166,7 +7166,7 @@ actions, etc.) instead.`,
 		var repocreatekey_owner string
 		mc.Flags().StringVar(&repocreatekey_owner, "owner", "", "owner")
 		var repocreatekey_repo string
-		mc.Flags().StringVar(&repocreatekey_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatekey_repo, "repo", "r", "", "repo")
 		var repocreatekey_body string
 		mc.Flags().StringVar(&repocreatekey_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7191,7 +7191,7 @@ actions, etc.) instead.`,
 		var repocreatepullrequest_owner string
 		mc.Flags().StringVar(&repocreatepullrequest_owner, "owner", "", "owner")
 		var repocreatepullrequest_repo string
-		mc.Flags().StringVar(&repocreatepullrequest_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatepullrequest_repo, "repo", "r", "", "repo")
 		var repocreatepullrequest_body string
 		mc.Flags().StringVar(&repocreatepullrequest_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7222,7 +7222,7 @@ actions, etc.) instead.`,
 		var repocreatepullreview_owner string
 		mc.Flags().StringVar(&repocreatepullreview_owner, "owner", "", "owner")
 		var repocreatepullreview_repo string
-		mc.Flags().StringVar(&repocreatepullreview_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatepullreview_repo, "repo", "r", "", "repo")
 		var repocreatepullreview_index int64
 		mc.Flags().Int64Var(&repocreatepullreview_index, "index", 0, "index")
 		var repocreatepullreview_body string
@@ -7256,7 +7256,7 @@ actions, etc.) instead.`,
 		var repocreatepullreviewcomment_owner string
 		mc.Flags().StringVar(&repocreatepullreviewcomment_owner, "owner", "", "owner")
 		var repocreatepullreviewcomment_repo string
-		mc.Flags().StringVar(&repocreatepullreviewcomment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatepullreviewcomment_repo, "repo", "r", "", "repo")
 		var repocreatepullreviewcomment_index int64
 		mc.Flags().Int64Var(&repocreatepullreviewcomment_index, "index", 0, "index")
 		var repocreatepullreviewcomment_id int64
@@ -7293,7 +7293,7 @@ actions, etc.) instead.`,
 		var repocreatepullreviewcommentreply_owner string
 		mc.Flags().StringVar(&repocreatepullreviewcommentreply_owner, "owner", "", "owner")
 		var repocreatepullreviewcommentreply_repo string
-		mc.Flags().StringVar(&repocreatepullreviewcommentreply_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatepullreviewcommentreply_repo, "repo", "r", "", "repo")
 		var repocreatepullreviewcommentreply_index int64
 		mc.Flags().Int64Var(&repocreatepullreviewcommentreply_index, "index", 0, "index")
 		var repocreatepullreviewcommentreply_id int64
@@ -7330,7 +7330,7 @@ actions, etc.) instead.`,
 		var repocreatepullreviewcommentresolution_owner string
 		mc.Flags().StringVar(&repocreatepullreviewcommentresolution_owner, "owner", "", "owner")
 		var repocreatepullreviewcommentresolution_repo string
-		mc.Flags().StringVar(&repocreatepullreviewcommentresolution_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatepullreviewcommentresolution_repo, "repo", "r", "", "repo")
 		var repocreatepullreviewcommentresolution_index int64
 		mc.Flags().Int64Var(&repocreatepullreviewcommentresolution_index, "index", 0, "index")
 		var repocreatepullreviewcommentresolution_id int64
@@ -7353,7 +7353,7 @@ actions, etc.) instead.`,
 		var repocreatepullreviewrequests_owner string
 		mc.Flags().StringVar(&repocreatepullreviewrequests_owner, "owner", "", "owner")
 		var repocreatepullreviewrequests_repo string
-		mc.Flags().StringVar(&repocreatepullreviewrequests_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatepullreviewrequests_repo, "repo", "r", "", "repo")
 		var repocreatepullreviewrequests_index int64
 		mc.Flags().Int64Var(&repocreatepullreviewrequests_index, "index", 0, "index")
 		var repocreatepullreviewrequests_body string
@@ -7383,7 +7383,7 @@ actions, etc.) instead.`,
 		var repocreaterelease_owner string
 		mc.Flags().StringVar(&repocreaterelease_owner, "owner", "", "owner")
 		var repocreaterelease_repo string
-		mc.Flags().StringVar(&repocreaterelease_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreaterelease_repo, "repo", "r", "", "repo")
 		var repocreaterelease_body string
 		mc.Flags().StringVar(&repocreaterelease_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7414,7 +7414,7 @@ actions, etc.) instead.`,
 		var repocreatereleaseattachment_owner string
 		mc.Flags().StringVar(&repocreatereleaseattachment_owner, "owner", "", "owner")
 		var repocreatereleaseattachment_repo string
-		mc.Flags().StringVar(&repocreatereleaseattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatereleaseattachment_repo, "repo", "r", "", "repo")
 		var repocreatereleaseattachment_id int64
 		mc.Flags().Int64Var(&repocreatereleaseattachment_id, "id", 0, "id")
 		var repocreatereleaseattachment_name string
@@ -7438,7 +7438,7 @@ actions, etc.) instead.`,
 		var repocreatestatus_owner string
 		mc.Flags().StringVar(&repocreatestatus_owner, "owner", "", "owner")
 		var repocreatestatus_repo string
-		mc.Flags().StringVar(&repocreatestatus_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatestatus_repo, "repo", "r", "", "repo")
 		var repocreatestatus_sha string
 		mc.Flags().StringVar(&repocreatestatus_sha, "sha", "", "sha")
 		var repocreatestatus_body string
@@ -7466,7 +7466,7 @@ actions, etc.) instead.`,
 		var repocreatetag_owner string
 		mc.Flags().StringVar(&repocreatetag_owner, "owner", "", "owner")
 		var repocreatetag_repo string
-		mc.Flags().StringVar(&repocreatetag_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatetag_repo, "repo", "r", "", "repo")
 		var repocreatetag_body string
 		mc.Flags().StringVar(&repocreatetag_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7491,7 +7491,7 @@ actions, etc.) instead.`,
 		var repocreatetagprotection_owner string
 		mc.Flags().StringVar(&repocreatetagprotection_owner, "owner", "", "owner")
 		var repocreatetagprotection_repo string
-		mc.Flags().StringVar(&repocreatetagprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatetagprotection_repo, "repo", "r", "", "repo")
 		var repocreatetagprotection_body string
 		mc.Flags().StringVar(&repocreatetagprotection_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7516,7 +7516,7 @@ actions, etc.) instead.`,
 		var repocreatewikipage_owner string
 		mc.Flags().StringVar(&repocreatewikipage_owner, "owner", "", "owner")
 		var repocreatewikipage_repo string
-		mc.Flags().StringVar(&repocreatewikipage_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repocreatewikipage_repo, "repo", "r", "", "repo")
 		var repocreatewikipage_body string
 		mc.Flags().StringVar(&repocreatewikipage_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7541,7 +7541,7 @@ actions, etc.) instead.`,
 		var repodelete_owner string
 		mc.Flags().StringVar(&repodelete_owner, "owner", "", "owner")
 		var repodelete_repo string
-		mc.Flags().StringVar(&repodelete_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodelete_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -7558,7 +7558,7 @@ actions, etc.) instead.`,
 		var repodeleteallflags_owner string
 		mc.Flags().StringVar(&repodeleteallflags_owner, "owner", "", "owner")
 		var repodeleteallflags_repo string
-		mc.Flags().StringVar(&repodeleteallflags_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeleteallflags_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -7575,7 +7575,7 @@ actions, etc.) instead.`,
 		var repodeleteavatar_owner string
 		mc.Flags().StringVar(&repodeleteavatar_owner, "owner", "", "owner")
 		var repodeleteavatar_repo string
-		mc.Flags().StringVar(&repodeleteavatar_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeleteavatar_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -7592,7 +7592,7 @@ actions, etc.) instead.`,
 		var repodeletebranch_owner string
 		mc.Flags().StringVar(&repodeletebranch_owner, "owner", "", "owner")
 		var repodeletebranch_repo string
-		mc.Flags().StringVar(&repodeletebranch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletebranch_repo, "repo", "r", "", "repo")
 		var repodeletebranch_branch string
 		mc.Flags().StringVar(&repodeletebranch_branch, "branch", "", "branch")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7612,7 +7612,7 @@ actions, etc.) instead.`,
 		var repodeletebranchprotection_owner string
 		mc.Flags().StringVar(&repodeletebranchprotection_owner, "owner", "", "owner")
 		var repodeletebranchprotection_repo string
-		mc.Flags().StringVar(&repodeletebranchprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletebranchprotection_repo, "repo", "r", "", "repo")
 		var repodeletebranchprotection_name string
 		mc.Flags().StringVar(&repodeletebranchprotection_name, "name", "", "name")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7632,7 +7632,7 @@ actions, etc.) instead.`,
 		var repodeletecollaborator_owner string
 		mc.Flags().StringVar(&repodeletecollaborator_owner, "owner", "", "owner")
 		var repodeletecollaborator_repo string
-		mc.Flags().StringVar(&repodeletecollaborator_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletecollaborator_repo, "repo", "r", "", "repo")
 		var repodeletecollaborator_collaborator string
 		mc.Flags().StringVar(&repodeletecollaborator_collaborator, "collaborator", "", "collaborator")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7652,7 +7652,7 @@ actions, etc.) instead.`,
 		var repodeletefile_owner string
 		mc.Flags().StringVar(&repodeletefile_owner, "owner", "", "owner")
 		var repodeletefile_repo string
-		mc.Flags().StringVar(&repodeletefile_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletefile_repo, "repo", "r", "", "repo")
 		var repodeletefile_filepath string
 		mc.Flags().StringVar(&repodeletefile_filepath, "filepath", "", "filepath")
 		var repodeletefile_body string
@@ -7680,7 +7680,7 @@ actions, etc.) instead.`,
 		var repodeleteflag_owner string
 		mc.Flags().StringVar(&repodeleteflag_owner, "owner", "", "owner")
 		var repodeleteflag_repo string
-		mc.Flags().StringVar(&repodeleteflag_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeleteflag_repo, "repo", "r", "", "repo")
 		var repodeleteflag_flag string
 		mc.Flags().StringVar(&repodeleteflag_flag, "flag", "", "flag")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7700,7 +7700,7 @@ actions, etc.) instead.`,
 		var repodeletegithook_owner string
 		mc.Flags().StringVar(&repodeletegithook_owner, "owner", "", "owner")
 		var repodeletegithook_repo string
-		mc.Flags().StringVar(&repodeletegithook_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletegithook_repo, "repo", "r", "", "repo")
 		var repodeletegithook_id string
 		mc.Flags().StringVar(&repodeletegithook_id, "id", "", "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7720,7 +7720,7 @@ actions, etc.) instead.`,
 		var repodeletehook_owner string
 		mc.Flags().StringVar(&repodeletehook_owner, "owner", "", "owner")
 		var repodeletehook_repo string
-		mc.Flags().StringVar(&repodeletehook_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletehook_repo, "repo", "r", "", "repo")
 		var repodeletehook_id int64
 		mc.Flags().Int64Var(&repodeletehook_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7740,7 +7740,7 @@ actions, etc.) instead.`,
 		var repodeletekey_owner string
 		mc.Flags().StringVar(&repodeletekey_owner, "owner", "", "owner")
 		var repodeletekey_repo string
-		mc.Flags().StringVar(&repodeletekey_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletekey_repo, "repo", "r", "", "repo")
 		var repodeletekey_id int64
 		mc.Flags().Int64Var(&repodeletekey_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7760,7 +7760,7 @@ actions, etc.) instead.`,
 		var repodeletepullreview_owner string
 		mc.Flags().StringVar(&repodeletepullreview_owner, "owner", "", "owner")
 		var repodeletepullreview_repo string
-		mc.Flags().StringVar(&repodeletepullreview_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletepullreview_repo, "repo", "r", "", "repo")
 		var repodeletepullreview_index int64
 		mc.Flags().Int64Var(&repodeletepullreview_index, "index", 0, "index")
 		var repodeletepullreview_id int64
@@ -7783,7 +7783,7 @@ actions, etc.) instead.`,
 		var repodeletepullreviewcomment_owner string
 		mc.Flags().StringVar(&repodeletepullreviewcomment_owner, "owner", "", "owner")
 		var repodeletepullreviewcomment_repo string
-		mc.Flags().StringVar(&repodeletepullreviewcomment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletepullreviewcomment_repo, "repo", "r", "", "repo")
 		var repodeletepullreviewcomment_index int64
 		mc.Flags().Int64Var(&repodeletepullreviewcomment_index, "index", 0, "index")
 		var repodeletepullreviewcomment_id int64
@@ -7809,7 +7809,7 @@ actions, etc.) instead.`,
 		var repodeletepullreviewcommentresolution_owner string
 		mc.Flags().StringVar(&repodeletepullreviewcommentresolution_owner, "owner", "", "owner")
 		var repodeletepullreviewcommentresolution_repo string
-		mc.Flags().StringVar(&repodeletepullreviewcommentresolution_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletepullreviewcommentresolution_repo, "repo", "r", "", "repo")
 		var repodeletepullreviewcommentresolution_index int64
 		mc.Flags().Int64Var(&repodeletepullreviewcommentresolution_index, "index", 0, "index")
 		var repodeletepullreviewcommentresolution_id int64
@@ -7832,7 +7832,7 @@ actions, etc.) instead.`,
 		var repodeletepullreviewrequests_owner string
 		mc.Flags().StringVar(&repodeletepullreviewrequests_owner, "owner", "", "owner")
 		var repodeletepullreviewrequests_repo string
-		mc.Flags().StringVar(&repodeletepullreviewrequests_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletepullreviewrequests_repo, "repo", "r", "", "repo")
 		var repodeletepullreviewrequests_index int64
 		mc.Flags().Int64Var(&repodeletepullreviewrequests_index, "index", 0, "index")
 		var repodeletepullreviewrequests_body string
@@ -7858,7 +7858,7 @@ actions, etc.) instead.`,
 		var repodeletepushmirror_owner string
 		mc.Flags().StringVar(&repodeletepushmirror_owner, "owner", "", "owner")
 		var repodeletepushmirror_repo string
-		mc.Flags().StringVar(&repodeletepushmirror_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletepushmirror_repo, "repo", "r", "", "repo")
 		var repodeletepushmirror_name string
 		mc.Flags().StringVar(&repodeletepushmirror_name, "name", "", "name")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7878,7 +7878,7 @@ actions, etc.) instead.`,
 		var repodeleterelease_owner string
 		mc.Flags().StringVar(&repodeleterelease_owner, "owner", "", "owner")
 		var repodeleterelease_repo string
-		mc.Flags().StringVar(&repodeleterelease_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeleterelease_repo, "repo", "r", "", "repo")
 		var repodeleterelease_id int64
 		mc.Flags().Int64Var(&repodeleterelease_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7898,7 +7898,7 @@ actions, etc.) instead.`,
 		var repodeletereleaseattachment_owner string
 		mc.Flags().StringVar(&repodeletereleaseattachment_owner, "owner", "", "owner")
 		var repodeletereleaseattachment_repo string
-		mc.Flags().StringVar(&repodeletereleaseattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletereleaseattachment_repo, "repo", "r", "", "repo")
 		var repodeletereleaseattachment_id int64
 		mc.Flags().Int64Var(&repodeletereleaseattachment_id, "id", 0, "id")
 		var repodeletereleaseattachment_attachmentId int64
@@ -7921,7 +7921,7 @@ actions, etc.) instead.`,
 		var repodeletereleasebytag_owner string
 		mc.Flags().StringVar(&repodeletereleasebytag_owner, "owner", "", "owner")
 		var repodeletereleasebytag_repo string
-		mc.Flags().StringVar(&repodeletereleasebytag_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletereleasebytag_repo, "repo", "r", "", "repo")
 		var repodeletereleasebytag_tag string
 		mc.Flags().StringVar(&repodeletereleasebytag_tag, "tag", "", "tag")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7941,7 +7941,7 @@ actions, etc.) instead.`,
 		var repodeletetag_owner string
 		mc.Flags().StringVar(&repodeletetag_owner, "owner", "", "owner")
 		var repodeletetag_repo string
-		mc.Flags().StringVar(&repodeletetag_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletetag_repo, "repo", "r", "", "repo")
 		var repodeletetag_tag string
 		mc.Flags().StringVar(&repodeletetag_tag, "tag", "", "tag")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7961,7 +7961,7 @@ actions, etc.) instead.`,
 		var repodeletetagprotection_owner string
 		mc.Flags().StringVar(&repodeletetagprotection_owner, "owner", "", "owner")
 		var repodeletetagprotection_repo string
-		mc.Flags().StringVar(&repodeletetagprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletetagprotection_repo, "repo", "r", "", "repo")
 		var repodeletetagprotection_id int64
 		mc.Flags().Int64Var(&repodeletetagprotection_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -7981,7 +7981,7 @@ actions, etc.) instead.`,
 		var repodeleteteam_owner string
 		mc.Flags().StringVar(&repodeleteteam_owner, "owner", "", "owner")
 		var repodeleteteam_repo string
-		mc.Flags().StringVar(&repodeleteteam_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeleteteam_repo, "repo", "r", "", "repo")
 		var repodeleteteam_team string
 		mc.Flags().StringVar(&repodeleteteam_team, "team", "", "team")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8001,7 +8001,7 @@ actions, etc.) instead.`,
 		var repodeletetopic_owner string
 		mc.Flags().StringVar(&repodeletetopic_owner, "owner", "", "owner")
 		var repodeletetopic_repo string
-		mc.Flags().StringVar(&repodeletetopic_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletetopic_repo, "repo", "r", "", "repo")
 		var repodeletetopic_topic string
 		mc.Flags().StringVar(&repodeletetopic_topic, "topic", "", "topic")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8021,7 +8021,7 @@ actions, etc.) instead.`,
 		var repodeletewikipage_owner string
 		mc.Flags().StringVar(&repodeletewikipage_owner, "owner", "", "owner")
 		var repodeletewikipage_repo string
-		mc.Flags().StringVar(&repodeletewikipage_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodeletewikipage_repo, "repo", "r", "", "repo")
 		var repodeletewikipage_pageName string
 		mc.Flags().StringVar(&repodeletewikipage_pageName, "page-name", "", "page-name")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8041,7 +8041,7 @@ actions, etc.) instead.`,
 		var repodismisspullreview_owner string
 		mc.Flags().StringVar(&repodismisspullreview_owner, "owner", "", "owner")
 		var repodismisspullreview_repo string
-		mc.Flags().StringVar(&repodismisspullreview_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodismisspullreview_repo, "repo", "r", "", "repo")
 		var repodismisspullreview_index int64
 		mc.Flags().Int64Var(&repodismisspullreview_index, "index", 0, "index")
 		var repodismisspullreview_id int64
@@ -8072,7 +8072,7 @@ actions, etc.) instead.`,
 		var repodownloadcommitdifforpatch_owner string
 		mc.Flags().StringVar(&repodownloadcommitdifforpatch_owner, "owner", "", "owner")
 		var repodownloadcommitdifforpatch_repo string
-		mc.Flags().StringVar(&repodownloadcommitdifforpatch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodownloadcommitdifforpatch_repo, "repo", "r", "", "repo")
 		var repodownloadcommitdifforpatch_sha string
 		mc.Flags().StringVar(&repodownloadcommitdifforpatch_sha, "sha", "", "sha")
 		var repodownloadcommitdifforpatch_diffType string
@@ -8097,7 +8097,7 @@ actions, etc.) instead.`,
 		var repodownloadpulldifforpatch_owner string
 		mc.Flags().StringVar(&repodownloadpulldifforpatch_owner, "owner", "", "owner")
 		var repodownloadpulldifforpatch_repo string
-		mc.Flags().StringVar(&repodownloadpulldifforpatch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repodownloadpulldifforpatch_repo, "repo", "r", "", "repo")
 		var repodownloadpulldifforpatch_index int64
 		mc.Flags().Int64Var(&repodownloadpulldifforpatch_index, "index", 0, "index")
 		var repodownloadpulldifforpatch_diffType string
@@ -8124,7 +8124,7 @@ actions, etc.) instead.`,
 		var repoedit_owner string
 		mc.Flags().StringVar(&repoedit_owner, "owner", "", "owner")
 		var repoedit_repo string
-		mc.Flags().StringVar(&repoedit_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoedit_repo, "repo", "r", "", "repo")
 		var repoedit_body string
 		mc.Flags().StringVar(&repoedit_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8149,7 +8149,7 @@ actions, etc.) instead.`,
 		var repoeditbranchprotection_owner string
 		mc.Flags().StringVar(&repoeditbranchprotection_owner, "owner", "", "owner")
 		var repoeditbranchprotection_repo string
-		mc.Flags().StringVar(&repoeditbranchprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoeditbranchprotection_repo, "repo", "r", "", "repo")
 		var repoeditbranchprotection_name string
 		mc.Flags().StringVar(&repoeditbranchprotection_name, "name", "", "name")
 		var repoeditbranchprotection_body string
@@ -8177,7 +8177,7 @@ actions, etc.) instead.`,
 		var repoeditgithook_owner string
 		mc.Flags().StringVar(&repoeditgithook_owner, "owner", "", "owner")
 		var repoeditgithook_repo string
-		mc.Flags().StringVar(&repoeditgithook_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoeditgithook_repo, "repo", "r", "", "repo")
 		var repoeditgithook_id string
 		mc.Flags().StringVar(&repoeditgithook_id, "id", "", "id")
 		var repoeditgithook_body string
@@ -8205,7 +8205,7 @@ actions, etc.) instead.`,
 		var repoedithook_owner string
 		mc.Flags().StringVar(&repoedithook_owner, "owner", "", "owner")
 		var repoedithook_repo string
-		mc.Flags().StringVar(&repoedithook_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoedithook_repo, "repo", "r", "", "repo")
 		var repoedithook_id int64
 		mc.Flags().Int64Var(&repoedithook_id, "id", 0, "id")
 		var repoedithook_body string
@@ -8233,7 +8233,7 @@ actions, etc.) instead.`,
 		var repoeditpullrequest_owner string
 		mc.Flags().StringVar(&repoeditpullrequest_owner, "owner", "", "owner")
 		var repoeditpullrequest_repo string
-		mc.Flags().StringVar(&repoeditpullrequest_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoeditpullrequest_repo, "repo", "r", "", "repo")
 		var repoeditpullrequest_index int64
 		mc.Flags().Int64Var(&repoeditpullrequest_index, "index", 0, "index")
 		var repoeditpullrequest_body string
@@ -8267,7 +8267,7 @@ actions, etc.) instead.`,
 		var repoeditrelease_owner string
 		mc.Flags().StringVar(&repoeditrelease_owner, "owner", "", "owner")
 		var repoeditrelease_repo string
-		mc.Flags().StringVar(&repoeditrelease_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoeditrelease_repo, "repo", "r", "", "repo")
 		var repoeditrelease_id int64
 		mc.Flags().Int64Var(&repoeditrelease_id, "id", 0, "id")
 		var repoeditrelease_body string
@@ -8301,7 +8301,7 @@ actions, etc.) instead.`,
 		var repoeditreleaseattachment_owner string
 		mc.Flags().StringVar(&repoeditreleaseattachment_owner, "owner", "", "owner")
 		var repoeditreleaseattachment_repo string
-		mc.Flags().StringVar(&repoeditreleaseattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoeditreleaseattachment_repo, "repo", "r", "", "repo")
 		var repoeditreleaseattachment_id int64
 		mc.Flags().Int64Var(&repoeditreleaseattachment_id, "id", 0, "id")
 		var repoeditreleaseattachment_attachmentId int64
@@ -8332,7 +8332,7 @@ actions, etc.) instead.`,
 		var repoedittagprotection_owner string
 		mc.Flags().StringVar(&repoedittagprotection_owner, "owner", "", "owner")
 		var repoedittagprotection_repo string
-		mc.Flags().StringVar(&repoedittagprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoedittagprotection_repo, "repo", "r", "", "repo")
 		var repoedittagprotection_id int64
 		mc.Flags().Int64Var(&repoedittagprotection_id, "id", 0, "id")
 		var repoedittagprotection_body string
@@ -8360,7 +8360,7 @@ actions, etc.) instead.`,
 		var repoeditwikipage_owner string
 		mc.Flags().StringVar(&repoeditwikipage_owner, "owner", "", "owner")
 		var repoeditwikipage_repo string
-		mc.Flags().StringVar(&repoeditwikipage_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoeditwikipage_repo, "repo", "r", "", "repo")
 		var repoeditwikipage_pageName string
 		mc.Flags().StringVar(&repoeditwikipage_pageName, "page-name", "", "page-name")
 		var repoeditwikipage_body string
@@ -8388,7 +8388,7 @@ actions, etc.) instead.`,
 		var repoget_owner string
 		mc.Flags().StringVar(&repoget_owner, "owner", "", "owner")
 		var repoget_repo string
-		mc.Flags().StringVar(&repoget_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoget_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -8407,7 +8407,7 @@ actions, etc.) instead.`,
 		var repogetactionjob_owner string
 		mc.Flags().StringVar(&repogetactionjob_owner, "owner", "", "owner")
 		var repogetactionjob_repo string
-		mc.Flags().StringVar(&repogetactionjob_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetactionjob_repo, "repo", "r", "", "repo")
 		var repogetactionjob_jobId int64
 		mc.Flags().Int64Var(&repogetactionjob_jobId, "job-id", 0, "job-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8429,7 +8429,7 @@ actions, etc.) instead.`,
 		var repogetactionjoblogs_owner string
 		mc.Flags().StringVar(&repogetactionjoblogs_owner, "owner", "", "owner")
 		var repogetactionjoblogs_repo string
-		mc.Flags().StringVar(&repogetactionjoblogs_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetactionjoblogs_repo, "repo", "r", "", "repo")
 		var repogetactionjoblogs_jobId int64
 		mc.Flags().Int64Var(&repogetactionjoblogs_jobId, "job-id", 0, "job-id")
 		var repogetactionjoblogs_attempt int64
@@ -8461,7 +8461,7 @@ actions, etc.) instead.`,
 		var repogetactionrunlogs_owner string
 		mc.Flags().StringVar(&repogetactionrunlogs_owner, "owner", "", "owner")
 		var repogetactionrunlogs_repo string
-		mc.Flags().StringVar(&repogetactionrunlogs_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetactionrunlogs_repo, "repo", "r", "", "repo")
 		var repogetactionrunlogs_runId int64
 		mc.Flags().Int64Var(&repogetactionrunlogs_runId, "run-id", 0, "run-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8483,7 +8483,7 @@ actions, etc.) instead.`,
 		var repogetallcommits_owner string
 		mc.Flags().StringVar(&repogetallcommits_owner, "owner", "", "owner")
 		var repogetallcommits_repo string
-		mc.Flags().StringVar(&repogetallcommits_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetallcommits_repo, "repo", "r", "", "repo")
 		var repogetallcommits_sha string
 		mc.Flags().StringVar(&repogetallcommits_sha, "sha", "", "sha")
 		var repogetallcommits_path string
@@ -8520,7 +8520,7 @@ actions, etc.) instead.`,
 		var repogetarchive_owner string
 		mc.Flags().StringVar(&repogetarchive_owner, "owner", "", "owner")
 		var repogetarchive_repo string
-		mc.Flags().StringVar(&repogetarchive_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetarchive_repo, "repo", "r", "", "repo")
 		var repogetarchive_archive string
 		mc.Flags().StringVar(&repogetarchive_archive, "archive", "", "archive")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8540,7 +8540,7 @@ actions, etc.) instead.`,
 		var repogetassignees_owner string
 		mc.Flags().StringVar(&repogetassignees_owner, "owner", "", "owner")
 		var repogetassignees_repo string
-		mc.Flags().StringVar(&repogetassignees_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetassignees_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -8561,7 +8561,7 @@ actions, etc.) instead.`,
 		var repogetbranch_owner string
 		mc.Flags().StringVar(&repogetbranch_owner, "owner", "", "owner")
 		var repogetbranch_repo string
-		mc.Flags().StringVar(&repogetbranch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetbranch_repo, "repo", "r", "", "repo")
 		var repogetbranch_branch string
 		mc.Flags().StringVar(&repogetbranch_branch, "branch", "", "branch")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8583,7 +8583,7 @@ actions, etc.) instead.`,
 		var repogetbranchprotection_owner string
 		mc.Flags().StringVar(&repogetbranchprotection_owner, "owner", "", "owner")
 		var repogetbranchprotection_repo string
-		mc.Flags().StringVar(&repogetbranchprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetbranchprotection_repo, "repo", "r", "", "repo")
 		var repogetbranchprotection_name string
 		mc.Flags().StringVar(&repogetbranchprotection_name, "name", "", "name")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8605,7 +8605,7 @@ actions, etc.) instead.`,
 		var repogetcombinedstatusbyref_owner string
 		mc.Flags().StringVar(&repogetcombinedstatusbyref_owner, "owner", "", "owner")
 		var repogetcombinedstatusbyref_repo string
-		mc.Flags().StringVar(&repogetcombinedstatusbyref_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetcombinedstatusbyref_repo, "repo", "r", "", "repo")
 		var repogetcombinedstatusbyref_ref string
 		mc.Flags().StringVar(&repogetcombinedstatusbyref_ref, "ref", "", "ref")
 		var repogetcombinedstatusbyref_page int
@@ -8631,7 +8631,7 @@ actions, etc.) instead.`,
 		var repogetcommitpullrequest_owner string
 		mc.Flags().StringVar(&repogetcommitpullrequest_owner, "owner", "", "owner")
 		var repogetcommitpullrequest_repo string
-		mc.Flags().StringVar(&repogetcommitpullrequest_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetcommitpullrequest_repo, "repo", "r", "", "repo")
 		var repogetcommitpullrequest_sha string
 		mc.Flags().StringVar(&repogetcommitpullrequest_sha, "sha", "", "sha")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8653,7 +8653,7 @@ actions, etc.) instead.`,
 		var repogetcontents_owner string
 		mc.Flags().StringVar(&repogetcontents_owner, "owner", "", "owner")
 		var repogetcontents_repo string
-		mc.Flags().StringVar(&repogetcontents_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetcontents_repo, "repo", "r", "", "repo")
 		var repogetcontents_filepath string
 		mc.Flags().StringVar(&repogetcontents_filepath, "filepath", "", "filepath")
 		var repogetcontents_ref string
@@ -8677,7 +8677,7 @@ actions, etc.) instead.`,
 		var repogetcontentslist_owner string
 		mc.Flags().StringVar(&repogetcontentslist_owner, "owner", "", "owner")
 		var repogetcontentslist_repo string
-		mc.Flags().StringVar(&repogetcontentslist_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetcontentslist_repo, "repo", "r", "", "repo")
 		var repogetcontentslist_ref string
 		mc.Flags().StringVar(&repogetcontentslist_ref, "ref", "", "ref")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8700,7 +8700,7 @@ actions, etc.) instead.`,
 		var repogeteditorconfig_owner string
 		mc.Flags().StringVar(&repogeteditorconfig_owner, "owner", "", "owner")
 		var repogeteditorconfig_repo string
-		mc.Flags().StringVar(&repogeteditorconfig_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogeteditorconfig_repo, "repo", "r", "", "repo")
 		var repogeteditorconfig_filepath string
 		mc.Flags().StringVar(&repogeteditorconfig_filepath, "filepath", "", "filepath")
 		var repogeteditorconfig_ref string
@@ -8724,7 +8724,7 @@ actions, etc.) instead.`,
 		var repogetgithook_owner string
 		mc.Flags().StringVar(&repogetgithook_owner, "owner", "", "owner")
 		var repogetgithook_repo string
-		mc.Flags().StringVar(&repogetgithook_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetgithook_repo, "repo", "r", "", "repo")
 		var repogetgithook_id string
 		mc.Flags().StringVar(&repogetgithook_id, "id", "", "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8746,7 +8746,7 @@ actions, etc.) instead.`,
 		var repogethook_owner string
 		mc.Flags().StringVar(&repogethook_owner, "owner", "", "owner")
 		var repogethook_repo string
-		mc.Flags().StringVar(&repogethook_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogethook_repo, "repo", "r", "", "repo")
 		var repogethook_id int64
 		mc.Flags().Int64Var(&repogethook_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8768,7 +8768,7 @@ actions, etc.) instead.`,
 		var repogetissueconfig_owner string
 		mc.Flags().StringVar(&repogetissueconfig_owner, "owner", "", "owner")
 		var repogetissueconfig_repo string
-		mc.Flags().StringVar(&repogetissueconfig_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetissueconfig_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -8787,7 +8787,7 @@ actions, etc.) instead.`,
 		var repogetissuetemplates_owner string
 		mc.Flags().StringVar(&repogetissuetemplates_owner, "owner", "", "owner")
 		var repogetissuetemplates_repo string
-		mc.Flags().StringVar(&repogetissuetemplates_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetissuetemplates_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -8808,7 +8808,7 @@ actions, etc.) instead.`,
 		var repogetkey_owner string
 		mc.Flags().StringVar(&repogetkey_owner, "owner", "", "owner")
 		var repogetkey_repo string
-		mc.Flags().StringVar(&repogetkey_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetkey_repo, "repo", "r", "", "repo")
 		var repogetkey_id int64
 		mc.Flags().Int64Var(&repogetkey_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8830,7 +8830,7 @@ actions, etc.) instead.`,
 		var repogetlanguages_owner string
 		mc.Flags().StringVar(&repogetlanguages_owner, "owner", "", "owner")
 		var repogetlanguages_repo string
-		mc.Flags().StringVar(&repogetlanguages_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetlanguages_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -8849,7 +8849,7 @@ actions, etc.) instead.`,
 		var repogetlatestrelease_owner string
 		mc.Flags().StringVar(&repogetlatestrelease_owner, "owner", "", "owner")
 		var repogetlatestrelease_repo string
-		mc.Flags().StringVar(&repogetlatestrelease_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetlatestrelease_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -8868,7 +8868,7 @@ actions, etc.) instead.`,
 		var repogetnote_owner string
 		mc.Flags().StringVar(&repogetnote_owner, "owner", "", "owner")
 		var repogetnote_repo string
-		mc.Flags().StringVar(&repogetnote_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetnote_repo, "repo", "r", "", "repo")
 		var repogetnote_sha string
 		mc.Flags().StringVar(&repogetnote_sha, "sha", "", "sha")
 		var repogetnote_verification bool
@@ -8894,7 +8894,7 @@ actions, etc.) instead.`,
 		var repogetpullrequest_owner string
 		mc.Flags().StringVar(&repogetpullrequest_owner, "owner", "", "owner")
 		var repogetpullrequest_repo string
-		mc.Flags().StringVar(&repogetpullrequest_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetpullrequest_repo, "repo", "r", "", "repo")
 		var repogetpullrequest_index int64
 		mc.Flags().Int64Var(&repogetpullrequest_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -8916,7 +8916,7 @@ actions, etc.) instead.`,
 		var repogetpullrequestbybasehead_owner string
 		mc.Flags().StringVar(&repogetpullrequestbybasehead_owner, "owner", "", "owner")
 		var repogetpullrequestbybasehead_repo string
-		mc.Flags().StringVar(&repogetpullrequestbybasehead_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetpullrequestbybasehead_repo, "repo", "r", "", "repo")
 		var repogetpullrequestbybasehead_base string
 		mc.Flags().StringVar(&repogetpullrequestbybasehead_base, "base", "", "base")
 		var repogetpullrequestbybasehead_head string
@@ -8941,7 +8941,7 @@ actions, etc.) instead.`,
 		var repogetpullrequestcommits_owner string
 		mc.Flags().StringVar(&repogetpullrequestcommits_owner, "owner", "", "owner")
 		var repogetpullrequestcommits_repo string
-		mc.Flags().StringVar(&repogetpullrequestcommits_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetpullrequestcommits_repo, "repo", "r", "", "repo")
 		var repogetpullrequestcommits_index int64
 		mc.Flags().Int64Var(&repogetpullrequestcommits_index, "index", 0, "index")
 		var repogetpullrequestcommits_page int
@@ -8973,7 +8973,7 @@ actions, etc.) instead.`,
 		var repogetpullrequestfiles_owner string
 		mc.Flags().StringVar(&repogetpullrequestfiles_owner, "owner", "", "owner")
 		var repogetpullrequestfiles_repo string
-		mc.Flags().StringVar(&repogetpullrequestfiles_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetpullrequestfiles_repo, "repo", "r", "", "repo")
 		var repogetpullrequestfiles_index int64
 		mc.Flags().Int64Var(&repogetpullrequestfiles_index, "index", 0, "index")
 		var repogetpullrequestfiles_skipTo string
@@ -9005,7 +9005,7 @@ actions, etc.) instead.`,
 		var repogetpullreview_owner string
 		mc.Flags().StringVar(&repogetpullreview_owner, "owner", "", "owner")
 		var repogetpullreview_repo string
-		mc.Flags().StringVar(&repogetpullreview_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetpullreview_repo, "repo", "r", "", "repo")
 		var repogetpullreview_index int64
 		mc.Flags().Int64Var(&repogetpullreview_index, "index", 0, "index")
 		var repogetpullreview_id int64
@@ -9030,7 +9030,7 @@ actions, etc.) instead.`,
 		var repogetpullreviewcomment_owner string
 		mc.Flags().StringVar(&repogetpullreviewcomment_owner, "owner", "", "owner")
 		var repogetpullreviewcomment_repo string
-		mc.Flags().StringVar(&repogetpullreviewcomment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetpullreviewcomment_repo, "repo", "r", "", "repo")
 		var repogetpullreviewcomment_index int64
 		mc.Flags().Int64Var(&repogetpullreviewcomment_index, "index", 0, "index")
 		var repogetpullreviewcomment_id int64
@@ -9058,7 +9058,7 @@ actions, etc.) instead.`,
 		var repogetpullreviewcomments_owner string
 		mc.Flags().StringVar(&repogetpullreviewcomments_owner, "owner", "", "owner")
 		var repogetpullreviewcomments_repo string
-		mc.Flags().StringVar(&repogetpullreviewcomments_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetpullreviewcomments_repo, "repo", "r", "", "repo")
 		var repogetpullreviewcomments_index int64
 		mc.Flags().Int64Var(&repogetpullreviewcomments_index, "index", 0, "index")
 		var repogetpullreviewcomments_id int64
@@ -9085,7 +9085,7 @@ actions, etc.) instead.`,
 		var repogetpushmirrorbyremotename_owner string
 		mc.Flags().StringVar(&repogetpushmirrorbyremotename_owner, "owner", "", "owner")
 		var repogetpushmirrorbyremotename_repo string
-		mc.Flags().StringVar(&repogetpushmirrorbyremotename_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetpushmirrorbyremotename_repo, "repo", "r", "", "repo")
 		var repogetpushmirrorbyremotename_name string
 		mc.Flags().StringVar(&repogetpushmirrorbyremotename_name, "name", "", "name")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -9107,7 +9107,7 @@ actions, etc.) instead.`,
 		var repogetrawfile_owner string
 		mc.Flags().StringVar(&repogetrawfile_owner, "owner", "", "owner")
 		var repogetrawfile_repo string
-		mc.Flags().StringVar(&repogetrawfile_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetrawfile_repo, "repo", "r", "", "repo")
 		var repogetrawfile_filepath string
 		mc.Flags().StringVar(&repogetrawfile_filepath, "filepath", "", "filepath")
 		var repogetrawfile_ref string
@@ -9133,7 +9133,7 @@ actions, etc.) instead.`,
 		var repogetrawfileorlfs_owner string
 		mc.Flags().StringVar(&repogetrawfileorlfs_owner, "owner", "", "owner")
 		var repogetrawfileorlfs_repo string
-		mc.Flags().StringVar(&repogetrawfileorlfs_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetrawfileorlfs_repo, "repo", "r", "", "repo")
 		var repogetrawfileorlfs_filepath string
 		mc.Flags().StringVar(&repogetrawfileorlfs_filepath, "filepath", "", "filepath")
 		var repogetrawfileorlfs_ref string
@@ -9159,7 +9159,7 @@ actions, etc.) instead.`,
 		var repogetrelease_owner string
 		mc.Flags().StringVar(&repogetrelease_owner, "owner", "", "owner")
 		var repogetrelease_repo string
-		mc.Flags().StringVar(&repogetrelease_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetrelease_repo, "repo", "r", "", "repo")
 		var repogetrelease_id int64
 		mc.Flags().Int64Var(&repogetrelease_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -9181,7 +9181,7 @@ actions, etc.) instead.`,
 		var repogetreleaseattachment_owner string
 		mc.Flags().StringVar(&repogetreleaseattachment_owner, "owner", "", "owner")
 		var repogetreleaseattachment_repo string
-		mc.Flags().StringVar(&repogetreleaseattachment_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetreleaseattachment_repo, "repo", "r", "", "repo")
 		var repogetreleaseattachment_id int64
 		mc.Flags().Int64Var(&repogetreleaseattachment_id, "id", 0, "id")
 		var repogetreleaseattachment_attachmentId int64
@@ -9206,7 +9206,7 @@ actions, etc.) instead.`,
 		var repogetreleasebytag_owner string
 		mc.Flags().StringVar(&repogetreleasebytag_owner, "owner", "", "owner")
 		var repogetreleasebytag_repo string
-		mc.Flags().StringVar(&repogetreleasebytag_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetreleasebytag_repo, "repo", "r", "", "repo")
 		var repogetreleasebytag_tag string
 		mc.Flags().StringVar(&repogetreleasebytag_tag, "tag", "", "tag")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -9228,7 +9228,7 @@ actions, etc.) instead.`,
 		var repogetrepopermissions_owner string
 		mc.Flags().StringVar(&repogetrepopermissions_owner, "owner", "", "owner")
 		var repogetrepopermissions_repo string
-		mc.Flags().StringVar(&repogetrepopermissions_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetrepopermissions_repo, "repo", "r", "", "repo")
 		var repogetrepopermissions_collaborator string
 		mc.Flags().StringVar(&repogetrepopermissions_collaborator, "collaborator", "", "collaborator")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -9250,7 +9250,7 @@ actions, etc.) instead.`,
 		var repogetreviewers_owner string
 		mc.Flags().StringVar(&repogetreviewers_owner, "owner", "", "owner")
 		var repogetreviewers_repo string
-		mc.Flags().StringVar(&repogetreviewers_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetreviewers_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -9271,7 +9271,7 @@ actions, etc.) instead.`,
 		var repogetrunnerregistrationtoken_owner string
 		mc.Flags().StringVar(&repogetrunnerregistrationtoken_owner, "owner", "", "owner")
 		var repogetrunnerregistrationtoken_repo string
-		mc.Flags().StringVar(&repogetrunnerregistrationtoken_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetrunnerregistrationtoken_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -9290,7 +9290,7 @@ actions, etc.) instead.`,
 		var repogetsinglecommit_owner string
 		mc.Flags().StringVar(&repogetsinglecommit_owner, "owner", "", "owner")
 		var repogetsinglecommit_repo string
-		mc.Flags().StringVar(&repogetsinglecommit_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetsinglecommit_repo, "repo", "r", "", "repo")
 		var repogetsinglecommit_sha string
 		mc.Flags().StringVar(&repogetsinglecommit_sha, "sha", "", "sha")
 		var repogetsinglecommit_stat bool
@@ -9318,7 +9318,7 @@ actions, etc.) instead.`,
 		var repogettag_owner string
 		mc.Flags().StringVar(&repogettag_owner, "owner", "", "owner")
 		var repogettag_repo string
-		mc.Flags().StringVar(&repogettag_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogettag_repo, "repo", "r", "", "repo")
 		var repogettag_tag string
 		mc.Flags().StringVar(&repogettag_tag, "tag", "", "tag")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -9340,7 +9340,7 @@ actions, etc.) instead.`,
 		var repogettagprotection_owner string
 		mc.Flags().StringVar(&repogettagprotection_owner, "owner", "", "owner")
 		var repogettagprotection_repo string
-		mc.Flags().StringVar(&repogettagprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogettagprotection_repo, "repo", "r", "", "repo")
 		var repogettagprotection_id int64
 		mc.Flags().Int64Var(&repogettagprotection_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -9362,7 +9362,7 @@ actions, etc.) instead.`,
 		var repogetwikipage_owner string
 		mc.Flags().StringVar(&repogetwikipage_owner, "owner", "", "owner")
 		var repogetwikipage_repo string
-		mc.Flags().StringVar(&repogetwikipage_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetwikipage_repo, "repo", "r", "", "repo")
 		var repogetwikipage_pageName string
 		mc.Flags().StringVar(&repogetwikipage_pageName, "page-name", "", "page-name")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -9384,7 +9384,7 @@ actions, etc.) instead.`,
 		var repogetwikipagerevisions_owner string
 		mc.Flags().StringVar(&repogetwikipagerevisions_owner, "owner", "", "owner")
 		var repogetwikipagerevisions_repo string
-		mc.Flags().StringVar(&repogetwikipagerevisions_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetwikipagerevisions_repo, "repo", "r", "", "repo")
 		var repogetwikipagerevisions_pageName string
 		mc.Flags().StringVar(&repogetwikipagerevisions_pageName, "page-name", "", "page-name")
 		var repogetwikipagerevisions_page int
@@ -9408,7 +9408,7 @@ actions, etc.) instead.`,
 		var repogetwikipages_owner string
 		mc.Flags().StringVar(&repogetwikipages_owner, "owner", "", "owner")
 		var repogetwikipages_repo string
-		mc.Flags().StringVar(&repogetwikipages_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repogetwikipages_repo, "repo", "r", "", "repo")
 		var repogetwikipages_page int
 		mc.Flags().IntVar(&repogetwikipages_page, "page", 0, "page")
 		var repogetwikipages_limit int
@@ -9433,7 +9433,7 @@ actions, etc.) instead.`,
 		var repolistactionssecrets_owner string
 		mc.Flags().StringVar(&repolistactionssecrets_owner, "owner", "", "owner")
 		var repolistactionssecrets_repo string
-		mc.Flags().StringVar(&repolistactionssecrets_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistactionssecrets_repo, "repo", "r", "", "repo")
 		var repolistactionssecrets_page int
 		mc.Flags().IntVar(&repolistactionssecrets_page, "page", 0, "page")
 		var repolistactionssecrets_limit int
@@ -9458,7 +9458,7 @@ actions, etc.) instead.`,
 		var repolistactivityfeeds_owner string
 		mc.Flags().StringVar(&repolistactivityfeeds_owner, "owner", "", "owner")
 		var repolistactivityfeeds_repo string
-		mc.Flags().StringVar(&repolistactivityfeeds_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistactivityfeeds_repo, "repo", "r", "", "repo")
 		var repolistactivityfeeds_date string
 		mc.Flags().StringVar(&repolistactivityfeeds_date, "date", "", "date")
 		var repolistactivityfeeds_page int
@@ -9485,7 +9485,7 @@ actions, etc.) instead.`,
 		var repolistallgitrefs_owner string
 		mc.Flags().StringVar(&repolistallgitrefs_owner, "owner", "", "owner")
 		var repolistallgitrefs_repo string
-		mc.Flags().StringVar(&repolistallgitrefs_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistallgitrefs_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -9506,7 +9506,7 @@ actions, etc.) instead.`,
 		var repolistbranchprotection_owner string
 		mc.Flags().StringVar(&repolistbranchprotection_owner, "owner", "", "owner")
 		var repolistbranchprotection_repo string
-		mc.Flags().StringVar(&repolistbranchprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistbranchprotection_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -9527,7 +9527,7 @@ actions, etc.) instead.`,
 		var repolistbranches_owner string
 		mc.Flags().StringVar(&repolistbranches_owner, "owner", "", "owner")
 		var repolistbranches_repo string
-		mc.Flags().StringVar(&repolistbranches_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistbranches_repo, "repo", "r", "", "repo")
 		var repolistbranches_page int
 		mc.Flags().IntVar(&repolistbranches_page, "page", 0, "page")
 		var repolistbranches_limit int
@@ -9552,7 +9552,7 @@ actions, etc.) instead.`,
 		var repolistcollaborators_owner string
 		mc.Flags().StringVar(&repolistcollaborators_owner, "owner", "", "owner")
 		var repolistcollaborators_repo string
-		mc.Flags().StringVar(&repolistcollaborators_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistcollaborators_repo, "repo", "r", "", "repo")
 		var repolistcollaborators_page int
 		mc.Flags().IntVar(&repolistcollaborators_page, "page", 0, "page")
 		var repolistcollaborators_limit int
@@ -9577,7 +9577,7 @@ actions, etc.) instead.`,
 		var repolistflags_owner string
 		mc.Flags().StringVar(&repolistflags_owner, "owner", "", "owner")
 		var repolistflags_repo string
-		mc.Flags().StringVar(&repolistflags_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistflags_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -9598,7 +9598,7 @@ actions, etc.) instead.`,
 		var repolistgithooks_owner string
 		mc.Flags().StringVar(&repolistgithooks_owner, "owner", "", "owner")
 		var repolistgithooks_repo string
-		mc.Flags().StringVar(&repolistgithooks_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistgithooks_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -9619,7 +9619,7 @@ actions, etc.) instead.`,
 		var repolistgitrefs_owner string
 		mc.Flags().StringVar(&repolistgitrefs_owner, "owner", "", "owner")
 		var repolistgitrefs_repo string
-		mc.Flags().StringVar(&repolistgitrefs_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistgitrefs_repo, "repo", "r", "", "repo")
 		var repolistgitrefs_ref string
 		mc.Flags().StringVar(&repolistgitrefs_ref, "ref", "", "ref")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -9643,7 +9643,7 @@ actions, etc.) instead.`,
 		var repolisthooks_owner string
 		mc.Flags().StringVar(&repolisthooks_owner, "owner", "", "owner")
 		var repolisthooks_repo string
-		mc.Flags().StringVar(&repolisthooks_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolisthooks_repo, "repo", "r", "", "repo")
 		var repolisthooks_page int
 		mc.Flags().IntVar(&repolisthooks_page, "page", 0, "page")
 		var repolisthooks_limit int
@@ -9668,7 +9668,7 @@ actions, etc.) instead.`,
 		var repolistkeys_owner string
 		mc.Flags().StringVar(&repolistkeys_owner, "owner", "", "owner")
 		var repolistkeys_repo string
-		mc.Flags().StringVar(&repolistkeys_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistkeys_repo, "repo", "r", "", "repo")
 		var repolistkeys_keyId int
 		mc.Flags().IntVar(&repolistkeys_keyId, "key-id", 0, "key-id")
 		var repolistkeys_fingerprint string
@@ -9697,7 +9697,7 @@ actions, etc.) instead.`,
 		var repolistpinnedissues_owner string
 		mc.Flags().StringVar(&repolistpinnedissues_owner, "owner", "", "owner")
 		var repolistpinnedissues_repo string
-		mc.Flags().StringVar(&repolistpinnedissues_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistpinnedissues_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -9718,7 +9718,7 @@ actions, etc.) instead.`,
 		var repolistpinnedpullrequests_owner string
 		mc.Flags().StringVar(&repolistpinnedpullrequests_owner, "owner", "", "owner")
 		var repolistpinnedpullrequests_repo string
-		mc.Flags().StringVar(&repolistpinnedpullrequests_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistpinnedpullrequests_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -9739,7 +9739,7 @@ actions, etc.) instead.`,
 		var repolistpullrequests_owner string
 		mc.Flags().StringVar(&repolistpullrequests_owner, "owner", "", "owner")
 		var repolistpullrequests_repo string
-		mc.Flags().StringVar(&repolistpullrequests_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistpullrequests_repo, "repo", "r", "", "repo")
 		var repolistpullrequests_state string
 		mc.Flags().StringVar(&repolistpullrequests_state, "state", "", "state")
 		var repolistpullrequests_sort string
@@ -9778,7 +9778,7 @@ actions, etc.) instead.`,
 		var repolistpullreviews_owner string
 		mc.Flags().StringVar(&repolistpullreviews_owner, "owner", "", "owner")
 		var repolistpullreviews_repo string
-		mc.Flags().StringVar(&repolistpullreviews_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistpullreviews_repo, "repo", "r", "", "repo")
 		var repolistpullreviews_index int64
 		mc.Flags().Int64Var(&repolistpullreviews_index, "index", 0, "index")
 		var repolistpullreviews_page int
@@ -9806,7 +9806,7 @@ actions, etc.) instead.`,
 		var repolistpushmirrors_owner string
 		mc.Flags().StringVar(&repolistpushmirrors_owner, "owner", "", "owner")
 		var repolistpushmirrors_repo string
-		mc.Flags().StringVar(&repolistpushmirrors_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistpushmirrors_repo, "repo", "r", "", "repo")
 		var repolistpushmirrors_page int
 		mc.Flags().IntVar(&repolistpushmirrors_page, "page", 0, "page")
 		var repolistpushmirrors_limit int
@@ -9831,7 +9831,7 @@ actions, etc.) instead.`,
 		var repolistreleaseattachments_owner string
 		mc.Flags().StringVar(&repolistreleaseattachments_owner, "owner", "", "owner")
 		var repolistreleaseattachments_repo string
-		mc.Flags().StringVar(&repolistreleaseattachments_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistreleaseattachments_repo, "repo", "r", "", "repo")
 		var repolistreleaseattachments_id int64
 		mc.Flags().Int64Var(&repolistreleaseattachments_id, "id", 0, "id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -9855,7 +9855,7 @@ actions, etc.) instead.`,
 		var repolistreleases_owner string
 		mc.Flags().StringVar(&repolistreleases_owner, "owner", "", "owner")
 		var repolistreleases_repo string
-		mc.Flags().StringVar(&repolistreleases_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistreleases_repo, "repo", "r", "", "repo")
 		var repolistreleases_draft bool
 		mc.Flags().BoolVar(&repolistreleases_draft, "draft", false, "draft")
 		var repolistreleases_preRelease bool
@@ -9886,7 +9886,7 @@ actions, etc.) instead.`,
 		var repoliststargazers_owner string
 		mc.Flags().StringVar(&repoliststargazers_owner, "owner", "", "owner")
 		var repoliststargazers_repo string
-		mc.Flags().StringVar(&repoliststargazers_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoliststargazers_repo, "repo", "r", "", "repo")
 		var repoliststargazers_page int
 		mc.Flags().IntVar(&repoliststargazers_page, "page", 0, "page")
 		var repoliststargazers_limit int
@@ -9911,7 +9911,7 @@ actions, etc.) instead.`,
 		var repoliststatuses_owner string
 		mc.Flags().StringVar(&repoliststatuses_owner, "owner", "", "owner")
 		var repoliststatuses_repo string
-		mc.Flags().StringVar(&repoliststatuses_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoliststatuses_repo, "repo", "r", "", "repo")
 		var repoliststatuses_sha string
 		mc.Flags().StringVar(&repoliststatuses_sha, "sha", "", "sha")
 		var repoliststatuses_sort string
@@ -9943,7 +9943,7 @@ actions, etc.) instead.`,
 		var repoliststatusesbyref_owner string
 		mc.Flags().StringVar(&repoliststatusesbyref_owner, "owner", "", "owner")
 		var repoliststatusesbyref_repo string
-		mc.Flags().StringVar(&repoliststatusesbyref_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoliststatusesbyref_repo, "repo", "r", "", "repo")
 		var repoliststatusesbyref_ref string
 		mc.Flags().StringVar(&repoliststatusesbyref_ref, "ref", "", "ref")
 		var repoliststatusesbyref_sort string
@@ -9975,7 +9975,7 @@ actions, etc.) instead.`,
 		var repolistsubscribers_owner string
 		mc.Flags().StringVar(&repolistsubscribers_owner, "owner", "", "owner")
 		var repolistsubscribers_repo string
-		mc.Flags().StringVar(&repolistsubscribers_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistsubscribers_repo, "repo", "r", "", "repo")
 		var repolistsubscribers_page int
 		mc.Flags().IntVar(&repolistsubscribers_page, "page", 0, "page")
 		var repolistsubscribers_limit int
@@ -10000,7 +10000,7 @@ actions, etc.) instead.`,
 		var repolisttagprotection_owner string
 		mc.Flags().StringVar(&repolisttagprotection_owner, "owner", "", "owner")
 		var repolisttagprotection_repo string
-		mc.Flags().StringVar(&repolisttagprotection_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolisttagprotection_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10021,7 +10021,7 @@ actions, etc.) instead.`,
 		var repolisttags_owner string
 		mc.Flags().StringVar(&repolisttags_owner, "owner", "", "owner")
 		var repolisttags_repo string
-		mc.Flags().StringVar(&repolisttags_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolisttags_repo, "repo", "r", "", "repo")
 		var repolisttags_page int
 		mc.Flags().IntVar(&repolisttags_page, "page", 0, "page")
 		var repolisttags_limit int
@@ -10046,7 +10046,7 @@ actions, etc.) instead.`,
 		var repolistteams_owner string
 		mc.Flags().StringVar(&repolistteams_owner, "owner", "", "owner")
 		var repolistteams_repo string
-		mc.Flags().StringVar(&repolistteams_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolistteams_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10067,7 +10067,7 @@ actions, etc.) instead.`,
 		var repolisttopics_owner string
 		mc.Flags().StringVar(&repolisttopics_owner, "owner", "", "owner")
 		var repolisttopics_repo string
-		mc.Flags().StringVar(&repolisttopics_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repolisttopics_repo, "repo", "r", "", "repo")
 		var repolisttopics_page int
 		mc.Flags().IntVar(&repolisttopics_page, "page", 0, "page")
 		var repolisttopics_limit int
@@ -10090,7 +10090,7 @@ actions, etc.) instead.`,
 		var repomergepullrequest_owner string
 		mc.Flags().StringVar(&repomergepullrequest_owner, "owner", "", "owner")
 		var repomergepullrequest_repo string
-		mc.Flags().StringVar(&repomergepullrequest_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repomergepullrequest_repo, "repo", "r", "", "repo")
 		var repomergepullrequest_index int64
 		mc.Flags().Int64Var(&repomergepullrequest_index, "index", 0, "index")
 		var repomergepullrequest_body string
@@ -10135,7 +10135,7 @@ actions, etc.) instead.`,
 		var repomirrorsync_owner string
 		mc.Flags().StringVar(&repomirrorsync_owner, "owner", "", "owner")
 		var repomirrorsync_repo string
-		mc.Flags().StringVar(&repomirrorsync_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repomirrorsync_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10152,7 +10152,7 @@ actions, etc.) instead.`,
 		var reponewpinallowed_owner string
 		mc.Flags().StringVar(&reponewpinallowed_owner, "owner", "", "owner")
 		var reponewpinallowed_repo string
-		mc.Flags().StringVar(&reponewpinallowed_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reponewpinallowed_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10171,7 +10171,7 @@ actions, etc.) instead.`,
 		var repopullrequestismerged_owner string
 		mc.Flags().StringVar(&repopullrequestismerged_owner, "owner", "", "owner")
 		var repopullrequestismerged_repo string
-		mc.Flags().StringVar(&repopullrequestismerged_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repopullrequestismerged_repo, "repo", "r", "", "repo")
 		var repopullrequestismerged_index int64
 		mc.Flags().Int64Var(&repopullrequestismerged_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10191,7 +10191,7 @@ actions, etc.) instead.`,
 		var repopushmirrorsync_owner string
 		mc.Flags().StringVar(&repopushmirrorsync_owner, "owner", "", "owner")
 		var repopushmirrorsync_repo string
-		mc.Flags().StringVar(&repopushmirrorsync_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repopushmirrorsync_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10208,7 +10208,7 @@ actions, etc.) instead.`,
 		var reporemovenote_owner string
 		mc.Flags().StringVar(&reporemovenote_owner, "owner", "", "owner")
 		var reporemovenote_repo string
-		mc.Flags().StringVar(&reporemovenote_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reporemovenote_repo, "repo", "r", "", "repo")
 		var reporemovenote_sha string
 		mc.Flags().StringVar(&reporemovenote_sha, "sha", "", "sha")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10228,7 +10228,7 @@ actions, etc.) instead.`,
 		var reporeplaceallflags_owner string
 		mc.Flags().StringVar(&reporeplaceallflags_owner, "owner", "", "owner")
 		var reporeplaceallflags_repo string
-		mc.Flags().StringVar(&reporeplaceallflags_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reporeplaceallflags_repo, "repo", "r", "", "repo")
 		var reporeplaceallflags_body string
 		mc.Flags().StringVar(&reporeplaceallflags_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10298,7 +10298,7 @@ actions, etc.) instead.`,
 		var reposearchrunjobs_owner string
 		mc.Flags().StringVar(&reposearchrunjobs_owner, "owner", "", "owner")
 		var reposearchrunjobs_repo string
-		mc.Flags().StringVar(&reposearchrunjobs_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reposearchrunjobs_repo, "repo", "r", "", "repo")
 		var reposearchrunjobs_labels string
 		mc.Flags().StringVar(&reposearchrunjobs_labels, "labels", "", "labels")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10321,7 +10321,7 @@ actions, etc.) instead.`,
 		var reposetnote_owner string
 		mc.Flags().StringVar(&reposetnote_owner, "owner", "", "owner")
 		var reposetnote_repo string
-		mc.Flags().StringVar(&reposetnote_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reposetnote_repo, "repo", "r", "", "repo")
 		var reposetnote_sha string
 		mc.Flags().StringVar(&reposetnote_sha, "sha", "", "sha")
 		var reposetnote_body string
@@ -10349,7 +10349,7 @@ actions, etc.) instead.`,
 		var reposigningkey_owner string
 		mc.Flags().StringVar(&reposigningkey_owner, "owner", "", "owner")
 		var reposigningkey_repo string
-		mc.Flags().StringVar(&reposigningkey_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reposigningkey_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10368,7 +10368,7 @@ actions, etc.) instead.`,
 		var reposubmitpullreview_owner string
 		mc.Flags().StringVar(&reposubmitpullreview_owner, "owner", "", "owner")
 		var reposubmitpullreview_repo string
-		mc.Flags().StringVar(&reposubmitpullreview_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reposubmitpullreview_repo, "repo", "r", "", "repo")
 		var reposubmitpullreview_index int64
 		mc.Flags().Int64Var(&reposubmitpullreview_index, "index", 0, "index")
 		var reposubmitpullreview_id int64
@@ -10405,7 +10405,7 @@ actions, etc.) instead.`,
 		var reposyncforkbranch_owner string
 		mc.Flags().StringVar(&reposyncforkbranch_owner, "owner", "", "owner")
 		var reposyncforkbranch_repo string
-		mc.Flags().StringVar(&reposyncforkbranch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reposyncforkbranch_repo, "repo", "r", "", "repo")
 		var reposyncforkbranch_branch string
 		mc.Flags().StringVar(&reposyncforkbranch_branch, "branch", "", "branch")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10425,7 +10425,7 @@ actions, etc.) instead.`,
 		var reposyncforkbranchinfo_owner string
 		mc.Flags().StringVar(&reposyncforkbranchinfo_owner, "owner", "", "owner")
 		var reposyncforkbranchinfo_repo string
-		mc.Flags().StringVar(&reposyncforkbranchinfo_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reposyncforkbranchinfo_repo, "repo", "r", "", "repo")
 		var reposyncforkbranchinfo_branch string
 		mc.Flags().StringVar(&reposyncforkbranchinfo_branch, "branch", "", "branch")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10447,7 +10447,7 @@ actions, etc.) instead.`,
 		var reposyncforkdefault_owner string
 		mc.Flags().StringVar(&reposyncforkdefault_owner, "owner", "", "owner")
 		var reposyncforkdefault_repo string
-		mc.Flags().StringVar(&reposyncforkdefault_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reposyncforkdefault_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10464,7 +10464,7 @@ actions, etc.) instead.`,
 		var reposyncforkdefaultinfo_owner string
 		mc.Flags().StringVar(&reposyncforkdefaultinfo_owner, "owner", "", "owner")
 		var reposyncforkdefaultinfo_repo string
-		mc.Flags().StringVar(&reposyncforkdefaultinfo_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reposyncforkdefaultinfo_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10483,7 +10483,7 @@ actions, etc.) instead.`,
 		var repotesthook_owner string
 		mc.Flags().StringVar(&repotesthook_owner, "owner", "", "owner")
 		var repotesthook_repo string
-		mc.Flags().StringVar(&repotesthook_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repotesthook_repo, "repo", "r", "", "repo")
 		var repotesthook_id int64
 		mc.Flags().Int64Var(&repotesthook_id, "id", 0, "id")
 		var repotesthook_ref string
@@ -10505,7 +10505,7 @@ actions, etc.) instead.`,
 		var repotrackedtimes_owner string
 		mc.Flags().StringVar(&repotrackedtimes_owner, "owner", "", "owner")
 		var repotrackedtimes_repo string
-		mc.Flags().StringVar(&repotrackedtimes_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repotrackedtimes_repo, "repo", "r", "", "repo")
 		var repotrackedtimes_user string
 		mc.Flags().StringVar(&repotrackedtimes_user, "user", "", "user")
 		var repotrackedtimes_since string
@@ -10536,7 +10536,7 @@ actions, etc.) instead.`,
 		var repotransfer_owner string
 		mc.Flags().StringVar(&repotransfer_owner, "owner", "", "owner")
 		var repotransfer_repo string
-		mc.Flags().StringVar(&repotransfer_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repotransfer_repo, "repo", "r", "", "repo")
 		var repotransfer_body string
 		mc.Flags().StringVar(&repotransfer_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10559,7 +10559,7 @@ actions, etc.) instead.`,
 		var repoundismisspullreview_owner string
 		mc.Flags().StringVar(&repoundismisspullreview_owner, "owner", "", "owner")
 		var repoundismisspullreview_repo string
-		mc.Flags().StringVar(&repoundismisspullreview_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoundismisspullreview_repo, "repo", "r", "", "repo")
 		var repoundismisspullreview_index int64
 		mc.Flags().Int64Var(&repoundismisspullreview_index, "index", 0, "index")
 		var repoundismisspullreview_id int64
@@ -10584,7 +10584,7 @@ actions, etc.) instead.`,
 		var repoupdateavatar_owner string
 		mc.Flags().StringVar(&repoupdateavatar_owner, "owner", "", "owner")
 		var repoupdateavatar_repo string
-		mc.Flags().StringVar(&repoupdateavatar_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoupdateavatar_repo, "repo", "r", "", "repo")
 		var repoupdateavatar_body string
 		mc.Flags().StringVar(&repoupdateavatar_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10607,7 +10607,7 @@ actions, etc.) instead.`,
 		var repoupdatebranch_owner string
 		mc.Flags().StringVar(&repoupdatebranch_owner, "owner", "", "owner")
 		var repoupdatebranch_repo string
-		mc.Flags().StringVar(&repoupdatebranch_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoupdatebranch_repo, "repo", "r", "", "repo")
 		var repoupdatebranch_branch string
 		mc.Flags().StringVar(&repoupdatebranch_branch, "branch", "", "branch")
 		var repoupdatebranch_body string
@@ -10633,7 +10633,7 @@ actions, etc.) instead.`,
 		var repoupdatefile_owner string
 		mc.Flags().StringVar(&repoupdatefile_owner, "owner", "", "owner")
 		var repoupdatefile_repo string
-		mc.Flags().StringVar(&repoupdatefile_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoupdatefile_repo, "repo", "r", "", "repo")
 		var repoupdatefile_filepath string
 		mc.Flags().StringVar(&repoupdatefile_filepath, "filepath", "", "filepath")
 		var repoupdatefile_body string
@@ -10661,7 +10661,7 @@ actions, etc.) instead.`,
 		var repoupdatepullrequest_owner string
 		mc.Flags().StringVar(&repoupdatepullrequest_owner, "owner", "", "owner")
 		var repoupdatepullrequest_repo string
-		mc.Flags().StringVar(&repoupdatepullrequest_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoupdatepullrequest_repo, "repo", "r", "", "repo")
 		var repoupdatepullrequest_index int64
 		mc.Flags().Int64Var(&repoupdatepullrequest_index, "index", 0, "index")
 		var repoupdatepullrequest_style string
@@ -10683,7 +10683,7 @@ actions, etc.) instead.`,
 		var repoupdatetopics_owner string
 		mc.Flags().StringVar(&repoupdatetopics_owner, "owner", "", "owner")
 		var repoupdatetopics_repo string
-		mc.Flags().StringVar(&repoupdatetopics_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repoupdatetopics_repo, "repo", "r", "", "repo")
 		var repoupdatetopics_body string
 		mc.Flags().StringVar(&repoupdatetopics_body, "body", "", "body")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10706,7 +10706,7 @@ actions, etc.) instead.`,
 		var repovalidateissueconfig_owner string
 		mc.Flags().StringVar(&repovalidateissueconfig_owner, "owner", "", "owner")
 		var repovalidateissueconfig_repo string
-		mc.Flags().StringVar(&repovalidateissueconfig_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&repovalidateissueconfig_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10725,7 +10725,7 @@ actions, etc.) instead.`,
 		var unpinissue_owner string
 		mc.Flags().StringVar(&unpinissue_owner, "owner", "", "owner")
 		var unpinissue_repo string
-		mc.Flags().StringVar(&unpinissue_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&unpinissue_repo, "repo", "r", "", "repo")
 		var unpinissue_index int64
 		mc.Flags().Int64Var(&unpinissue_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10745,7 +10745,7 @@ actions, etc.) instead.`,
 		var updatereposecret_owner string
 		mc.Flags().StringVar(&updatereposecret_owner, "owner", "", "owner")
 		var updatereposecret_repo string
-		mc.Flags().StringVar(&updatereposecret_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&updatereposecret_repo, "repo", "r", "", "repo")
 		var updatereposecret_secretname string
 		mc.Flags().StringVar(&updatereposecret_secretname, "secretname", "", "secretname")
 		var updatereposecret_body string
@@ -10771,7 +10771,7 @@ actions, etc.) instead.`,
 		var updaterepovariable_owner string
 		mc.Flags().StringVar(&updaterepovariable_owner, "owner", "", "owner")
 		var updaterepovariable_repo string
-		mc.Flags().StringVar(&updaterepovariable_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&updaterepovariable_repo, "repo", "r", "", "repo")
 		var updaterepovariable_variablename string
 		mc.Flags().StringVar(&updaterepovariable_variablename, "variablename", "", "variablename")
 		var updaterepovariable_body string
@@ -10797,7 +10797,7 @@ actions, etc.) instead.`,
 		var usercurrentchecksubscription_owner string
 		mc.Flags().StringVar(&usercurrentchecksubscription_owner, "owner", "", "owner")
 		var usercurrentchecksubscription_repo string
-		mc.Flags().StringVar(&usercurrentchecksubscription_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&usercurrentchecksubscription_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10816,7 +10816,7 @@ actions, etc.) instead.`,
 		var usercurrentdeletesubscription_owner string
 		mc.Flags().StringVar(&usercurrentdeletesubscription_owner, "owner", "", "owner")
 		var usercurrentdeletesubscription_repo string
-		mc.Flags().StringVar(&usercurrentdeletesubscription_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&usercurrentdeletesubscription_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10833,7 +10833,7 @@ actions, etc.) instead.`,
 		var usercurrentputsubscription_owner string
 		mc.Flags().StringVar(&usercurrentputsubscription_owner, "owner", "", "owner")
 		var usercurrentputsubscription_repo string
-		mc.Flags().StringVar(&usercurrentputsubscription_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&usercurrentputsubscription_repo, "repo", "r", "", "repo")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
@@ -10852,7 +10852,7 @@ actions, etc.) instead.`,
 		var usertrackedtimes_owner string
 		mc.Flags().StringVar(&usertrackedtimes_owner, "owner", "", "owner")
 		var usertrackedtimes_repo string
-		mc.Flags().StringVar(&usertrackedtimes_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&usertrackedtimes_repo, "repo", "r", "", "repo")
 		var usertrackedtimes_user string
 		mc.Flags().StringVar(&usertrackedtimes_user, "user", "", "user")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
