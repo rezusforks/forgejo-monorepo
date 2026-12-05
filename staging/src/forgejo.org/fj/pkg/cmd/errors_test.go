@@ -109,6 +109,48 @@ func TestFlagErrorShape(t *testing.T) {
 			deny: []string{"Available Commands", "Usage:"},
 		},
 		{
+			// Cobra's arg validators return plain errors, so this one used to print
+			// its message with no usage — every other usage error had one.
+			name: "too few positional arguments",
+			build: func() *cobra.Command {
+				root := newSurfaceRoot()
+				sub := &cobra.Command{
+					Use:  "submit <PR> <REVIEW>",
+					Args: cobra.ExactArgs(2),
+					RunE: func(*cobra.Command, []string) error { return nil },
+				}
+				sub.Flags().String("event", "", "event")
+				_ = sub.MarkFlagRequired("event")
+				root.AddCommand(sub)
+				return root
+			},
+			argv: []string{"submit"},
+			want: []string{
+				"error: accepts 2 arg(s), received 0",
+				"usage: fj submit <PR> <REVIEW> --event <string> [flags]",
+			},
+			deny: []string{"Error:", "Available Commands", "Usage:"},
+		},
+		{
+			name: "too many positional arguments",
+			build: func() *cobra.Command {
+				root := newSurfaceRoot()
+				sub := &cobra.Command{
+					Use:  "whoami",
+					Args: cobra.NoArgs,
+					RunE: func(*cobra.Command, []string) error { return nil },
+				}
+				root.AddCommand(sub)
+				return root
+			},
+			argv: []string{"whoami", "extra"},
+			want: []string{
+				`error: unknown command "extra" for "fj whoami"`,
+				"usage: fj whoami [flags]",
+			},
+			deny: []string{"Error:", "Available Commands", "Usage:"},
+		},
+		{
 			name: "unknown subcommand",
 			build: func() *cobra.Command {
 				root := newSurfaceRoot()
@@ -423,7 +465,7 @@ func TestGeneratedRepoFlagsCarryShorthand(t *testing.T) {
 	// The whole generated tree, not one service: every command that owns a repo
 	// path param must take -r, or -r owner/name is dead there.
 	var total, missing int
-	walk(api, func(c *cobra.Command) {
+	walkCommands(api, func(c *cobra.Command) {
 		f := c.LocalFlags().Lookup("repo")
 		if f == nil {
 			return
@@ -446,13 +488,6 @@ func TestGeneratedRepoFlagsCarryShorthand(t *testing.T) {
 	// container tests.
 	if total < 250 {
 		t.Errorf("only %d generated --repo flags; the spec has 277 {repo} path params", total)
-	}
-}
-
-func walk(c *cobra.Command, fn func(*cobra.Command)) {
-	fn(c)
-	for _, sub := range c.Commands() {
-		walk(sub, fn)
 	}
 }
 
@@ -513,6 +548,88 @@ func TestHarnessErrorContract(t *testing.T) {
 	}
 }
 
+// TestHelpAndStrayArgumentExits pins the behavior the rest of the surface must
+// not disturb: asking for help is not an error (exit 0, on stdout), and an
+// argument that matches no subcommand IS one (exit 1, on stderr), at the root and
+// below it. installErrorSurface wraps each command's own argument validator and
+// intercepts the help renderer; both touch exactly these paths. Cobra reaches for
+// its legacyArgs/ArbitraryArgs fallback only when a command declares no validator,
+// so a wrapper that overwrote the nil would silently change these four answers.
+func TestHelpAndStrayArgumentExits(t *testing.T) {
+	tests := []struct {
+		name     string
+		argv     []string
+		wantCode int
+		want     []string
+		onStdout bool
+		deny     []string
+	}{
+		{
+			name:     "a bare group is help",
+			argv:     []string{"review"},
+			wantCode: 0,
+			want:     []string{"Available Commands:", "fj review [command]"},
+			onStdout: true,
+		},
+		{
+			name:     "--help is help",
+			argv:     []string{"wiki", "--help"},
+			wantCode: 0,
+			want:     []string{"Available Commands:", "fj wiki [command]"},
+			onStdout: true,
+		},
+		{
+			name:     "a stray argument at the root",
+			argv:     []string{"nosuchthing"},
+			wantCode: 1,
+			want:     []string{`unknown command "nosuchthing" for "fj"`},
+		},
+		{
+			// Below the root cobra does not reject a stray argument at all; the help
+			// hook is what turns it into an error instead of a helpful exit 0. The hint
+			// is cobra's own fuzzy matcher, reused so a near-miss names the command the
+			// caller meant instead of nothing they could type next.
+			name:     "a mistyped subcommand below the root",
+			argv:     []string{"api", "repo", "compar"},
+			wantCode: 1,
+			want: []string{
+				`unknown command "compar" for "fj api repo"`,
+				"usage: fj api repo [command]",
+				"Did you mean this?",
+				"compare-diff",
+			},
+			deny: []string{"Available Commands:"},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			code, stdout, stderr := runRoot(t, NewRootCmd(), tc.argv...)
+			if code != tc.wantCode {
+				t.Errorf("exit = %d, want %d (stdout=%q stderr=%q)", code, tc.wantCode, stdout, stderr)
+			}
+			stream := stderr
+			if tc.onStdout {
+				stream = stdout
+				if stderr != "" {
+					t.Errorf("stderr = %q, want empty (help is not an error)", stderr)
+				}
+			} else if stdout != "" {
+				t.Errorf("stdout = %q, want empty (an error belongs on stderr)", stdout)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(stream, w) {
+					t.Errorf("output missing %q:\n%s", w, stream)
+				}
+			}
+			for _, d := range tc.deny {
+				if strings.Contains(stream, d) {
+					t.Errorf("output contains %q:\n%s", d, stream)
+				}
+			}
+		})
+	}
+}
+
 // TestEnforcedRequiredFlagsAreShown is (b)'s pin, and #178's contract stated as
 // one assertion: for every command in the tree, a flag it ENFORCES as required
 // must appear in everything the command SHOWS — its --help Required Flags
@@ -531,7 +648,7 @@ func TestEnforcedRequiredFlagsAreShown(t *testing.T) {
 	installErrorSurface(root) // the same wiring the binary installs
 
 	checked := 0
-	walk(root, func(c *cobra.Command) {
+	walkCommands(root, func(c *cobra.Command) {
 		marked := requiredFlags(c) // cobra's own required-flagging, as the surface reads it
 		if len(marked) == 0 {
 			return

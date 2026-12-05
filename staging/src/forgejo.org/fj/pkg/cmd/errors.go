@@ -135,6 +135,28 @@ func installErrorSurface(root *cobra.Command) func() error {
 	})
 	root.SetUsageTemplate(usageTemplate)
 
+	// Cobra's argument validators (ExactArgs, MinimumNArgs, …) return plain
+	// errors, so "accepts 2 arg(s), received 0" reached printError untyped and
+	// printed no usage — while every other usage error did. Wrapping each
+	// command's OWN validator types it with that command, keeping the validator
+	// cobra chose. Only commands that declare one are wrapped: cobra reaches for
+	// legacyArgs / ArbitraryArgs when Args is nil, and that path carries the
+	// root's "unknown command" behaviour and the bare-group help, neither of
+	// which this may change. Cobra reads c.Args again at run time and calls it
+	// with the executed command, so the wrapper's inner call gets the same pair.
+	walkCommands(root, func(c *cobra.Command) {
+		inner := c.Args
+		if inner == nil {
+			return
+		}
+		c.Args = func(cmd *cobra.Command, args []string) error {
+			if err := inner(cmd, args); err != nil {
+				return &flagErr{cmd: cmd, cause: err}
+			}
+			return nil
+		}
+	})
+
 	// cobra only rejects a stray argument on the ROOT (legacyArgs); below it a
 	// mistyped subcommand falls into flag.ErrHelp, and ExecuteC always renders
 	// help for that — on stdout, exit 0. The help renderer is therefore the one
@@ -170,6 +192,15 @@ func ExecuteRoot(root *cobra.Command) int {
 	}
 	printError(os.Stderr, cmd, err)
 	return 1
+}
+
+// walkCommands visits every command in the tree. Cobra exposes no traversal of
+// its own, and the surface must reach each command to wire it identically.
+func walkCommands(c *cobra.Command, fn func(*cobra.Command)) {
+	fn(c)
+	for _, sub := range c.Commands() {
+		walkCommands(sub, fn)
+	}
 }
 
 // straySubcommand reports a leftover positional on a command that cannot be
