@@ -3878,9 +3878,9 @@ func (s *RepoService) RepoGetRawFile(ctx context.Context, owner string, repo str
 
 	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
 
-	var result []byte
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
-	return result, &Response{Response: resp}, nil
+	rawBody, err := io.ReadAll(resp.Body)
+	if err != nil { return nil, nil, fmt.Errorf("read: %w", err) }
+	return rawBody, &Response{Response: resp}, nil
 }
 
 // RepoGetRawFileOrLFS — Get a file or it's LFS object from a repository
@@ -3899,9 +3899,9 @@ func (s *RepoService) RepoGetRawFileOrLFS(ctx context.Context, owner string, rep
 
 	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
 
-	var result []byte
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
-	return result, &Response{Response: resp}, nil
+	rawBody, err := io.ReadAll(resp.Body)
+	if err != nil { return nil, nil, fmt.Errorf("read: %w", err) }
+	return rawBody, &Response{Response: resp}, nil
 }
 
 // RepoGetRelease — Get a release
