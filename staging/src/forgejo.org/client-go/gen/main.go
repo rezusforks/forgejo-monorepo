@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"go/format"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -43,9 +44,10 @@ type Resp struct {
 type Param struct {
 	Name   string  `json:"name"`
 	In     string  `json:"in"`
-	Type   string  `json:"type"`
-	Format string  `json:"format"`
-	Schema *Schema `json:"schema"`
+	Type     string  `json:"type"`
+	Format   string  `json:"format"`
+	Schema   *Schema `json:"schema"`
+	Required bool    `json:"required"`
 }
 type Schema struct {
 	Type     string            `json:"type"`
@@ -55,6 +57,7 @@ type Schema struct {
 	Props    map[string]Schema `json:"properties"`
 	Addl     *Schema           `json:"additionalProperties"`
 	Required []string          `json:"required"`
+	Enum     []json.RawMessage `json:"enum"`
 }
 
 func main() {
@@ -350,14 +353,18 @@ func genMethod(svc string, m MD, spec *SwaggerSpec) string {
 	}
 
 	if m.HasRet && m.RetTy != "" {
-		if strings.HasPrefix(m.RetTy, "[]") {
-			b.WriteString(fmt.Sprintf("\tvar result %s\n", rt))
-			b.WriteString(fmt.Sprintf("\tif err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return %snil, fmt.Errorf(\"decode: %%w\", err) }\n", rp()))
-			b.WriteString("\treturn result, &Response{Response: resp}, nil\n")
-		} else if m.RetTy == "string" || m.RetTy == "[]byte" {
+		// "[]byte" is a byte string, not a slice of results: it must be read
+		// raw — a JSON decode of file content fails on the first non-JSON
+		// byte (the raw-file commands were broken until the generated parity
+		// tests exercised them against a real file).
+		if m.RetTy == "string" || m.RetTy == "[]byte" {
 			b.WriteString("\trawBody, err := io.ReadAll(resp.Body)\n")
 			b.WriteString(fmt.Sprintf("\tif err != nil { return %snil, fmt.Errorf(\"read: %%w\", err) }\n", rp()))
 			if m.RetTy == "string" { b.WriteString("\treturn string(rawBody), &Response{Response: resp}, nil\n") } else { b.WriteString("\treturn rawBody, &Response{Response: resp}, nil\n") }
+		} else if strings.HasPrefix(m.RetTy, "[]") {
+			b.WriteString(fmt.Sprintf("\tvar result %s\n", rt))
+			b.WriteString(fmt.Sprintf("\tif err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return %snil, fmt.Errorf(\"decode: %%w\", err) }\n", rp()))
+			b.WriteString("\treturn result, &Response{Response: resp}, nil\n")
 	} else if isPrimitive(m.RetTy) {
 			// primitive non-string: decode into the value directly, return without pointer
 			b.WriteString(fmt.Sprintf("\tvar result %s\n", m.RetTy))
@@ -412,7 +419,7 @@ func cc(s string) string { p := pc(s); if len(p) > 0 { return strings.ToLower(p[
 func tc(s string) string { if len(s) > 0 { return strings.ToUpper(s[:1]) + strings.ToLower(s[1:]) }; return s }
 func eq(s string) string { return strings.ReplaceAll(s, `"`, `\"`) }
 func last(ref string) string { ps := strings.Split(ref, "/"); return ps[len(ps)-1] }
-func sortedKeys(m map[string]Schema) []string { ks := make([]string, 0, len(m)); for k := range m { ks = append(ks, k) }; sort.Strings(ks); return ks }
+func sortedKeys[V any](m map[string]V) []string { ks := make([]string, 0, len(m)); for k := range m { ks = append(ks, k) }; sort.Strings(ks); return ks }
 func isAlpha(r rune) bool { return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') }
 
 var kws = map[string]bool{"type":true,"range":true,"func":true,"map":true,"chan":true,"interface":true,"struct":true,"go":true,"select":true,"case":true,"default":true,"for":true,"break":true,"continue":true,"if":true,"else":true,"return":true,"switch":true,"var":true,"const":true,"import":true,"package":true,"defer":true,"goto":true,"fallthrough":true}
@@ -845,144 +852,536 @@ func sanitizeVar(s string) string {
 
 // ---------- INTEGRATION TEST GENERATION ----------
 //
-// Generates one Go test function per SDK method. Each test builds the fj
-// binary, invokes the corresponding `fj api <service> <method>` command with
-// test-fixture arguments, and verifies the output is valid JSON (for reads) or
-// an acceptable HTTP error (for writes that hit non-existent resources).
+// One test per SDK method — planned as data, rendered as one apiCase literal
+// per operation into zz_generated_integration_test.go. The harness
+// (fj/tests/integration/api_case_test.go) runs each case twice against a live
+// Forgejo: the generated `fj api <service> <cmd>` and a raw HTTP request built
+// from the SAME literal (method, path values, query, body). It asserts the
+// CLI is a transparent pipe — identical status, valid JSON of the same
+// top-level kind on 2xx, never a client-side error (flag typing, URL
+// building, decoding). That is strict without predicting what the server
+// answers, and it is what makes every operation testable.
 //
-// Path params are mapped to shared test fixtures:
-//   owner/username/org → testUser() (root)
-//   repo               → shared test repo created in TestMain
-//   index/id           → "1" (may 404, which proves the command works)
-// Body params are skipped — lifecycle tests cover representative CRUD flows.
+// Path values come from the fixture graph (fj/tests/integration/
+// fixtures_test.go): the rule table below maps each path param — keyed by the
+// static segment before it, plus a path substring where the same (segment,
+// param) pair names different entities — to a field of the fixture set and
+// the entity the seed must create. An operation whose path params are ALL
+// mapped is "seeded": its success path must be reachable, so a seeded GET
+// must answer 200 (fixture rot or an API change fails loudly instead of
+// degrading every case to "404 == 404"). Unmapped params leave the op on the
+// parity tier: whatever the server answers, both sides must agree.
+//
+// Mutating methods (POST/PUT/PATCH/DELETE) get a fresh fixture clone per side
+// so raw and CLI start from identical state — a merge, a delete or a create
+// answers the same twice. Synthesized string placeholders ("fj-test") are made
+// unique per side by the harness so a create never collides with its twin.
+//
+// Body params are synthesized from the schema's REQUIRED properties only
+// (typed placeholders, first enum value, nested object refs recursed). The
+// goal is a well-formed request that reaches the handler, not a valid payload:
+// a 422 both sides agree on is a pass; a 422 only one side sees is a bug.
+// Query params are sent only when the spec marks them required.
 
-// testFixtureValue returns the Go expression for a path param's test value.
-// Returns (value, isString) — if isString, the value is a function call
-// (testUser()); otherwise it's a literal string.
-func testFixtureValue(paramName string) string {
-	switch strings.ToLower(paramName) {
-	case "owner", "username", "org":
-		return "testUser()"
-	case "repo", "repo_name":
-		return "testRepo"
-	default:
-		// Numeric params (index, id, etc.) — use "1", accept 404
-		return `"1"`
-	}
+// fxRule maps one path param to a fixture field. Rules are matched in order;
+// the first rule whose parent segment, param name and (optional) path
+// substring match wins — put the more specific (where-bearing) rule first.
+// parent is the static path segment immediately before {param}, or "{}" when
+// that segment is itself a parameter.
+type fxRule struct {
+	parent, param string
+	field         string // fixtureSet field (fj/tests/integration/fixtures_test.go)
+	need          string // fxNeeds constant the seed must create ("" = constant field)
+	where         string // path must contain this substring (disambiguation)
 }
 
-// needsTestRepo returns true if any path param references a repo.
-func needsTestRepo(methods []MD) bool {
-	for _, m := range methods {
-		for _, p := range m.Params {
-			if p.In == "path" && (strings.Contains(strings.ToLower(p.Name), "repo")) {
-				return true
+var fxRules = []fxRule{
+	// ── namespaces ──────────────────────────────────────────────────────
+	{"repos", "owner", "Owner", "", ""},
+	{"repos", "template_owner", "Owner", "", ""},
+	{"unadopted", "owner", "Owner", "", ""},
+	{"starred", "owner", "Owner", "fxStarring", ""},
+	{"repos", "repo", "OrgRepo", "fxOrgRepo", "/orgs/"},
+	{"{}", "repo", "OrgRepo", "fxOrgRepo", "/teams/"},
+	{"{}", "repo", "Repo", "fxStarring", "/starred/"},
+	// every /repos/{owner}/{repo}/… path: the segment before {repo} is {owner}
+	{"{}", "repo", "Repo", "fxRepo", ""},
+	{"{}", "template_repo", "Repo", "fxRepo", "/generate"},
+	{"repos", "org", "Org", "fxOrg", "/teams/"},
+	{"orgs", "org", "Org", "fxOrg", ""},
+	{"org", "org", "Org", "fxOrg", ""},
+	{"users", "username", "User", "fxUser", ""},
+	{"block", "username", "User", "fxUser", ""},
+	{"unblock", "username", "User", "fxUser", ""},
+	{"repositories", "id", "RepoID", "fxRepo", ""},
+
+	// ── repo-scoped entities ────────────────────────────────────────────
+	{"issues", "index", "IssueIndex", "fxIssue", ""},
+	{"pulls", "index", "PullIndex", "fxPull", ""},
+	{"index", "index", "RunIndex", "fxWorkflow", "/actions/runs/index/"},
+	{"comments", "id", "ReviewCommentID", "fxReviewComment", "/pulls/"},
+	{"times", "id", "TimeID", "fxTime", ""},
+	{"comments", "comment", "ReviewCommentID", "fxReviewComment", ""},
+	// /issues/{index}/times/{id} also contains /issues/ — the time rule comes first.
+	{"{}", "id", "CommentID", "fxComment", "/issues/"},
+	{"comments", "id", "CommentID", "fxComment", ""},
+	{"reviews", "id", "ReviewID", "fxReview", ""},
+	{"assets", "attachment_id", "IssueAssetID", "fxIssueAsset", "/issues/{index}/assets/"},
+	{"assets", "attachment_id", "CommentAssetID", "fxCommentAsset", "/comments/{id}/assets/"},
+	{"assets", "attachment_id", "AssetID", "fxAsset", "/releases/{id}/assets/"},
+	{"releases", "id", "ReleaseID", "fxRelease", ""},
+	{"runs", "run_id", "RunID", "fxWorkflow", ""},
+	{"jobs", "job_id", "JobID", "fxWorkflow", ""},
+	{"workflows", "workflowfilename", "WorkflowFile", "fxWorkflow", ""},
+	{"labels", "id", "OrgLabelID", "fxOrgLabel", "/orgs/"},
+	{"labels", "id", "LabelID", "fxLabel", ""},
+	{"labels", "identifier", "LabelID", "fxLabel", "/issues/"},
+	{"milestones", "id", "MilestoneID", "fxMilestone", ""},
+	{"hooks", "id", "OrgHookID", "fxOrgHook", "/orgs/"},
+	{"hooks", "id", "AdminHookID", "fxAdminHook", "/admin/"},
+	{"hooks", "id", "UserHookID", "fxSelfHook", "/user/"},
+	{"hooks", "id", "HookID", "fxHook", ""},
+	{"keys", "id", "DeployKeyID", "fxDeployKey", "/repos/"},
+	{"keys", "id", "UserSSHKeyID", "fxUserKey", "/admin/"},
+	{"keys", "id", "SSHKeyID", "fxSelfKey", "/user/"},
+	{"teams", "id", "TeamID", "fxTeamRepo", "/teams/{id}/repos/"},
+	{"teams", "id", "TeamID", "fxTeam", ""},
+	{"variables", "variablename", "OrgVariable", "fxOrgVariable", "/orgs/"},
+	{"variables", "variablename", "UserVariable", "fxSelfVariable", "/user/"},
+	{"variables", "variablename", "Variable", "fxVariable", ""},
+	{"secrets", "secretname", "OrgSecret", "fxOrgSecret", "/orgs/"},
+	{"secrets", "secretname", "UserSecret", "fxSelfSecret", "/user/"},
+	{"secrets", "secretname", "Secret", "fxSecret", ""},
+	{"collaborators", "collaborator", "Member", "fxCollab", ""},
+	{"members", "username", "Member", "fxMember", ""},
+	{"public_members", "username", "Member", "fxMember", ""},
+	{"following", "username", "Member", "fxFollowing", "/user/"},
+	{"following", "username", "Member", "", ""},
+	{"following", "target", "Member", "", ""},
+	{"subscriptions", "user", "Member", "", ""},
+	{"times", "user", "Owner", "", ""},
+	{"contents", "filepath", "Filepath", "", ""},
+	{"editorconfig", "filepath", "EditorConfigPath", "", ""},
+	{"media", "filepath", "Filepath", "", ""},
+	{"raw", "filepath", "Filepath", "", ""},
+	{"tags", "tag", "Tag", "fxRelease", ""},
+	{"tag_protections", "id", "TagProtID", "fxTagProtection", ""},
+	{"branch_protections", "name", "BPRule", "fxBranchProtection", ""},
+	{"branches", "branch", "Branch", "", ""},
+	{"sync_fork", "branch", "Branch", "", ""},
+	{"commits", "sha", "SHA", "", ""},
+	{"statuses", "sha", "SHA", "fxStatus", ""},
+	{"notes", "sha", "SHA", "fxNote", ""},
+	{"trees", "sha", "SHA", "", ""},
+	{"blobs", "sha", "BlobSHA", "fxBlob", ""},
+	{"oauth2", "id", "OAuthAppID", "fxSelfOAuth", ""},
+	{"page", "pageName", "WikiPage", "fxWiki", ""},
+	{"revisions", "pageName", "WikiPage", "fxWiki", ""},
+	{"topics", "topic", "Topic", "fxTopic", ""},
+	{"pin", "position", "Position", "", ""},
+	{"archive", "archive", "Archive", "", ""},
+	{"compare", "basehead", "BaseHead", "fxPull", ""},
+	{"refs", "ref", "RefPath", "", ""},
+	{"commits", "ref", "Branch", "", ""},
+	{"pulls", "base", "Branch", "", ""},
+	{"{}", "head", "PRBranch", "fxPull", "/pulls/"},
+	{"pulls", "diffType", "DiffType", "", ""},
+	{"commits", "diffType", "DiffType", "", ""},
+	{"licenses", "name", "License", "", ""},
+}
+
+// fxNeed constants — mirrored by the harness (fixtures_test.go). The generated
+// literal spells them as Go identifiers, so a name that drifts fails the build.
+var fxNeedNames = []string{
+	"fxRepo", "fxIssue", "fxComment", "fxIssueAsset", "fxCommentAsset", "fxTime",
+	"fxLabel", "fxMilestone", "fxPull", "fxReview", "fxReviewComment", "fxRelease",
+	"fxAsset", "fxStatus", "fxHook", "fxVariable", "fxSecret", "fxTopic", "fxWiki",
+	"fxBranchProtection", "fxTagProtection", "fxWorkflow", "fxDeployKey",
+	"fxNote", "fxBlob", "fxOrg", "fxOrgRepo", "fxTeam", "fxTeamRepo", "fxOrgHook",
+	"fxOrgLabel", "fxOrgVariable", "fxOrgSecret", "fxMember", "fxCollab", "fxFollowing", "fxStarring", "fxUser",
+	"fxUserKey", "fxSelfKey", "fxSelfOAuth", "fxSelfHook", "fxSelfVariable",
+	"fxSelfSecret", "fxAdminHook",
+}
+
+// apiExpectStatus is the status a seeded operation must answer when its
+// contract is not the default (GET 200 / write below 500). Each entry is a
+// server behavior that is deterministic for any instance — the API's design
+// or a server bug tracked upstream — and the parity check still runs on top.
+var apiExpectStatus = map[string]int{
+	// Membership/follow/star checks answer 204 when yes, 404 when no — the
+	// fixture's answer for each is deterministic:
+	"orgIsMember":           204, // the secondary user is in the org's team
+	"repoCheckCollaborator": 204, // …and a collaborator of the repo
+	"userCurrentCheckFollowing": 204, // root follows the secondary user
+	"userCurrentCheckStarring": 204, // …and stars the fixture repo
+	"orgIsPublicMember":     404, // publicizing needs the org owner, not the site admin
+	"userCheckFollowing":    404, // following as the disposable user needs its own credentials
+	"repoPullRequestIsMerged": 404, // the fixture PR is open (204 once merged)
+	"repoGetCommitPullRequest": 404, // looked up by MERGED commit: an open PR never matches
+	"repoListTeams":         405, // the fixture repo is user-owned, not an org's
+	"repoGetActionJobLogs":  404, // no runner: the job never produced a log
+	// /actions/run is reserved for the automatic actions token; a personal
+	// access token is rejected by design.
+	"getActionsRun":         403,
+	// not a fork: the fixture repo cannot be synced.
+	"repoSyncForkBranchInfo": 400, "repoSyncForkDefaultInfo": 400,
+	// the spec-required `shas` query takes a comma list of blob shas; a
+	// placeholder is rejected before the fixture matters.
+	"GetBlobs": 400,
+	// Server bugs — a 500 where a 4xx belongs. The expectation makes the
+	// finding visible and its upstream fix loud.
+	"orgCreateTeam":                500, // CreateTeamOption without units
+	"issueCreateIssueAttachment":   500, // a non-multipart body
+	"issueCreateIssueCommentAttachment": 500,
+	"repoApplyDiffPatch":           500, // git apply on an empty patch list
+}
+
+// apiReachOnly lists operations with no path params whose success depends on
+// instance configuration rather than on any fixture. They keep the full
+// parity check but are exempt from the success-path assertion: "404 because
+// federation is off" is the CI container's config, not the CLI.
+var apiReachOnly = map[string]bool{
+	"activitypubInstanceActor":     true, // federation disabled
+	"activitypubInstanceActorInbox": true,
+	"activitypubInstanceActorOutbox": true,
+	"getNodeInfo":                  true, // not served under /api/v1
+	"getSSHSigningKey":             true, // no signing key configured
+	"repoListGitHooks":             true, // git hooks disabled for the API
+	"repoListFlags":                true, // [repository] ENABLE_FLAGS off
+}
+
+// quotaRoutesAreConfigGated: every /quota route is registered only when
+// [quota] ENABLED is set (routers/api/v1/api.go), which the CI image is not.
+func reachOnly(path, opID string) bool {
+	return apiReachOnly[opID] || strings.Contains(path, "/quota")
+}
+
+// apiCase is the plan for one operation — the single source both sides of the
+// parity check are built from. It mirrors the harness's apiCase type; the
+// generator validates every field name and need against the lists above.
+type apiCase struct {
+	OpID, Method, Path string
+	Svc, Cmd           string   // `fj api <svc> <cmd>`
+	PathArgs           [][4]string // (path param, flag, fixture field | "", literal | "") in spec order: a mapped param names a fixtureSet field; an unmapped one carries a typed placeholder so the command still runs (reach tier)
+	Query              [][2]string // (flag, value) — required query params only
+	Body, BodyFlag     string      // synthesized JSON + the flag carrying it ("" = none)
+	BodyType           string      // SDK option type (wire-body round trip)
+	Needs              string      // Go expression of type fxNeeds
+	Mutating, Seeded   bool
+	ReachOnly          bool // no path params, success depends on instance config
+	Expect             int
+}
+
+// pathParent returns the rule-table parent key of a path param: the static
+// segment before it, or "{}" when that segment is itself a parameter. A
+// segment may carry two params ("/git/commits/{sha}.{diffType}") — the
+// first param's parent is the static segment, the second's is that segment's
+// own static prefix.
+func pathParent(path, param string) string {
+	segs := strings.Split(path, "/")
+	for i, s := range segs {
+		if strings.Contains(s, "{"+param+"}") {
+			if i == 0 {
+				return ""
 			}
+			prev := segs[i-1]
+			if strings.HasPrefix(prev, "{") {
+				return "{}"
+			}
+			return prev
 		}
 	}
-	return false
+	return ""
 }
 
-func genIntegrationTests(spec *SwaggerSpec) string {
+// fxRuleFor resolves a path param to its fixture rule.
+func fxRuleFor(path, param string) (fxRule, bool) {
+	parent := pathParent(path, param)
+	for _, r := range fxRules {
+		if r.parent == parent && r.param == param && (r.where == "" || strings.Contains(path, r.where)) {
+			return r, true
+		}
+	}
+	return fxRule{}, false
+}
+
+func mutating(method string) bool { return method != "GET" }
+
+func planAPICase(svc string, m MD, spec *SwaggerSpec) apiCase {
+	c := apiCase{OpID: m.OpID, Method: m.Method, Path: m.Path, Svc: svc, Cmd: cmdNameFor(svc, m.OpID), Seeded: true}
+	needs := map[string]bool{}
+	for _, p := range m.Params {
+		switch p.In {
+		case "path":
+			if r, ok := fxRuleFor(m.Path, p.Name); ok {
+				c.PathArgs = append(c.PathArgs, [4]string{p.Name, "--" + dashCase(p.Name), r.field, ""})
+				if r.need != "" {
+					needs[r.need] = true
+				}
+				continue
+			}
+			c.Seeded = false
+			c.PathArgs = append(c.PathArgs, [4]string{p.Name, "--" + dashCase(p.Name), "", pathPlaceholder(p)})
+		case "query":
+			if p.Required {
+				c.Query = append(c.Query, [2]string{"--" + dashCase(p.Name), queryPlaceholder(p)})
+			}
+		case "body":
+			c.BodyFlag = "--" + dashCase(p.Name)
+			c.Body, c.BodyType = synthBody(p, spec)
+		}
+	}
+	names := make([]string, 0, len(needs))
+	for n := range needs {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	c.Needs = strings.Join(names, "|")
+	c.Mutating = mutating(m.Method)
+	c.ReachOnly = reachOnly(m.Path, m.OpID)
+	c.Expect = apiExpectStatus[m.OpID]
+	return c
+}
+
+// planIntegrationTests returns one case per SDK method, in service then
+// operationId order — the same order the command tree is generated in.
+func planIntegrationTests(spec *SwaggerSpec) []apiCase {
 	services := groupByService(spec)
-
-	var b strings.Builder
-	b.WriteString("// Code generated by api/gen; DO NOT EDIT.\n\n")
-	b.WriteString("package integration\n\n")
-	b.WriteString("import (\n")
-	b.WriteString("\t\"bytes\"\n")
-	b.WriteString("\t\"encoding/json\"\n")
-	b.WriteString("\t\"strings\"\n")
-	b.WriteString("\t\"testing\"\n")
-	b.WriteString(")\n\n")
-
-	b.WriteString("// testRepo is the name of a shared repo created by setupTestRepo for\n")
-	b.WriteString("// repo-scoped commands. Created once per test run, cleaned up at exit.\n")
-	b.WriteString("var testRepo string\n\n")
-
-	// Sort services for deterministic output
 	svcNames := make([]string, 0, len(services))
 	for svc := range services {
 		svcNames = append(svcNames, svc)
 	}
 	sort.Strings(svcNames)
-
-	totalMethods := 0
+	var cases []apiCase
 	for _, svc := range svcNames {
 		methods := services[svc]
 		sort.Slice(methods, func(i, j int) bool { return methods[i].OpID < methods[j].OpID })
-
-		b.WriteString(fmt.Sprintf("// TestGenerated_%s tests all %d auto-generated %s commands.\n", pc(svc), len(methods), svc))
-		b.WriteString(fmt.Sprintf("func TestGenerated_%s(t *testing.T) {\n", pc(svc)))
-		b.WriteString("\tskipIfNoInstance(t)\n")
-		b.WriteString("\tbinary := buildFjBinary(t)\n")
-
 		for _, m := range methods {
-			totalMethods++
-			cmdName := cmdNameFor(svc, m.OpID)
-			testName := m.OpID
+			cases = append(cases, planAPICase(svc, m, spec))
+		}
+	}
+	return cases
+}
 
-			// Build the flag arguments from path/query params (skip body params)
-			var flagsBuilder strings.Builder
-			for _, p := range m.Params {
-				if p.In == "body" {
-					continue
-				}
-				if p.In == "path" || p.In == "query" {
-					flagName := dashCase(p.Name)
-					val := testFixtureValue(p.Name)
-					flagsBuilder.WriteString(fmt.Sprintf("\t\t\t\"--%s\", %s,\n", flagName, val))
-				}
+// validateAPICases fails generation loudly on a rule that names an unknown
+// fixture need (an unknown fixture FIELD fails the build instead: the
+// rendered file references every field on fixtureSet).
+func validateAPICases(cases []apiCase) {
+	known := map[string]bool{}
+	for _, n := range fxNeedNames {
+		known[n] = true
+	}
+	for _, c := range cases {
+		if c.Needs == "" {
+			continue
+		}
+		for _, n := range strings.Split(c.Needs, "|") {
+			if !known[n] {
+				fmt.Fprintf(os.Stderr, "gen: %s: rule names unknown fixture need %q\n", c.OpID, n)
+				os.Exit(1)
 			}
+		}
+		if e, ok := apiExpectStatus[c.OpID]; ok && (e < 200 || e > 599) {
+			fmt.Fprintf(os.Stderr, "gen: %s: apiExpectStatus %d is not an HTTP status\n", c.OpID, e)
+			os.Exit(1)
+		}
+	}
+}
 
-			isRead := m.Method == "GET"
+// pathPlaceholder is the value an unmapped path param carries: typed so the
+// generated flag parses, never an existing entity — the op stays reachable.
+func pathPlaceholder(p Param) string {
+	if p.Type == "integer" {
+		return "1"
+	}
+	return "fj-test"
+}
 
-			b.WriteString(fmt.Sprintf("\tt.Run(%q, func(t *testing.T) {\n", testName))
-			if flagsBuilder.Len() > 0 {
-				b.WriteString(fmt.Sprintf("\t\targs := []string{\"api\", %q, %q,\n%s\t\t}\n", svc, cmdName, flagsBuilder.String()))
-			} else {
-				b.WriteString(fmt.Sprintf("\t\targs := []string{\"api\", %q, %q}\n", svc, cmdName))
+// queryPlaceholder values the four spec-required query params by type.
+func queryPlaceholder(p Param) string {
+	if p.Type == "integer" {
+		return "1"
+	}
+	return "fj-test"
+}
+
+// synthBody renders a JSON literal for a body param from the REQUIRED
+// properties of its schema (see the section comment), plus the SDK type
+// name so the harness can marshal the exact wire body.
+func synthBody(p Param, spec *SwaggerSpec) (jsonLiteral, goType string) {
+	s := p.Schema
+	if s == nil {
+		return "", ""
+	}
+	if s.Ref != "" {
+		def := last(s.Ref)
+		return synthObject(def, spec, 0), def
+	}
+	switch s.Type {
+	case "string":
+		return `"fj-test"`, ""
+	case "integer", "number":
+		return "1", ""
+	case "boolean":
+		return "false", ""
+	case "array":
+		return "[]", ""
+	}
+	return "{}", ""
+}
+
+func synthObject(def string, spec *SwaggerSpec, depth int) string {
+	d, ok := spec.Defs[def]
+	if !ok || depth > 3 {
+		return "{}"
+	}
+	m := map[string]json.RawMessage{}
+	for _, r := range d.Required {
+		ps, ok := d.Props[r]
+		if !ok {
+			continue
+		}
+		m[r] = json.RawMessage(synthValue(ps, spec, depth+1))
+	}
+	b, err := json.Marshal(m) // map keys are sorted — deterministic output
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
+}
+
+func synthValue(s Schema, spec *SwaggerSpec, depth int) string {
+	if len(s.Enum) > 0 {
+		return string(s.Enum[0])
+	}
+	if s.Ref != "" {
+		if d, ok := spec.Defs[last(s.Ref)]; ok && d.Type == "string" {
+			return `"fj-test"`
+		}
+		return synthObject(last(s.Ref), spec, depth)
+	}
+	switch s.Type {
+	case "string":
+		switch s.Format {
+		case "date-time":
+			return `"2026-01-01T00:00:00Z"`
+		case "uri", "url":
+			return `"https://example.com/fj-test"`
+		}
+		return `"fj-test"`
+	case "integer", "number":
+		return "1"
+	case "boolean":
+		return "false"
+	case "array":
+		return "[]"
+	case "object":
+		return "{}"
+	}
+	return "null"
+}
+
+// genIntegrationTests renders the plan: one test function per service, each
+// iterating its slice of the case table, plus the fixture-field and body-type
+// registries the harness resolves at runtime.
+func genIntegrationTests(spec *SwaggerSpec) string {
+	cases := planIntegrationTests(spec)
+	validateAPICases(cases)
+
+	var b strings.Builder
+	b.WriteString("// Code generated by api/gen; DO NOT EDIT.\n\n")
+	b.WriteString("package integration\n\nimport (\n\t\"testing\"\n\n\tforgejo \"forgejo.org/client-go\"\n)\n\n")
+
+	// Compile-time proof that every fixture field the rule table names exists
+	// on fixtureSet — a renamed or removed field fails the build, not the run.
+	fields, bodyTypes := map[string]bool{}, map[string]bool{}
+	for _, c := range cases {
+		for _, a := range c.PathArgs {
+			if a[2] != "" {
+				fields[a[2]] = true
 			}
-			b.WriteString("\t\tout, err := runFj(t, binary, args...)\n")
-			b.WriteString("\t\tif err != nil {\n")
-			if isRead {
-				b.WriteString("\t\t\t// GET: 404/403 means resource doesn't exist — still proves the command works\n")
-				b.WriteString("\t\t\tif isAcceptableError(out) { t.Skip(\"resource not found (command works)\") }\n")
-			} else {
-				b.WriteString("\t\t\t// Write commands: accept any HTTP error (404/403/409/422)\n")
-				b.WriteString("\t\t\tif isAcceptableError(out) { t.Skip(\"endpoint exists, write skipped (no body)\") }\n")
-			}
-			b.WriteString("\t\t\tt.Errorf(\"%v\\n%s\", err, out)\n")
-			b.WriteString("\t\t\treturn\n")
-			b.WriteString("\t\t}\n")
-			if isRead && m.HasRet && m.RetTy != "" {
-				b.WriteString("\t\t// Verify valid JSON output\n")
-			b.WriteString("\t\ttrimmed := bytes.TrimSpace([]byte(out))\n")
-			b.WriteString("\t\tif len(trimmed) > 0 {\n")
-			b.WriteString("\t\t\tvar v interface{}\n")
-			b.WriteString("\t\t\tif e := json.Unmarshal(trimmed, &v); e != nil {\n")
-			b.WriteString("\t\t\t\tt.Errorf(\"invalid JSON: %v\\n%s\", e, string(trimmed[:min(len(trimmed),200)]))\n")
-			b.WriteString("\t\t\t}\n")
-			b.WriteString("\t\t}\n")
-			}
-			b.WriteString("\t})\n")
+		}
+		if c.BodyType != "" {
+			bodyTypes[c.BodyType] = true
+		}
+	}
+	names := sortedKeys(fields)
+	b.WriteString("// _fxFields pins the fixtureSet members the generated cases resolve by\n// name at runtime — a removed or renamed field fails the build, and the\n// harness audits the key set against the struct (no dead fixture fields).\nvar _fxFields = map[string]any{\n")
+	for _, n := range names {
+		fmt.Fprintf(&b, "\t%q: fixtureSet{}.%s,\n", n, n)
+	}
+	b.WriteString("}\n\n")
+	names = sortedKeys(bodyTypes)
+	b.WriteString("// apiBodyTypes lets the harness marshal a synthesized body through the SDK\n// option type, so the raw side sends the exact bytes the CLI side sends.\nvar apiBodyTypes = map[string]any{\n")
+	for _, n := range names {
+		fmt.Fprintf(&b, "\t%q: forgejo.%s{},\n", n, n)
+	}
+	b.WriteString("}\n\n")
+
+	bySvc := map[string][]apiCase{}
+	for _, c := range cases {
+		bySvc[c.Svc] = append(bySvc[c.Svc], c)
+	}
+	for _, svc := range sortedKeys(bySvc) {
+		fmt.Fprintf(&b, "// TestGenerated_%s runs every generated `%s` command next to a raw\n// HTTP request built from the same case (see runAPICase).\n", pc(svc), svc)
+		fmt.Fprintf(&b, "func TestGenerated_%s(t *testing.T) {\n\tskipIfNoInstance(t)\n\tbinary := buildFjBinary(t)\n\tfor _, c := range apiCases_%s {\n\t\tt.Run(c.OpID, func(t *testing.T) { runAPICase(t, binary, c) })\n\t}\n}\n\n", pc(svc), svc)
+		fmt.Fprintf(&b, "var apiCases_%s = []apiCase{\n", svc)
+		for _, c := range bySvc[svc] {
+			b.WriteString(renderAPICase(c))
 		}
 		b.WriteString("}\n\n")
 	}
+	// Canonical formatting: the output is gofmt-clean by construction, so the
+	// committed file never depends on who ran the generator.
+	src, err := format.Source([]byte(b.String()))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "gen: generated integration tests do not parse: %v\n", err)
+		os.Exit(1)
+	}
+	return string(src)
+}
 
-	// Add the setup helper
-	b.WriteString("// setupTestRepo creates a shared test repo for repo-scoped commands.\n")
-	b.WriteString("// Call from TestMain or the first test that needs it.\n")
-	b.WriteString("func setupTestRepo(t *testing.T) {\n")
-	b.WriteString("\tt.Helper()\n")
-	b.WriteString("\tif testRepo != \"\" { return }\n")
-	b.WriteString("\ttestRepo = uniqueRepoName(\"gen\")\n")
-	b.WriteString("\tcreateTestRepo(t, testRepo)\n")
-	b.WriteString("}\n\n")
-
-	_ = totalMethods
+// renderAPICase emits one apiCase literal (one source line, the fields the
+// harness reads — nothing derived is left to be recomputed on either side).
+func renderAPICase(c apiCase) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "\t{OpID: %q, Method: %q, Path: %q, Cmd: []string{%q, %q}", c.OpID, c.Method, c.Path, c.Svc, c.Cmd)
+	if len(c.PathArgs) > 0 {
+		b.WriteString(", PathArgs: [][4]string{")
+		for _, a := range c.PathArgs {
+			fmt.Fprintf(&b, "{%q, %q, %q, %q}, ", a[0], a[1], a[2], a[3])
+		}
+		b.WriteString("}")
+	}
+	if len(c.Query) > 0 {
+		b.WriteString(", Query: [][2]string{")
+		for _, q := range c.Query {
+			fmt.Fprintf(&b, "{%q, %q}, ", q[0], q[1])
+		}
+		b.WriteString("}")
+	}
+	if c.Body != "" {
+		fmt.Fprintf(&b, ", Body: %q, BodyFlag: %q, BodyType: %q", c.Body, c.BodyFlag, c.BodyType)
+	}
+	if c.Needs != "" {
+		fmt.Fprintf(&b, ", Needs: %s", c.Needs)
+	}
+	if c.Mutating {
+		b.WriteString(", Mutating: true")
+	}
+	if c.Seeded {
+		b.WriteString(", Seeded: true")
+	}
+	if c.ReachOnly {
+		b.WriteString(", ReachOnly: true")
+	}
+	if c.Expect != 0 {
+		fmt.Fprintf(&b, ", Expect: %d", c.Expect)
+	}
+	b.WriteString("},\n")
 	return b.String()
 }
+
 // ---------- POLISHED COMMANDS (descriptor-driven) ----------
 //
 // The `fj api` tree covers 100% of the API with JSON output. Polished,
