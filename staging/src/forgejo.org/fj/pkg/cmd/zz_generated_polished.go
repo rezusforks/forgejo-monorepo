@@ -103,7 +103,7 @@ func newPolishMilestoneCreateCmd() *cobra.Command {
 		Use:   "create",
 		Short: "Create a new milestone",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if title == "" { return fmt.Errorf("--title is required") }
+			if err := requiredText(cmd, "title", title); err != nil { return err }
 			dueVal, err := parseOptTime(due)
 			if err != nil { return err }
 			c, owner, repo, err := resolveClient(cmd)
@@ -121,6 +121,7 @@ func newPolishMilestoneCreateCmd() *cobra.Command {
 	cmd.Flags().StringVarP(&description, "description", "d", "", "milestone description")
 	cmd.Flags().StringVar(&due, "due", "", "due date (RFC3339)")
 	cmd.Flags().StringVarP(&title, "title", "t", "", "milestone title (required)")
+	_ = cmd.MarkFlagRequired("title")
 	return cmd
 }
 
@@ -259,8 +260,8 @@ func newPolishReviewCommentCmd() *cobra.Command {
 		Short: "Add a code-anchored comment to a pending review",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if body == "" { return fmt.Errorf("--body is required") }
-			if path == "" { return fmt.Errorf("--path is required") }
+			if err := requiredText(cmd, "body", body); err != nil { return err }
+			if err := requiredText(cmd, "path", path); err != nil { return err }
 			index, err := strconv.ParseInt(args[0], 10, 64)
 			if err != nil { return fmt.Errorf("invalid index: %s", args[0]) }
 			id, err := strconv.ParseInt(args[1], 10, 64)
@@ -282,6 +283,8 @@ func newPolishReviewCommentCmd() *cobra.Command {
 	cmd.Flags().Int64Var(&newPosition, "new-position", 0, "line on the new (diff head) side, 0 to omit")
 	cmd.Flags().Int64Var(&oldPosition, "old-position", 0, "line on the old (diff base) side, 0 to omit")
 	cmd.Flags().StringVar(&path, "path", "", "tree path of the commented file")
+	_ = cmd.MarkFlagRequired("body")
+	_ = cmd.MarkFlagRequired("path")
 	return cmd
 }
 
@@ -322,7 +325,7 @@ func newPolishReviewSubmitCmd() *cobra.Command {
 		Short: "Submit a pending review with a verdict",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if event == "" { return fmt.Errorf("--event is required") }
+			if err := requiredText(cmd, "event", event); err != nil { return err }
 			var eventP *forgejo.ReviewStateType
 			if event != "" { conv := forgejo.ReviewStateType(event); eventP = &conv }
 			index, err := strconv.ParseInt(args[0], 10, 64)
@@ -342,6 +345,7 @@ func newPolishReviewSubmitCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&body, "body", "", "review summary comment")
 	cmd.Flags().StringVar(&event, "event", "", "review verdict: APPROVED, REQUEST_CHANGES, or COMMENT")
+	_ = cmd.MarkFlagRequired("event")
 	return cmd
 }
 
@@ -353,7 +357,7 @@ func newPolishReviewReplyCmd() *cobra.Command {
 		Short: "Reply to a review comment thread",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if body == "" { return fmt.Errorf("--body is required") }
+			if err := requiredText(cmd, "body", body); err != nil { return err }
 			index, err := strconv.ParseInt(args[0], 10, 64)
 			if err != nil { return fmt.Errorf("invalid index: %s", args[0]) }
 			id, err := strconv.ParseInt(args[1], 10, 64)
@@ -369,6 +373,7 @@ func newPolishReviewReplyCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&body, "body", "", "reply text")
+	_ = cmd.MarkFlagRequired("body")
 	return cmd
 }
 
@@ -551,7 +556,7 @@ func newPolishIssueCreateCmd() *cobra.Command {
 		Use:   "create",
 		Short: "Create a new issue",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if title == "" { return fmt.Errorf("--title is required") }
+			if err := requiredText(cmd, "title", title); err != nil { return err }
 			c, owner, repo, err := resolveClient(cmd)
 			if err != nil { return err }
 			res, _, err := c.Repo.IssueCreateIssue(context.Background(), owner, repo, &forgejo.CreateIssueOption{
@@ -565,6 +570,7 @@ func newPolishIssueCreateCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVarP(&body, "body", "b", "", "issue body")
 	cmd.Flags().StringVarP(&title, "title", "t", "", "issue title (required)")
+	_ = cmd.MarkFlagRequired("title")
 	return cmd
 }
 
@@ -576,7 +582,7 @@ func newPolishIssueCommentCmd() *cobra.Command {
 		Short: "Comment on an issue",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if body == "" { return fmt.Errorf("--body is required") }
+			if err := requiredText(cmd, "body", body); err != nil { return err }
 			index, err := strconv.ParseInt(args[0], 10, 64)
 			if err != nil { return fmt.Errorf("invalid index: %s", args[0]) }
 			c, owner, repo, err := resolveClient(cmd)
@@ -590,6 +596,7 @@ func newPolishIssueCommentCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVarP(&body, "body", "b", "", "comment body (required)")
+	_ = cmd.MarkFlagRequired("body")
 	return cmd
 }
 
@@ -874,7 +881,7 @@ func newPolishOrgCreateCmd() *cobra.Command {
 		Use:   "create",
 		Short: "Create an organization",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if username == "" { return fmt.Errorf("--username is required") }
+			if err := requiredText(cmd, "username", username); err != nil { return err }
 			host, _ := cmd.Flags().GetString("host")
 			c, err := resolveHostClient(cmd, host)
 			if err != nil { return err }
@@ -897,6 +904,7 @@ func newPolishOrgCreateCmd() *cobra.Command {
 	cmd.Flags().StringVar(&username, "username", "", "organization name (required, unique)")
 	cmd.Flags().StringVar(&visibility, "visibility", "", "public (default), limited or private")
 	cmd.Flags().StringVar(&website, "website", "", "website URL")
+	_ = cmd.MarkFlagRequired("username")
 	return cmd
 }
 
@@ -990,8 +998,8 @@ func newPolishPrCreateCmd() *cobra.Command {
 		Use:   "create",
 		Short: "Create a pull request",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if head == "" { return fmt.Errorf("--head is required") }
-			if title == "" { return fmt.Errorf("--title is required") }
+			if err := requiredText(cmd, "head", head); err != nil { return err }
+			if err := requiredText(cmd, "title", title); err != nil { return err }
 			c, owner, repo, err := resolveClient(cmd)
 			if err != nil { return err }
 			res, _, err := c.Repo.RepoCreatePullRequest(context.Background(), owner, repo, &forgejo.CreatePullRequestOption{
@@ -1009,6 +1017,8 @@ func newPolishPrCreateCmd() *cobra.Command {
 	cmd.Flags().StringVarP(&body, "body", "b", "", "PR body")
 	cmd.Flags().StringVar(&head, "head", "", "head branch (required)")
 	cmd.Flags().StringVarP(&title, "title", "t", "", "PR title (required)")
+	_ = cmd.MarkFlagRequired("head")
+	_ = cmd.MarkFlagRequired("title")
 	return cmd
 }
 

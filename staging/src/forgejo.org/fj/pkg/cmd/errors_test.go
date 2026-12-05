@@ -319,28 +319,50 @@ func commandListingLine(help, name string) string {
 	return ""
 }
 
-// TestRepoShorthandOnAnotherService: the same proof on a service whose repo
-// param is not the first one (org teams use --org + --repo), so the shorthand
-// is a generator rule, not a lucky fit for `api repo`.
+// TestRepoShorthandOnAnotherService: the same proof on a command outside
+// `api repo`, so -r is a generator rule and not a lucky fit for one service.
+// `api misc org-list-team-repo` is the awkward case: GET /teams/{id}/repos/
+// {org}/{repo} — the repo param is last, --org is a separate required flag,
+// and a mistake here would put the whole "tibrez/rhesadox" into the repo slot.
 func TestRepoShorthandOnAnotherService(t *testing.T) {
 	var got string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = r.URL.Path
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[]`))
+		_, _ = w.Write([]byte(`{"id":1,"name":"rhesadox"}`))
 	}))
 	defer srv.Close()
 	t.Setenv("FORGEJO_TOKEN", "test-token")
 
-	code, _, stderr := runRoot(t, NewRootCmd(), "--host", srv.URL, "api", "org", "list-team-repos", "--org", "acme", "-r", "tibrez/rhesadox")
+	code, _, stderr := runRoot(t, NewRootCmd(), "--host", srv.URL,
+		"api", "misc", "org-list-team-repo", "--id", "7", "--org", "acme", "-r", "tibrez/rhesadox")
 	if code != 0 {
 		t.Fatalf("exit = %d\nstderr: %s", code, stderr)
 	}
-	if want := "/api/v1/orgs/acme/teams"; !strings.HasPrefix(got, want) {
-		t.Errorf("server saw %q, want a path under %s", got, want)
+	if want := "/api/v1/teams/7/repos/acme/rhesadox"; got != want {
+		t.Errorf("server saw %q, want %q (owner/name must split into org + repo, repo last)", got, want)
 	}
-	if !strings.Contains(got, "/rhesadox") && got != want+"/repos" {
-		t.Logf("path: %s (the repo part must reach the request, not the persistent flag)", got)
+}
+
+// TestRepoShorthandLeavesOwnerAlone: an explicit --owner is the caller's
+// decision and adoption must not overwrite it.
+func TestRepoShorthandLeavesOwnerAlone(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":1,"name":"rhesadox"}`))
+	}))
+	defer srv.Close()
+	t.Setenv("FORGEJO_TOKEN", "test-token")
+
+	code, _, stderr := runRoot(t, NewRootCmd(), "--host", srv.URL,
+		"api", "repo", "get", "--owner", "explicit", "-r", "tibrez/rhesadox")
+	if code != 0 {
+		t.Fatalf("exit = %d\nstderr: %s", code, stderr)
+	}
+	if want := "/api/v1/repos/explicit/rhesadox"; got != want {
+		t.Errorf("server saw %q, want %q (an explicit --owner wins)", got, want)
 	}
 }
 
@@ -488,5 +510,160 @@ func TestHarnessErrorContract(t *testing.T) {
 	}
 	if m[1] != "DELETE" || m[2] != "/api/v1/repos/o/r/issues/1" || m[3] != "403" {
 		t.Errorf("parsed %q %q %q, want DELETE /api/v1/repos/o/r/issues/1 403", m[1], m[2], m[3])
+	}
+}
+
+// TestEnforcedRequiredFlagsAreShown is (b)'s pin, and #178's contract stated as
+// one assertion: for every command in the tree, a flag it ENFORCES as required
+// must appear in everything the command SHOWS — its --help Required Flags
+// section, its usage line, and the parent listing that names each subcommand.
+//
+// Before this, the polished half enforced `required` with an inline sentence that
+// nothing read: `fj pr create --help` listed no Required Flags and its refusal
+// printed no usage, while `fj api …` showed both — the same input, two surfaces.
+//
+// No command's required set is hand-copied here. Which flags are required is the
+// generator's and the descriptor's business (pinned against the spec and the
+// descriptor in client-go/gen); what this test owns is that the CLI never shows a
+// different answer than it enforces.
+func TestEnforcedRequiredFlagsAreShown(t *testing.T) {
+	root := NewRootCmd()
+	installErrorSurface(root) // the same wiring the binary installs
+
+	checked := 0
+	walk(root, func(c *cobra.Command) {
+		marked := requiredFlags(c) // cobra's own required-flagging, as the surface reads it
+		if len(marked) == 0 {
+			return
+		}
+		checked++
+
+		var help bytes.Buffer
+		c.SetOut(&help)
+		c.SetErr(&help)
+		c.HelpFunc()(c, nil)
+		h := help.String()
+
+		// 1. --help: a Required Flags section exists and names each of them.
+		if !strings.Contains(h, "Required Flags:") {
+			t.Errorf("%s: enforces %v but --help has no Required Flags section", c.CommandPath(), marked)
+		} else {
+			section := h[strings.Index(h, "Required Flags:"):]
+			if i := strings.Index(section, "\nFlags:"); i > 0 {
+				section = section[:i]
+			}
+			for _, rendered := range marked {
+				name := strings.Fields(rendered)[0]
+				if !strings.Contains(section, name+" ") && !strings.Contains(section, name+"\n") && !strings.Contains(section, name+"  ") {
+					t.Errorf("%s: --%s is enforced but absent from the Required Flags section", c.CommandPath(), name)
+				}
+				// It must not ALSO sit in the optional list: two answers for one flag.
+				if opt := optionalFlagUsages(c); strings.Contains(opt, name+" ") {
+					t.Errorf("%s: --%s appears as both required and optional", c.CommandPath(), name)
+				}
+			}
+		}
+
+		// 2. the usage line names them (this is what a refusal prints).
+		if c.Runnable() {
+			line := useLine(c)
+			for _, rendered := range marked {
+				if !strings.Contains(line, strings.Fields(rendered)[0]) {
+					t.Errorf("%s: usage line %q omits enforced %s", c.CommandPath(), line, rendered)
+				}
+			}
+		}
+
+		// 3. the parent listing names them inline, so a caller choosing a
+		//    subcommand sees the requirement before running it.
+		if p := c.Parent(); p != nil {
+			var ph bytes.Buffer
+			p.SetOut(&ph)
+			p.SetErr(&ph)
+			p.HelpFunc()(p, nil)
+			line := commandListingLine(ph.String(), c.Name())
+			for _, rendered := range marked {
+				if !strings.Contains(line, strings.Fields(rendered)[0]) {
+					t.Errorf("%s: the listing line %q omits enforced %s", c.CommandPath(), line, rendered)
+				}
+			}
+		}
+	})
+
+	if checked == 0 {
+		t.Fatal("no command in the tree enforces a required flag — this test proves nothing")
+	}
+	// A floor, so a generator change that silently dropped required-flagging
+	// cannot pass by checking zero commands. The exact counts live in
+	// client-go/gen (against the spec and the descriptor).
+	if checked < 20 {
+		t.Errorf("only %d commands enforce a required flag; the CLI has far more required params", checked)
+	}
+}
+
+// TestRefusalPrintsUsage: a required-flag refusal is a usage error, so it prints
+// the command's one-line usage. The polished half used to print a bare sentence
+// with no usage at all (#178).
+func TestRefusalPrintsUsage(t *testing.T) {
+	tests := []struct {
+		name  string
+		argv  []string
+		want  []string
+		count int // how many times the message may appear
+	}{
+		{
+			name: "present but empty (the value half)",
+			argv: []string{"issue", "create", "-r", "o/r", "--title", ""},
+			want: []string{"error: --title is required", "usage: fj issue create --title <string> [flags]"},
+		},
+		{
+			name: "absent (cobra's half)",
+			argv: []string{"pr", "create", "-r", "o/r"},
+			want: []string{`error: required flag(s) "head", "title" not set`, "usage: fj pr create --head <string> --title <string> [flags]"},
+		},
+		{
+			name: "the hand-written seam",
+			argv: []string{"release", "create", "-r", "o/r"},
+			want: []string{`error: required flag(s) "tag" not set`, "usage: fj release create --tag <string> [flags]"},
+		},
+		{
+			name: "a positional command, value empty",
+			argv: []string{"review", "comment", "1", "2", "--body", "", "--path", "f"},
+			want: []string{"error: --body is required", "usage: fj review comment <PR> <REVIEW> --body <string> --path <string> [flags]"},
+		},
+		{
+			// --host is the persistent flag, which cobra cannot mark required on a
+			// subcommand (MarkFlagRequired reports "no such flag"), so the value check
+			// is the mechanism here — and it must still read as a usage error.
+			name: "the persistent-flag seam (auth)",
+			argv: []string{"auth", "login"},
+			want: []string{"error: --host is required", "usage: fj auth login [flags]"},
+		},
+		{
+			name: "the persistent-flag seam, a positional after it",
+			argv: []string{"auth", "add-key", "sometoken"},
+			want: []string{"error: --host is required", "usage: fj auth add-key [TOKEN] [flags]"},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// No host, no server: a required-flag refusal fires before any request,
+			// which is also what the assertion proves.
+			code, stdout, stderr := runRoot(t, NewRootCmd(), tc.argv...)
+			if code != 1 {
+				t.Errorf("exit = %d, want 1 (stderr=%q)", code, stderr)
+			}
+			if stdout != "" {
+				t.Errorf("stdout = %q, want empty", stdout)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(stderr, w) {
+					t.Errorf("stderr missing %q:\n%s", w, stderr)
+				}
+			}
+			if strings.Contains(stderr, "not logged in") || strings.Contains(stderr, "could not determine host") {
+				t.Errorf("the refusal reached client resolution instead of refusing the flag:\n%s", stderr)
+			}
+		})
 	}
 }

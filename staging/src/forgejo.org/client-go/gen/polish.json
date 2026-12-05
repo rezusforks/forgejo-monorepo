@@ -1,5 +1,5 @@
 {
-  "$comment": "Polished command descriptors. The generator (gen/main.go, -polish-out) emits zz_generated_polished.go from this file: each group maps commands to SDK operations by operationId. Contract: `params` binds query params (key = swagger param name); `args` binds path params as positionals (key = swagger param name); `body`/`bodyConst` bind option-struct fields (key = swagger json field name; kinds derive from the spec); `row`/`lines` render with printf formats; `entries` renders repeated rows over an array-of-object response field (columns resolve against the element definition) whose columns are constrained expressions — response fields (Go names), bound arg/flag vars, or shared render helpers by name (statusSymbol, stateStr, commitStateStr, timeStr). `unlessEmpty` guards a line on a response json field (string: != \"\", date-time: != nil). Validation is fail-loudly at generation time: unknown op/field/func, unbound params, verb/format mismatch. Add groups here + regenerate; never hand-write a polished command file. `test` (one per command, plus optional named `also` scenarios) declares what proves the command against a live instance: `flags` value body/param fields by descriptor name (flag names come from the descriptor); `expect` lists what stdout must contain, with {Field} placeholders resolved from the fixture set and {ID} from the first #ID the command prints; `after` is a raw GET post-condition (`op`, optional `params` naming path params the command's own path does not carry — a {Unique} token or {ID}; `query` literal query params; `status` default 200; `contains`; `rowCount` = stdout lines must equal the array's length, the parity proof for page 1 of a global collection). `fail` asserts a refusal instead: a non-zero exit whose stderr contains the text. Placeholders resolve everywhere a test states a value — `args` overrides, `flags` values, `expect`, `after`: {Field} from the fixture set, {ID} from the first #ID the command prints, {Unique} a per-case token no earlier run has used. Positional args and fixture needs are derived from `args` through the generator's rule table, and naming a fixture field anywhere implies the need that seeds it; `args` may override a positional by param name (a query param may be a positional too). An operation whose path carries no {owner}/{repo} is host-scoped: the command resolves only the host and its test passes no -r. A command without `test` needs a top-level `testSkips` entry with its reason — gen/main_test.go enforces the parity.",
+  "$comment": "Polished command descriptors. The generator (gen/main.go, -polish-out) emits zz_generated_polished.go from this file: each group maps commands to SDK operations by operationId. Contract: `params` binds query params (key = swagger param name); `args` binds path params as positionals (key = swagger param name); `body`/`bodyConst` bind option-struct fields (key = swagger json field name; kinds derive from the spec); `row`/`lines` render with printf formats; `entries` renders repeated rows over an array-of-object response field (columns resolve against the element definition) whose columns are constrained expressions — response fields (Go names), bound arg/flag vars, or shared render helpers by name (statusSymbol, stateStr, commitStateStr, timeStr). `unlessEmpty` guards a line on a response json field (string: != \"\", date-time: != nil). Validation is fail-loudly at generation time: unknown op/field/func, unbound params, verb/format mismatch. Add groups here + regenerate; never hand-write a polished command file. `test` (one per command, plus optional named `also` scenarios) declares what proves the command against a live instance: `flags` value body/param fields by descriptor name (flag names come from the descriptor); `expect` lists what stdout must contain, with {Field} placeholders resolved from the fixture set and {ID} from the first #ID the command prints; `after` is a raw GET post-condition (`op`, optional `params` naming path params the command's own path does not carry — a {Unique} token or {ID}; `query` literal query params; `status` default 200; `contains`; `rowCount` = stdout lines must equal the array's length, the parity proof for page 1 of a global collection). `fail` asserts a refusal instead: a non-zero exit whose stderr contains the text. Placeholders resolve everywhere a test states a value — `args` overrides, `flags` values, `expect`, `after`: {Field} from the fixture set, {ID} from the first #ID the command prints, {Unique} a per-case token no earlier run has used. Positional args and fixture needs are derived from `args` through the generator's rule table, and naming a fixture field anywhere implies the need that seeds it; `args` may override a positional by param name (a query param may be a positional too). An operation whose path carries no {owner}/{repo} is host-scoped: the command resolves only the host and its test passes no -r. A command without `test` needs a top-level `testSkips` entry with its reason — gen/main_test.go enforces the parity. `required` on a body or param flag is enforced and shown by ONE mechanism family: cobra's required-flagging for the absent flag — the command listing, --help's Required Flags section and the one-line usage on a refusal all read the same annotation — plus a generated empty-value check (requiredText) for the flag present with an empty value, which no default can express and cobra does not check; both are usage errors, so both print the usage. It stays a per-field decision, not a client-wide rule: the server accepts an empty value for some required params (contents with an empty filepath lists the repo root). `required` on a bool/int body field is REFUSED at generation time — such a flag always carries a value, so nothing could ever report it missing. A `fail` text must be the wording the mechanism produces: `required flag(s) \"x\" not set` for an absent flag, `--x is required` only when the scenario passes `--x \"\"` (an absent flag is reported the other way).",
   "groups": [
     {
       "name": "milestone",
@@ -776,7 +776,17 @@
               },
               "contains": "\"title\":\"fx-test issue\""
             }
-          }
+          },
+          "also": [
+            {
+              "name": "empty-title",
+              "flags": {
+                "title": "",
+                "body": "fx-test empty title"
+              },
+              "fail": "--title is required"
+            }
+          ]
         },
         {
           "name": "comment",
@@ -1286,7 +1296,7 @@
           "also": [
             {
               "name": "missing-username",
-              "fail": "--username is required"
+              "fail": "required flag(s) \"username\" not set"
             }
           ]
         }
@@ -1481,7 +1491,7 @@
               "flags": {
                 "title": "fx-test pull request"
               },
-              "fail": "--head is required"
+              "fail": "required flag(s) \"head\" not set"
             }
           ]
         },

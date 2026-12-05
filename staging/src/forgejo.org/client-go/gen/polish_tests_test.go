@@ -206,19 +206,29 @@ func TestFxNamedFieldsArePinned(t *testing.T) {
 	}
 }
 
-// refusal runs f, which must panic with a polishError, and returns its message.
+// refusal runs f, which must panic with a descriptor refusal, and returns its
+// message.
 func refusal(t *testing.T, f func()) (msg string) {
 	t.Helper()
+	msg, refused := descriptorRefusal(f)
+	if !refused {
+		t.Fatal("expected the planner to refuse the descriptor")
+	}
+	return msg
+}
+
+// descriptorRefusal runs f and reports the descriptor refusal it raised, if any.
+// A panic that is not a descriptor refusal is a real bug and keeps propagating.
+func descriptorRefusal(f func()) (msg string, refused bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			e, ok := r.(polishError)
 			if !ok {
 				panic(r)
 			}
-			msg = e.msg
+			msg, refused = e.msg, true
 		}
 	}()
 	f()
-	t.Fatal("expected the planner to refuse the descriptor")
-	return ""
+	return "", false
 }

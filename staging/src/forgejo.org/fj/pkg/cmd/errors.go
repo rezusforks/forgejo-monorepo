@@ -37,6 +37,26 @@ import (
 	"github.com/spf13/pflag"
 )
 
+// requiredText is the empty half of the descriptor's `required`, called by every
+// generated polished command. The absent half is cobra's required-flagging, which
+// the surface also reads for the listing, --help and the usage line; this covers
+// the flag being present with an empty value, which no default can express and
+// cobra does not check. The wording is the one the descriptor's own help text
+// already states ("… (required)"), so a refusal reads the same as before — the
+// difference is that it now comes with the command's one-line usage (#178).
+//
+// It is a helper, not a client-wide rule on required flags, because the server
+// accepts an empty value for some required params: GET
+// /repos/{owner}/{repo}/contents/{filepath} with an empty filepath lists the
+// repository root. Whether a value may be empty is the descriptor's decision,
+// field by field.
+func requiredText(c *cobra.Command, flag, value string) error {
+	if value != "" {
+		return nil
+	}
+	return &flagErr{cmd: c, cause: fmt.Errorf("--%s is required", flag)}
+}
+
 // flagErr marks a usage-level failure (bad, unknown or missing flag/argument).
 // It is the only error class that earns a usage block.
 type flagErr struct {
