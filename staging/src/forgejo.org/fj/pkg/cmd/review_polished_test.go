@@ -27,11 +27,10 @@ func TestPolishedReviewSurface(t *testing.T) {
 	cases := []struct {
 		name     string
 		wantFlgs []string
-		required []string
 	}{
-		{"create", []string{"body", "event", "commit-id"}, nil}, // event optional since #118: omit = pending review
-		{"comment", []string{"body", "path", "old-position", "new-position"}, []string{"body", "path"}},
-		{"submit", []string{"body", "event"}, []string{"event"}},
+		{"create", []string{"body", "event", "commit-id"}}, // event optional since #118: omit = pending review
+		{"comment", []string{"body", "path", "old-position", "new-position"}},
+		{"submit", []string{"body", "event"}},
 	}
 	for _, tc := range cases {
 		sub := findSubCmd(review, tc.name)
@@ -48,11 +47,10 @@ func TestPolishedReviewSurface(t *testing.T) {
 				t.Errorf("review %s: flag --%s missing (have: %v)", tc.name, f, keysOf(got))
 			}
 		}
-		for _, f := range tc.required {
-			if err := runExpectRequired(sub, tc.wantFlgs, f); err != "" {
-				t.Errorf("review %s: --%s required-guard not enforced: %s", tc.name, f, err)
-			}
-		}
+		// Which of these flags are required, and that a refusal fires before any
+		// request, is proven for the whole CLI in errors_test.go
+		// (TestEnforcedRequiredFlagsAreShown, TestRefusalPrintsUsage) and against the
+		// descriptor in client-go/gen — not re-derived per group here.
 	}
 }
 
@@ -107,27 +105,6 @@ func TestPolishedReviewArgsMapping(t *testing.T) {
 			t.Errorf("review %s %v: error = %q, want %q (a mismatch here means a path param bound the wrong positional)", tc.cmd, tc.args, err.Error(), tc.wantErr)
 		}
 	}
-}
-
-// runExpectRequired leaves every flag empty and runs RunE with a bare command:
-// the generated required-guards fire before any client resolution, so the call
-// is hermetic. Empty string = the guard for `flag` fired correctly.
-func runExpectRequired(c *cobra.Command, flags []string, missing string) string {
-	for _, f := range flags {
-		if f != missing {
-			_ = c.Flags().Set(f, "x")
-		} else {
-			_ = c.Flags().Set(f, "")
-		}
-	}
-	err := c.RunE(c, []string{"o", "r", "1"})
-	if err == nil {
-		return "RunE succeeded with no host/flags"
-	}
-	if strings.Contains(err.Error(), "--"+missing+" is required") {
-		return ""
-	}
-	return "unexpected error: " + err.Error()
 }
 
 func findSubCmd(g *cobra.Command, name string) *cobra.Command {
