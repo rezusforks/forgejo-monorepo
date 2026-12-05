@@ -1,15 +1,21 @@
 name: ci
 
-# Runs the fj CLI integration test suite against a throwaway Forgejo container
-# started fresh on every run. Because the instance is ephemeral, the suite is
-# free to exercise BOTH read and write commands (create issue/PR/release/tag,
+# Runs the fj test suite against a throwaway Forgejo container started fresh
+# on every run. Because the instance is ephemeral, the suite is free to
+# exercise BOTH read and write commands (create issue/PR/release/tag,
 # comment, merge, delete, ...) with zero risk to any real server.
 #
-# The container is vanilla upstream Forgejo at the current upstream patch of the
-# release line the fork tracks; the fork's server code is byte-identical upstream, so this
-# validates the fj CLI + client-go SDK against the real Forgejo API surface.
-# NOTE: 16.0.2's container tag was dropped by upstream's registry on 2026-08-20
-# (issue #84) — use the newest patch tag of the tracked line that resolves.
+# Three gates, cheapest first:
+#   1. the generated layer is current — the outputs the generator derives
+#      from the swagger template + gen/polish.json are re-rendered and must
+#      match the committed tree (a stale zz_generated_* fails the PR);
+#   2. the hermetic delta tests — the SDK generator's coverage gate (every
+#      generated `fj api` command has exactly one generated test) and the fj
+#      command package; the same script sync-validate.sh runs pre-push;
+#   3. the integration suite against the container built from THIS checkout:
+#      one CLI↔raw-HTTP parity case per generated command (the fork carries
+#      API endpoints upstream has not, which no stock image can serve), plus
+#      the hand-written UX lifecycles and rendered output.
 
 on:
   push:
@@ -60,6 +66,30 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Generated layer is current (drift check)
+        # The same regen.sh sync-validate.sh runs after a merge; here its
+        # output must equal the committed tree — a spec, generator or
+        # descriptor change without a regen fails here, never ships stale.
+        run: |
+          set -euo pipefail
+          bash .github/fork/regen.sh
+          git diff --exit-code -- \
+            staging/src/forgejo.org/client-go/spec \
+            'staging/src/forgejo.org/client-go/zz_generated_*.go' \
+            staging/src/forgejo.org/fj/pkg/cmd/zz_generated_commands.go \
+            staging/src/forgejo.org/fj/pkg/cmd/zz_generated_polished.go \
+            staging/src/forgejo.org/fj/tests/integration/zz_generated_integration_test.go \
+            || { echo '::error::generated outputs are stale — run .github/fork/regen.sh and commit the result'; exit 1; }
+          # a new generated file that was never committed is drift too
+          UNTRACKED=$(git status --porcelain -- staging/src/forgejo.org/client-go staging/src/forgejo.org/fj/pkg/cmd staging/src/forgejo.org/fj/tests/integration | grep '^??' || true)
+          if [ -n "$UNTRACKED" ]; then
+            echo "$UNTRACKED"
+            echo '::error::untracked generated file — commit it'; exit 1
+          fi
+
+      - name: Delta unit tests (SDK generator coverage gate + fj cmd)
+        run: bash .github/fork/test-delta.sh
+
       - name: Vendored runner builds and reports its stamp
         # runner/ is pristine upstream (vendor-bump workflow); CI asserts it
         # compiles from the tree and carries the pinned lineage so packaging
@@ -89,7 +119,11 @@ jobs:
           docker run -d --name forgejo -p 3000:3000 \
             -e FORGEJO__security__INSTALL_LOCK=true \
             -e FORGEJO__server__LOCAL_ROOT_URL=http://localhost:3000/ \
+            -e FORGEJO__actions__ENABLED=true \
             forgejo-ci:pr
+          # Actions is off by default; the fixture graph seeds a workflow run
+          # (the run/job endpoints need one) — a push to .forgejo/workflows
+          # creates it, no runner required.
           echo "::group::Waiting for Forgejo to become healthy"
           for i in $(seq 1 90); do
             if curl -sf http://localhost:3000/api/v1/version >/dev/null 2>&1; then
@@ -119,15 +153,12 @@ jobs:
           FORGEJO_TEST_USER: root
         run: |
           cd staging/src/forgejo.org/fj
-          # TestCLICommands exercises every fj subcommand — hand-written and
-          # descriptor-driven polished (gen/polish.json) alike (read + write)
-          # — end-to-end against the throwaway instance.
-          #
-          # The sibling TestSDK*/TestCLIApi*/TestGenerated_* tests (raw HTTP +
-          # auto-generated `api` passthrough) pre-date CI and have known
-          # endpoint issues (e.g. token-deletion 401s); they are tracked as a
-          # separate cleanup and intentionally excluded from the gate.
-          go test -v -count=1 -run TestCLICommands ./tests/integration/...
+          # The whole package gates: TestGenerated_* — one CLI↔raw-HTTP parity
+          # case per generated `fj api` command, planned by client-go/gen from
+          # the same spec as the command (issue #176) and resolved against the
+          # fixture graph (fixtures_test.go); and TestCLICommands — the
+          # hand-written UX lifecycles and rendered output.
+          go test -count=1 ./tests/integration/...
 
       - name: Teardown Forgejo container
         if: always()

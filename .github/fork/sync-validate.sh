@@ -42,21 +42,17 @@ SIGNATURES=(
   "routers/web/repo/actions/run_id_fallback.go|func RunIDFallback"
 )
 
-echo "== [1/4] SDK regen (only if swagger changed) =="
-if [ -f "$SWAGGER_TEMPLATE" ]; then
-  if ! git diff --quiet "$MERGE_BASE" "$HEAD_SHA" -- "$SWAGGER_TEMPLATE" 2>/dev/null; then
-    echo "swagger changed — regenerating SDK + CLI + tests"
-    # order-stable strip (.github/fork/specstrip): preserves the committed
-    # spec's key order/escaping/version so an unchanged template re-strips
-    # to a byte-identical spec (the old sorted-key remarshal churned every
-    # line and dropped info.version)
-    go run ./.github/fork/specstrip -out "$SDK_DIR/spec/swagger.json" "$SWAGGER_TEMPLATE"
-    (cd "$SDK_DIR" && go run ./gen -spec spec/swagger.json -out . \
-      -cli-out "$FJ_DIR/pkg/cmd/" -test-out "$FJ_DIR/tests/integration/" \
-      -polish-out "$FJ_DIR/pkg/cmd/")
-  else
-    echo "swagger unchanged"
-  fi
+echo "== [1/4] regen (when an INPUT of the generated layer changed) =="
+# The outputs derive from three inputs: the swagger template, the generator
+# and the polish descriptor. A change to any of them must regenerate —
+# gating on the template alone let a generator or descriptor edit ship stale
+# outputs on every line (the drift check in ci.yml now fails such a PR).
+REGEN_INPUTS=("$SWAGGER_TEMPLATE" "$SDK_DIR/gen/main.go" "$SDK_DIR/gen/polish.json")
+if ! git diff --quiet "$MERGE_BASE" "$HEAD_SHA" -- "${REGEN_INPUTS[@]}" 2>/dev/null; then
+  echo "a generated-layer input changed — regenerating SDK + CLI + tests + polish"
+  bash .github/fork/regen.sh
+else
+  echo "generated-layer inputs unchanged"
 fi
 
 echo "== [2/4] go mod tidy =="
@@ -67,14 +63,13 @@ echo "== [3/4] build the delta (staging modules + root cmd) =="
 (cd "$FJ_DIR" && go build ./...)
 go build -o /dev/null ./cmd/fj   # -o /dev/null: a root-level ./fj binary collides with the fj module path
 
-echo "== [3.5/4] behavioral gate: feature unit tests (harmostes#564 contract) =="
+echo "== [3.5/4] behavioral gate: delta unit tests + generated-layer coverage =="
 # Signatures prove the delta's TEXT survived the merge; this proves the
-# FEATURES still work. Hermetic unit tests only (no server) — the container
-# integration suite runs post-push in ci.yml; this runs PRE-push, blocking
-# the direct mapping-row push. Explicit -timeout: a hung test must fail the
-# gate, not stall the sync. Add the package here when a feature gains tests.
-(cd "$SDK_DIR" && go test -timeout=120s ./...)
-(cd "$FJ_DIR" && go test -timeout=120s ./pkg/...)
+# FEATURES still work and that every generated `fj api` command keeps its
+# test (gen/main_test.go). Hermetic (no server) — the container integration
+# suite runs post-push in ci.yml; this runs PRE-push, blocking the direct
+# mapping-row push. One definition, shared with ci.yml.
+bash .github/fork/test-delta.sh
 
 echo "== [4/5] feature matrix (features.yaml — identity + tool coverage + spec-diff) =="
 # Deterministic feature→tool obligations: every addon feature's spec identity,
