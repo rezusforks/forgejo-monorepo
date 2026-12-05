@@ -126,6 +126,8 @@ type fixtureSet struct {
 	Variable, Secret, Topic, WikiPage, BPRule, WorkflowFile string
 	RunID, RunIndex, JobID                                  int64
 	PRBranch                                                string
+	// seeded text the polished-command tests read by name (generator: fxTextFields)
+	IssueTitle, MilestoneTitle, CommentBody, StatusDescription string
 
 	// org namespace
 	Org, OrgRepo                  string
@@ -327,11 +329,11 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 		f.SHA, _ = br["commit"].(map[string]any)["id"].(string)
 	case fxIssue:
 		_, m := f.call(t, "POST", f.repoPath(t)+"/issues", map[string]any{"title": "fx issue"})
-		f.IssueIndex = id(m, "number")
+		f.IssueIndex, f.IssueTitle = id(m, "number"), "fx issue"
 	case fxComment:
 		f.ensure(t, fxIssue)
 		_, m := f.call(t, "POST", fmt.Sprintf("%s/issues/%d/comments", f.repoPath(t), f.IssueIndex), map[string]any{"body": "fx comment"})
-		f.CommentID = id(m, "id")
+		f.CommentID, f.CommentBody = id(m, "id"), "fx comment"
 	case fxIssueAsset:
 		f.ensure(t, fxIssue)
 		m := f.upload(t, fmt.Sprintf("%s/issues/%d/assets", f.repoPath(t), f.IssueIndex))
@@ -356,7 +358,7 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 		f.LabelID = id(m, "id")
 	case fxMilestone:
 		_, m := f.call(t, "POST", f.repoPath(t)+"/milestones", map[string]any{"title": "fx-milestone"})
-		f.MilestoneID = id(m, "id")
+		f.MilestoneID, f.MilestoneTitle = id(m, "id"), "fx-milestone"
 	case fxPull:
 		r := f.repoPath(t)
 		createFileOnBranch(t, f.Repo, "pr-seed.md", "main", f.PRBranch, "seed")
@@ -387,7 +389,7 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 	case fxReview:
 		f.ensure(t, fxPull)
 		_, m := f.call(t, "POST", fmt.Sprintf("%s/pulls/%d/reviews", f.repoPath(t), f.PullIndex), map[string]any{
-			"event": "COMMENT", "body": "fx review",
+			"body":     "fx review", // no event: a PENDING review, so `review submit` has something to submit
 			"comments": []map[string]any{{"path": "README.md", "new_position": 1, "body": "fx review comment"}},
 		})
 		f.ReviewID = id(m, "id")
@@ -407,7 +409,8 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 		m := f.upload(t, fmt.Sprintf("%s/releases/%d/assets", f.repoPath(t), f.ReleaseID))
 		f.AssetID = id(m, "id")
 	case fxStatus:
-		f.call(t, "POST", f.repoPath(t)+"/statuses/"+f.SHA, map[string]any{"state": "success", "description": "fx"})
+		f.call(t, "POST", f.repoPath(t)+"/statuses/"+f.SHA, map[string]any{"state": "success", "description": "fx status"})
+		f.StatusDescription = "fx status"
 	case fxHook:
 		_, m := f.call(t, "POST", f.repoPath(t)+"/hooks", hookOption("http://example.com/h"))
 		f.HookID = id(m, "id")

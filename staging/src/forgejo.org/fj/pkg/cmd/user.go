@@ -41,7 +41,7 @@ func newUserViewCmd() *cobra.Command {
 				fmt.Printf("Email: %s\n", user.Email)
 			}
 			fmt.Printf("Followers: %d  Following: %d\n", user.FollowersCount, user.FollowingCount)
-			fmt.Printf("Repos: %d\n", user.StarredReposCount)
+			fmt.Printf("Starred repos: %d\n", user.StarredReposCount) // the only count the user object carries
 			if user.HtmlUrl != "" {
 				fmt.Printf("\nView online at %s\n", user.HtmlUrl)
 			}
@@ -65,8 +65,17 @@ func newUserSearchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			_ = result
-			fmt.Println("(search results depend on the response type)")
+			if len(result.Data) == 0 {
+				fmt.Println("no users found")
+				return nil
+			}
+			for _, u := range result.Data {
+				if u.FullName != "" {
+					fmt.Printf("%s — %s\n", u.Login, u.FullName)
+					continue
+				}
+				fmt.Println(u.Login)
+			}
 			return nil
 		},
 	}

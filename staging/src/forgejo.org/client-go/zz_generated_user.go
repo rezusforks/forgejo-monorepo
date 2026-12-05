@@ -342,7 +342,7 @@ func (s *UserService) UserListSubscriptions(ctx context.Context, username string
 
 // UserSearch — Search for users
 // GET /users/search
-func (s *UserService) UserSearch(ctx context.Context, q string, uid int64, sort string, page int, limit int) (*interface{}, *Response, error) {
+func (s *UserService) UserSearch(ctx context.Context, q string, uid int64, sort string, page int, limit int) (*UserSearchResults, *Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/users/search"))
 	qry := u.Query()
 	if q != "" { qry.Set("q", fmt.Sprintf("%v", q)) }
@@ -360,7 +360,7 @@ func (s *UserService) UserSearch(ctx context.Context, q string, uid int64, sort 
 
 	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
 
-	var result interface{}
+	var result UserSearchResults
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
 	return &result, &Response{Response: resp}, nil
 }

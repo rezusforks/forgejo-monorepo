@@ -1941,6 +1941,11 @@ type Team struct {
 	UnitsMap map[string]string `json:"units_map,omitempty"`
 }
 
+type TeamSearchResults struct {
+	Data []*Team `json:"data,omitempty"`
+	Ok bool `json:"ok,omitempty"`
+}
+
 type TimeStamp int64
 
 type TimelineComment struct {
@@ -1985,6 +1990,10 @@ type TopicResponse struct {
 	RepoCount int64 `json:"repo_count,omitempty"`
 	TopicName string `json:"topic_name,omitempty"`
 	Updated *time.Time `json:"updated,omitempty"`
+}
+
+type TopicSearchResults struct {
+	Topics []*TopicResponse `json:"topics,omitempty"`
 }
 
 type TrackedTime struct {
@@ -2062,6 +2071,11 @@ type User struct {
 type UserHeatmapData struct {
 	Contributions int64 `json:"contributions,omitempty"`
 	Timestamp *TimeStamp `json:"timestamp,omitempty"`
+}
+
+type UserSearchResults struct {
+	Data []*User `json:"data,omitempty"`
+	Ok bool `json:"ok,omitempty"`
 }
 
 type UserSettings struct {

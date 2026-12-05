@@ -134,13 +134,20 @@ var (
 // probeRaw sends the request the SDK would send: the same path (values
 // substituted, joined and cleaned exactly like the SDK's JoinPath), the same
 // query encoding, the same wire body.
-func (c apiCase) probeRaw(t *testing.T, f *fixtureSet, tag string) side {
+// apiBase is the instance's /api/v1 URL — the one place both raw views
+// (the API parity probe and the polished-command post-conditions) start from.
+func apiBase(t *testing.T) *url.URL {
 	t.Helper()
 	base, err := url.Parse(testURL())
 	if err != nil {
 		t.Fatalf("FORGEJO_TEST_URL: %v", err)
 	}
-	u := base.JoinPath("api", "v1").JoinPath(c.path(t, f))
+	return base.JoinPath("api", "v1")
+}
+
+func (c apiCase) probeRaw(t *testing.T, f *fixtureSet, tag string) side {
+	t.Helper()
+	u := apiBase(t).JoinPath(c.path(t, f))
 	q := url.Values{}
 	for _, kv := range c.Query {
 		q.Set(strings.TrimPrefix(kv[0], "--"), kv[1])
