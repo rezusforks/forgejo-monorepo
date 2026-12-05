@@ -2,6 +2,69 @@
 title: forgejo-monorepo
 ---
 
+# forgejo-monorepo — orientation for agents
+
+Our Forgejo distribution: a fork of Codeberg's `forgejo/forgejo` (the server) plus the `fj` CLI and
+`client-go` SDK, the vendored chart with its overlay, and the workflows that keep all of it current —
+one repository, released together. **Upstream is `codeberg.org/forgejo/forgejo`; fork issues and PRs live
+in this repository — never file upstream from it.**
+
+## How this repository is maintained — the patterns
+
+This section is the map. The territory is the project wiki (next section): every detail lives there and
+none of it is repeated here. Each pattern names what enforces it — the skill to load, or the gate that
+will refuse the change made without it.
+
+1. **Additive paths, never upstream conflicts.** What is ours lives where upstream has nothing:
+   `staging/src/forgejo.org/{client-go,fj}`, `cmd/fj`, the chart overlay, `.github/`. A change *inside*
+   an upstream file is the rare case and must be registered as a signature in `.github/fork/sync-validate.sh`
+   — an unregistered delta vanishes at the next merge.
+2. **Kept current by the `fork-maintenance` skill.** Upstream moves daily. Sync PRs, conflict resolution,
+   patch signatures and the release branch's health are that skill's job — load it for any upstream-sync
+   work (a red sync PR, a conflict, "why does our fork drift") rather than merging by hand; `harmostes`
+   is its runtime.
+3. **The tools are generated, not written.** `fj` and `client-go` derive from the server's own swagger
+   template: spec → SDK method → `client-go/gen/polish.json` descriptor → command → live test. Never
+   hand-write an API-touching command or its test. The generator refuses what it cannot carry — that
+   refusal is the signal to restate the descriptor, or to use a group's `extra` seam for a genuinely
+   multi-operation command. Every change through this pattern ends with the wiki how-to's check list;
+   the PR template asks for it.
+4. **Everything derivable is regenerated from one place.** `.github/fork/regen.sh` is the single
+   definition of "regenerate every output", and CI's drift check refuses a stale or hand-edited
+   `zz_generated_*` file. Edit the sources — the descriptor, the template, the generator — never the output.
+5. **An addon feature is an obligation, not a memory.** `.github/fork/features.yaml` declares each
+   feature with its evidence (spec operationId, code signature, descriptor op, tests); the feature
+   matrix in CI goes red when evidence is lost. Re-home the evidence; never delete the obligation.
+6. **Gates, cheapest first — on a shared runner.** The hermetic tier (`.github/fork/test-delta.sh`,
+   seconds) runs before every push; the live suite runs in CI on a container built from the checkout
+   (about a quarter of an hour on one self-hosted runner). The runner host is shared: locally, run the
+   hermetic tier and targeted cases; the full live suite is CI's, or local only with no CI job in flight.
+7. **This repository publishes artifacts; it does not deploy.** Image, chart and `fj` binary leave
+   through GHCR tagged by the version grammar; who runs them, where, is the platform's IaC, outside here.
+
+## Where the details live
+
+The project wiki — <https://github.com/rezusforks/forgejo-monorepo.wiki.git> — is this repository's
+intra-repo reference. Start at `Home`; the page you need, by task:
+
+| when you are… | read |
+|---|---|
+| adding any capability | `how-to-add-a-feature` (the placement decision tree) |
+| exposing an API feature in `fj`, or changing the generator | `how-to-expose-an-api-feature-in-fj` (the pattern, its refusals, its check list) |
+| syncing with upstream, resolving a conflict | `how-to-keep-the-fork-updated`, `how-to-resolve-a-sync-conflict` — with the `fork-maintenance` skill loaded |
+| cutting a release, re-vendoring the chart, testing a build | `how-to-cut-a-release`, `how-to-re-vendor-the-chart`, `how-to-test-a-build` |
+| looking up a component, a path, a workflow, the version grammar | `reference-components`, `reference-repository-map`, `reference-workflows`, `reference-versioning` |
+| asking why it is shaped this way | `explanation-architecture`, `explanation-design-principles`, `explanation-sync-model` |
+
+Cross-repo knowledge — how this fork interacts with the platform's other repositories, Flux, the runner
+fleet — belongs to the platform's llm-wiki, not to this file.
+
+## Skills to load
+
+`dev-workflow` for every change (the gate chain below governs it); `fork-maintenance` for
+upstream-sync work; `forgejo` to operate a Forgejo instance through `fj` — the CLI this repository builds.
+
+
 <!-- BEGIN dev-workflow (managed by the dev-workflow skill — re-run `adopt` to update) -->
 ## Development Workflow
 
@@ -106,19 +169,18 @@ skill's `references/ci-wiring.md` + `test-policy.md`.
 - **Default branch:** `rezus/dev`
 - **Branch naming:** `<type>/<issue#>-<slug>` — the issue number MUST appear in the
   branch name so the branch and issue stay linked.
-- **Milestone convention:** `none` — the open milestone belongs to the fork-maintenance track; feature work proceeds without one
+- **Milestone convention:** `current`
 - **CI watch:** `dw_watch_ci <PR>  (bounded: 10-min budget, 30-s refresh, live; budget hit = broken → diagnose)`
-- **Test command:** `bash .github/fork/test-delta.sh` — the hermetic tier CI
-  runs (SDK generator coverage gates, `fj` cmd unit tests, the integration
-  package compiled). The live integration suite (`ci.yml` `integration`
-  job, ~14 min on the single self-hosted runner) is CI's to run: locally it
-  runs only per the repo wiki's how-to and **never alongside an in-flight CI
-  job** — the runner host is shared, and a full local run next to a CI job
-  has OOM-killed the job and the runner service.
-- **Lint command:** `none` — generated files are emitted unformatted by
-  design; `go vet` runs inside the test chain.
-- **Build command:** `go build -o /dev/null ./cmd/fj` — proves the root
-  module's `replace` graph into both staging modules.
+- **Test command:** `bash .github/fork/test-delta.sh` — the project-declared local mirror
+  command. This line IS the declaration (project data, not skill doctrine —
+  the skill never prescribes where your runner lives): edit it freely to the
+  project's own convention (`make test`, `just check`, `pnpm test`, a runner
+  binary — anything). `none` = deliberately no local suite (CI-only by
+  design; surface gaps on the issue, never invent one).
+- **Lint command:** `none` — same contract; part of the local
+  mirror. `none` when lint lives inside the test chain (note the chain).
+- **Build command:** `go build -o /dev/null ./cmd/fj` — same contract; part of the local
+  mirror. `none` when the test command already builds.
   Session override for all three: `CI_TEST_COMMAND` / `CI_LINT_COMMAND` /
   `CI_BUILD_COMMAND` env vars. Adopt preserves declared values across
   re-adopts and only seeds absent ones.
@@ -128,9 +190,9 @@ skill's `references/ci-wiring.md` + `test-policy.md`.
   When `mcdc`, every boolean decision in changed code must achieve Modified
   Condition/Decision Coverage. See the skill's `mcdc.md`.
 - **Merge method:** `squash`
-- **Full pipeline:** `none` — the live integration suite runs in CI's
-  `integration` job on every push (there is no separate slow tier to
-  trigger).
+- **Full pipeline:** `none` — slow-tier workflow(s) dispatched
+  at ready declaration. `none` = the fast tier is the whole pipeline. On
+  Forgejo set the workflow *name* if it differs from the filename.
 - **CI conformance:** `advisory` — one of `advisory` (default) /
   `strict` (`.ci-conformance` file contains `strict`: violations fail the
   gate). See the skill's `references/invariants.md`.
@@ -191,20 +253,3 @@ Depth: the skill's `references/review-threads.md` (hard rule 0).
 A direct commit to the default branch requires an explicit user instruction,
 recorded on the issue.
 <!-- END dev-workflow -->
-
-## Extending the tools: `fj` and `client-go`
-
-The tools are **generated from the server's own swagger template** — never hand-write an API-touching
-command or its test. The procedure is the repo wiki's
-[Expose an API feature in `fj`](https://github.com/rezusforks/forgejo-monorepo/wiki/how-to-expose-an-api-feature-in-fj):
-spec → SDK method → `client-go/gen/polish.json` descriptor → generated command → generated live test.
-Its **"Check after each implementation"** section (§6) is the definition of done for every change that
-goes through the pattern, and the PR template asks for it. In one line: regenerate (`regen.sh`, no
-drift), `go test ./client-go/gen/...`, `test-delta.sh`, the live suite green with your case in it, a
-mutation probe that goes red, and — if the pattern grew (a placeholder kind, a fixture need, a
-descriptor field, a render helper, a refusal) — the wiki page and the descriptor's `$comment` updated in
-the same change.
-
-A command the pattern cannot state (several operations, git state on disk, host/auth flows) stays
-hand-written and is mounted through the group's `extra`; its test lives in `TestCLICommands`. Say why in
-the comment.
