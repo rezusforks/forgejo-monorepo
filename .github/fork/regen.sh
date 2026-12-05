@@ -25,4 +25,4 @@ SWAGGER_TEMPLATE="${SWAGGER_TEMPLATE:-templates/swagger/v1_json.tmpl}"
 go run ./.github/fork/specstrip -out "$SDK_DIR/spec/swagger.json" "$SWAGGER_TEMPLATE"
 (cd "$SDK_DIR" && go run ./gen -spec spec/swagger.json -out . \
   -cli-out "$FJ_DIR/pkg/cmd/" -test-out "$FJ_DIR/tests/integration/" \
-  -polish-out "$FJ_DIR/pkg/cmd/")
+  -polish-out "$FJ_DIR/pkg/cmd/" -cmd-test-out "$FJ_DIR/tests/integration/")
