@@ -47,7 +47,7 @@ echo "== [1/4] regen (when an INPUT of the generated layer changed) =="
 # and the polish descriptor. A change to any of them must regenerate —
 # gating on the template alone let a generator or descriptor edit ship stale
 # outputs on every line (the drift check in ci.yml now fails such a PR).
-REGEN_INPUTS=("$SWAGGER_TEMPLATE" "$SDK_DIR/gen/main.go" "$SDK_DIR/gen/polish.json")
+REGEN_INPUTS=("$SWAGGER_TEMPLATE" "$SDK_DIR/gen") # any generator file: main.go, polish.json, the test planner
 if ! git diff --quiet "$MERGE_BASE" "$HEAD_SHA" -- "${REGEN_INPUTS[@]}" 2>/dev/null; then
   echo "a generated-layer input changed — regenerating SDK + CLI + tests + polish"
   bash .github/fork/regen.sh
