@@ -23,6 +23,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+# One run per ref. A newer push to a pull request supersedes its older run
+# instead of queueing behind it on the single self-hosted runner, so it stays
+# runner stays free for the next PR. Only pull_request events are cancelled:
+# push events on this workflow are the trunk lines, and every trunk commit
+# keeps its own green record.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # The feature→tool obligation matrix: every addon feature's spec identity
   # + polished/generated CLI surface + chart markers + tests, proven on THIS
