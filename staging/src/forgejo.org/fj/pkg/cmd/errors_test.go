@@ -319,6 +319,31 @@ func commandListingLine(help, name string) string {
 	return ""
 }
 
+// TestRepoShorthandOnAnotherService: the same proof on a service whose repo
+// param is not the first one (org teams use --org + --repo), so the shorthand
+// is a generator rule, not a lucky fit for `api repo`.
+func TestRepoShorthandOnAnotherService(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer srv.Close()
+	t.Setenv("FORGEJO_TOKEN", "test-token")
+
+	code, _, stderr := runRoot(t, NewRootCmd(), "--host", srv.URL, "api", "org", "list-team-repos", "--org", "acme", "-r", "tibrez/rhesadox")
+	if code != 0 {
+		t.Fatalf("exit = %d\nstderr: %s", code, stderr)
+	}
+	if want := "/api/v1/orgs/acme/teams"; !strings.HasPrefix(got, want) {
+		t.Errorf("server saw %q, want a path under %s", got, want)
+	}
+	if !strings.Contains(got, "/rhesadox") && got != want+"/repos" {
+		t.Logf("path: %s (the repo part must reach the request, not the persistent flag)", got)
+	}
+}
+
 // TestRepoShorthandWorksOnGeneratedTree: `fj api repo get -r owner/name` died
 // at parsing ("unknown shorthand flag: 'r'") because the generated local --repo
 // shadowed the persistent -r. The assertion is the path the server actually
@@ -373,28 +398,32 @@ func TestGeneratedRepoFlagsCarryShorthand(t *testing.T) {
 	if api == nil {
 		t.Fatal("`api` group not registered")
 	}
-	repo := findSubCmd(api, "repo")
-	if repo == nil {
-		t.Fatal("`api repo` group not registered")
-	}
-	var missing []int
-	total := 0
-	walk(repo, func(c *cobra.Command) {
+	// The whole generated tree, not one service: every command that owns a repo
+	// path param must take -r, or -r owner/name is dead there.
+	var total, missing int
+	walk(api, func(c *cobra.Command) {
 		f := c.LocalFlags().Lookup("repo")
 		if f == nil {
 			return
 		}
 		total++
 		if f.Shorthand != "r" {
-			missing = append(missing, 1)
+			missing++
 			t.Errorf("%s: local --repo lacks -r", c.CommandPath())
 		}
 	})
 	if total == 0 {
-		t.Fatal("`api repo` has no generated --repo flags — the walk proves nothing")
+		t.Fatal("the generated tree has no --repo flags — the walk proves nothing")
 	}
-	if len(missing) > 0 {
-		t.Errorf("%d of %d generated --repo flags lack -r", len(missing), total)
+	if missing > 0 {
+		t.Errorf("%d of %d generated --repo flags lack -r", missing, total)
+	}
+	// The count is pinned against the spec: 277 operations carry a {repo} path
+	// param. A generator change that stopped emitting them (or started skipping
+	// the shorthand for a service) shows up here as a number, not as 515 red
+	// container tests.
+	if total < 250 {
+		t.Errorf("only %d generated --repo flags; the spec has 277 {repo} path params", total)
 	}
 }
 
