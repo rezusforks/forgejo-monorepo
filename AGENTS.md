@@ -37,8 +37,10 @@ will refuse the change made without it.
    matrix in CI goes red when evidence is lost. Re-home the evidence; never delete the obligation.
 6. **Gates, cheapest first — on a shared runner.** The hermetic tier (`.github/fork/test-delta.sh`,
    seconds) runs before every push; the live suite runs in CI on a container built from the checkout
-   (about a quarter of an hour on one self-hosted runner). The runner host is shared: locally, run the
-   hermetic tier and targeted cases; the full live suite is CI's, or local only with no CI job in flight.
+   (about a quarter of an hour on one self-hosted runner). CI's `scope` job diffs the change first, so
+   a documentation-only PR skips the heavy gates (shown as skipped — a record, never silence). The
+   runner host is shared: locally, run the hermetic tier and targeted cases; the full live suite is
+   CI's, or local only with no CI job in flight.
 7. **This repository publishes artifacts; it does not deploy.** Image, chart and `fj` binary leave
    through GHCR tagged by the version grammar; who runs them, where, is the platform's IaC, outside here.
 
