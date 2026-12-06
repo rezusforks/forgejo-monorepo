@@ -55,11 +55,13 @@ func FromTokenURL(serverURL, token string) (*api.Client, error) {
 	return api.NewClient(serverURL, httpClient)
 }
 
-// FromKeysURL is like FromKeys but takes a full server URL (for integration tests).
-func FromKeysURL(serverURL string, ki *keys.KeyInfo, host string) (*api.Client, error) {
-	login := ki.GetLogin(host)
+// FromKeysURL is like FromKeys but takes a full server URL (which may carry
+// a scheme); the login lookup keys off the same URL — GetLogin compares host
+// spellings, so callers pass one host form (issue #140).
+func FromKeysURL(serverURL string, ki *keys.KeyInfo) (*api.Client, error) {
+	login := ki.GetLogin(serverURL)
 	if login == nil {
-		return nil, fmt.Errorf("not logged in to %s (run: fj auth login)", host)
+		return nil, fmt.Errorf("not logged in to %s (run: fj auth login)", serverURL)
 	}
 	httpClient := &http.Client{
 		Transport: &TokenTransport{Token: login.Token},
