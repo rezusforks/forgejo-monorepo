@@ -948,7 +948,7 @@ func (s *MiscService) RepoGetByID(ctx context.Context, id int64) (*Repository, *
 
 // TopicSearch — Search for topics by keyword
 // GET /topics/search
-func (s *MiscService) TopicSearch(ctx context.Context, q string, page int, limit int) (*interface{}, *Response, error) {
+func (s *MiscService) TopicSearch(ctx context.Context, q string, page int, limit int) (*TopicSearchResults, *Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/topics/search"))
 	qry := u.Query()
 	if q != "" { qry.Set("q", fmt.Sprintf("%v", q)) }
@@ -964,7 +964,7 @@ func (s *MiscService) TopicSearch(ctx context.Context, q string, page int, limit
 
 	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
 
-	var result interface{}
+	var result TopicSearchResults
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
 	return &result, &Response{Response: resp}, nil
 }

@@ -983,7 +983,7 @@ func (s *OrgService) RenameOrg(ctx context.Context, org string, body *RenameOrgO
 
 // TeamSearch — Search for teams within an organization
 // GET /orgs/{org}/teams/search
-func (s *OrgService) TeamSearch(ctx context.Context, org string, q string, includeDesc bool, page int, limit int) (*interface{}, *Response, error) {
+func (s *OrgService) TeamSearch(ctx context.Context, org string, q string, includeDesc bool, page int, limit int) (*TeamSearchResults, *Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/orgs/%s/teams/search", org))
 	qry := u.Query()
 	if q != "" { qry.Set("q", fmt.Sprintf("%v", q)) }
@@ -1000,7 +1000,7 @@ func (s *OrgService) TeamSearch(ctx context.Context, org string, q string, inclu
 
 	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
 
-	var result interface{}
+	var result TeamSearchResults
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
 	return &result, &Response{Response: resp}, nil
 }

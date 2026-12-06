@@ -42,8 +42,8 @@ type Resp struct {
 	Ref    string  `json:"$ref"`
 }
 type Param struct {
-	Name   string  `json:"name"`
-	In     string  `json:"in"`
+	Name     string  `json:"name"`
+	In       string  `json:"in"`
 	Type     string  `json:"type"`
 	Format   string  `json:"format"`
 	Schema   *Schema `json:"schema"`
@@ -53,6 +53,7 @@ type Schema struct {
 	Type     string            `json:"type"`
 	Format   string            `json:"format"`
 	Ref      string            `json:"$ref"`
+	Title    string            `json:"title"`
 	Items    *Schema           `json:"items"`
 	Props    map[string]Schema `json:"properties"`
 	Addl     *Schema           `json:"additionalProperties"`
@@ -67,12 +68,19 @@ func main() {
 	testOutDir := flag.String("test-out", "", "output dir for generated integration tests (empty = skip)")
 	polishOutDir := flag.String("polish-out", "", "output dir for descriptor-driven polished commands (empty = skip)")
 	polishDesc := flag.String("polish", "gen/polish.json", "polish descriptor (groups -> operations)")
+	cmdTestOutDir := flag.String("cmd-test-out", "", "output dir for generated polished-command tests (empty = skip)")
 	flag.Parse()
+	defer reportPolishError()
 	raw, _ := os.ReadFile(*specPath)
 	var spec SwaggerSpec
 	json.Unmarshal(raw, &spec)
-	if spec.Defs == nil { spec.Defs = map[string]Schema{} }
-	if spec.Paths == nil { spec.Paths = map[string]map[string]Op{} }
+	if spec.Defs == nil {
+		spec.Defs = map[string]Schema{}
+	}
+	if spec.Paths == nil {
+		spec.Paths = map[string]map[string]Op{}
+	}
+	hoistInlineObjects(&spec)
 
 	fmt.Printf("spec: %d defs, %d paths, %d responses\n", len(spec.Defs), len(spec.Paths), len(spec.Responses))
 
@@ -114,22 +122,38 @@ func main() {
 	// the descriptor and regenerating — never by hand-writing a command file.
 	// Validation is fail-loudly (unknown op/field/helper, verb mismatch), so
 	// descriptor drift breaks the build instead of shipping wrong wiring.
-	if *polishOutDir != "" {
-		raw, err := os.ReadFile(*polishDesc)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "polish descriptor: %v\n", err)
-			os.Exit(1)
+	if *polishOutDir != "" || *cmdTestOutDir != "" {
+		pd := loadPolishDescriptor(*polishDesc)
+		if *polishOutDir != "" {
+			writeFile(filepath.Join(*polishOutDir, "zz_generated_polished.go"), genPolished(&spec, pd.Groups))
+			fmt.Printf("wrote zz_generated_polished.go (%d groups)\n", len(pd.Groups))
 		}
-		var pd struct {
-			Groups []PolishGroup `json:"groups"`
+		// The polished commands' tests come from the same descriptor: each
+		// `test` block is planned against the operations and the fixture rule
+		// table (fail-loudly), then rendered as a data table the integration
+		// harness executes. Coverage parity is enforced in gen/main_test.go.
+		if *cmdTestOutDir != "" {
+			cases := planPolishTests(&spec, pd)
+			writeFile(filepath.Join(*cmdTestOutDir, "zz_generated_command_test.go"), genPolishTests(cases))
+			fmt.Printf("wrote zz_generated_command_test.go (%d cases)\n", len(cases))
 		}
-		if err := json.Unmarshal(raw, &pd); err != nil {
-			fmt.Fprintf(os.Stderr, "polish descriptor: %v\n", err)
-			os.Exit(1)
-		}
-		writeFile(filepath.Join(*polishOutDir, "zz_generated_polished.go"), genPolished(&spec, pd.Groups))
-		fmt.Printf("wrote zz_generated_polished.go (%d groups)\n", len(pd.Groups))
 	}
+}
+
+// loadPolishDescriptor reads gen/polish.json or exits: generation never
+// proceeds on a descriptor it cannot parse.
+func loadPolishDescriptor(path string) PolishDescriptor {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "polish descriptor: %v\n", err)
+		os.Exit(1)
+	}
+	var pd PolishDescriptor
+	if err := json.Unmarshal(raw, &pd); err != nil {
+		fmt.Fprintf(os.Stderr, "polish descriptor: %v\n", err)
+		os.Exit(1)
+	}
+	return pd
 }
 
 // ---------- TYPES ----------
@@ -148,9 +172,13 @@ func genTypes(spec *SwaggerSpec) string {
 			for _, pn := range sortedKeys(s.Props) {
 				ps := s.Props[pn]
 				cn := pn
-				if len(cn) > 0 && !isAlpha(rune(cn[0])) { cn = "X" + strings.TrimLeft(cn, "@#$%^&*") }
+				if len(cn) > 0 && !isAlpha(rune(cn[0])) {
+					cn = "X" + strings.TrimLeft(cn, "@#$%^&*")
+				}
 				f := pc(cn)
-				if kw(f) { f += "_" }
+				if kw(f) {
+					f += "_"
+				}
 				// Optional date-time fields MUST be pointers: encoding/json never
 				// omits a zero time.Time (structs are never "empty"), so a value
 				// type serialises "0001-01-01T00:00:00Z" and the server's date
@@ -158,8 +186,15 @@ func genTypes(spec *SwaggerSpec) string {
 				// 403 unallowed update date). Required stays a value type.
 				t := gt(&ps, spec)
 				isRequired := false
-				for _, r := range s.Required { if r == pn { isRequired = true; break } }
-				if t == "time.Time" && !isRequired { t = "*time.Time" }
+				for _, r := range s.Required {
+					if r == pn {
+						isRequired = true
+						break
+					}
+				}
+				if t == "time.Time" && !isRequired {
+					t = "*time.Time"
+				}
 				b.WriteString(fmt.Sprintf("\t%s %s `json:\"%s,omitempty\"`\n", f, t, pn))
 			}
 			b.WriteString("}\n\n")
@@ -194,7 +229,9 @@ func groupByService(spec *SwaggerSpec) map[string][]MD {
 	for path, methods := range spec.Paths {
 		for hm, op := range methods {
 			hm = strings.ToUpper(hm)
-			if hm == "PARAMETERS" || op.OperationID == "" { continue }
+			if hm == "PARAMETERS" || op.OperationID == "" {
+				continue
+			}
 			rt, hr := resolveRet(&op, spec)
 			_, has204 := op.Responses["204"]
 			svcs[classify(path)] = append(svcs[classify(path)], MD{
@@ -209,13 +246,20 @@ func groupByService(spec *SwaggerSpec) map[string][]MD {
 func classify(path string) string {
 	p := strings.Split(strings.Trim(path, "/"), "/")
 	switch p[0] {
-	case "repos": return "repo"
-	case "admin": return "admin"
-	case "orgs": return "org"
-	case "users": return "user"
-	case "notifications": return "notify"
+	case "repos":
+		return "repo"
+	case "admin":
+		return "admin"
+	case "orgs":
+		return "org"
+	case "users":
+		return "user"
+	case "notifications":
+		return "notify"
 	default:
-		if strings.HasPrefix(p[0], "activitypub") { return "activitypub" }
+		if strings.HasPrefix(p[0], "activitypub") {
+			return "activitypub"
+		}
 		return "misc"
 	}
 }
@@ -230,18 +274,29 @@ func resolveRet(op *Op, spec *SwaggerSpec) (string, bool) {
 				}
 				return "", false
 			}
-			if r.Schema != nil { return dgt(r.Schema), true }
+			if r.Schema != nil {
+				return dgt(r.Schema), true
+			}
 		}
 	}
 	return "", false
 }
 
 func dgt(s *Schema) string {
-	if s == nil { return "" }
-	if s.Ref != "" { return pc(last(s.Ref)) }
+	if s == nil {
+		return ""
+	}
+	if s.Ref != "" {
+		return pc(last(s.Ref))
+	}
 	if s.Type == "array" && s.Items != nil {
-		if s.Items.Ref != "" { return "[]" + pc(last(s.Items.Ref)) }
+		if s.Items.Ref != "" {
+			return "[]" + pc(last(s.Items.Ref))
+		}
 		return "[]" + gt(s.Items, nil)
+	}
+	if s.Title != "" && len(s.Props) > 0 {
+		return pc(s.Title) // an inline titled object, hoisted into the definitions
 	}
 	return gt(s, nil)
 }
@@ -268,7 +323,9 @@ func genMethod(svc string, m MD, spec *SwaggerSpec) string {
 		if p.In == "path" || p.In == "query" || p.In == "body" {
 			gt2 := pt(&p, spec)
 			ga := cc(p.Name)
-			if kw(ga) { ga += "_" }
+			if kw(ga) {
+				ga += "_"
+			}
 			args = append(args, a{ga, gt2, p.In, p.Name})
 			as += fmt.Sprintf(", %s %s", ga, gt2)
 		}
@@ -277,40 +334,67 @@ func genMethod(svc string, m MD, spec *SwaggerSpec) string {
 	var rt, rz string
 	if m.HasRet && m.RetTy != "" {
 		if strings.HasPrefix(m.RetTy, "[]") {
-			rt = m.RetTy; rz = "nil"
+			rt = m.RetTy
+			rz = "nil"
 		} else if isPrimitive(m.RetTy) {
-			rt = m.RetTy; rz = zeroVal(m.RetTy)
+			rt = m.RetTy
+			rz = zeroVal(m.RetTy)
 		} else {
-			rt = "*" + m.RetTy; rz = "nil"
+			rt = "*" + m.RetTy
+			rz = "nil"
 		}
 	} else if m.HasRet {
-		rt = m.RetTy; rz = zeroVal(m.RetTy)
+		rt = m.RetTy
+		rz = zeroVal(m.RetTy)
 	}
-	rp := func() string { if rt != "" { return rz + ", " }; return "" }
+	rp := func() string {
+		if rt != "" {
+			return rz + ", "
+		}
+		return ""
+	}
 
 	pf := m.Path
 	for _, a2 := range args {
 		if a2.in == "path" {
-			v := "%s"; if a2.t == "int" || a2.t == "int64" { v = "%d" }
+			v := "%s"
+			if a2.t == "int" || a2.t == "int64" {
+				v = "%d"
+			}
 			pf = strings.ReplaceAll(pf, "{"+a2.sw+"}", v)
 		}
 	}
 
 	var qp, ba []a
 	for _, a2 := range args {
-		if a2.in == "query" { qp = append(qp, a2) }
-		if a2.in == "body" { ba = append(ba, a2) }
+		if a2.in == "query" {
+			qp = append(qp, a2)
+		}
+		if a2.in == "body" {
+			ba = append(ba, a2)
+		}
 	}
 
-	sum := m.Summary; if sum == "" { sum = m.OpID }
+	sum := m.Summary
+	if sum == "" {
+		sum = m.OpID
+	}
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("// %s — %s\n// %s %s\n", gn, sum, m.Method, m.Path))
 	b.WriteString(fmt.Sprintf("func (s *%s) %s(ctx context.Context%s) ", ss, gn, as))
-	if rt != "" { b.WriteString(fmt.Sprintf("(%s, *Response, error)", rt)) } else { b.WriteString("(*Response, error)") }
+	if rt != "" {
+		b.WriteString(fmt.Sprintf("(%s, *Response, error)", rt))
+	} else {
+		b.WriteString("(*Response, error)")
+	}
 	b.WriteString(" {\n")
 
 	b.WriteString(fmt.Sprintf("\tu := s.client.base.JoinPath(fmt.Sprintf(\"%s\"", eq(pf)))
-	for _, a2 := range args { if a2.in == "path" { b.WriteString(fmt.Sprintf(", %s", a2.n)) } }
+	for _, a2 := range args {
+		if a2.in == "path" {
+			b.WriteString(fmt.Sprintf(", %s", a2.n))
+		}
+	}
 	b.WriteString("))\n")
 
 	if len(qp) > 0 {
@@ -360,12 +444,16 @@ func genMethod(svc string, m MD, spec *SwaggerSpec) string {
 		if m.RetTy == "string" || m.RetTy == "[]byte" {
 			b.WriteString("\trawBody, err := io.ReadAll(resp.Body)\n")
 			b.WriteString(fmt.Sprintf("\tif err != nil { return %snil, fmt.Errorf(\"read: %%w\", err) }\n", rp()))
-			if m.RetTy == "string" { b.WriteString("\treturn string(rawBody), &Response{Response: resp}, nil\n") } else { b.WriteString("\treturn rawBody, &Response{Response: resp}, nil\n") }
+			if m.RetTy == "string" {
+				b.WriteString("\treturn string(rawBody), &Response{Response: resp}, nil\n")
+			} else {
+				b.WriteString("\treturn rawBody, &Response{Response: resp}, nil\n")
+			}
 		} else if strings.HasPrefix(m.RetTy, "[]") {
 			b.WriteString(fmt.Sprintf("\tvar result %s\n", rt))
 			b.WriteString(fmt.Sprintf("\tif err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return %snil, fmt.Errorf(\"decode: %%w\", err) }\n", rp()))
 			b.WriteString("\treturn result, &Response{Response: resp}, nil\n")
-	} else if isPrimitive(m.RetTy) {
+		} else if isPrimitive(m.RetTy) {
 			// primitive non-string: decode into the value directly, return without pointer
 			b.WriteString(fmt.Sprintf("\tvar result %s\n", m.RetTy))
 			b.WriteString(fmt.Sprintf("\tif err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return %s nil, fmt.Errorf(\"decode: %%w\", err) }\n", rp()))
@@ -383,46 +471,125 @@ func genMethod(svc string, m MD, spec *SwaggerSpec) string {
 	return b.String()
 }
 
+// hoistInlineObjects promotes every inline titled object in an operation's
+// response schema (e.g. UserSearchResults: {data: [User], ok}) into the
+// definitions, so the SDK gets a real type instead of interface{}. A title
+// that collides with a differently shaped definition is refused loudly.
+func hoistInlineObjects(spec *SwaggerSpec) {
+	for _, ops := range spec.Paths {
+		for _, op := range ops {
+			for _, r := range op.Responses {
+				s := r.Schema
+				if s == nil || s.Ref != "" || s.Title == "" || s.Type != "object" || len(s.Props) == 0 {
+					continue
+				}
+				if existing, ok := spec.Defs[s.Title]; ok {
+					x, _ := json.Marshal(existing.Props)
+					y, _ := json.Marshal(s.Props)
+					if string(x) != string(y) {
+						fmt.Fprintf(os.Stderr, "gen: inline response object %q differs from the definition of the same name\n", s.Title)
+						os.Exit(1)
+					}
+					continue
+				}
+				spec.Defs[s.Title] = *s
+			}
+		}
+	}
+}
+
 // ---------- HELPERS ----------
 
 var refRe = regexp.MustCompile(`#/definitions/(.+)`)
 
 func gt(s *Schema, spec *SwaggerSpec) string {
-	if s == nil { return "interface{}" }
+	if s == nil {
+		return "interface{}"
+	}
 	if s.Ref != "" {
 		m := refRe.FindStringSubmatch(s.Ref)
-		if len(m) > 1 { return "*" + pc(m[1]) }
+		if len(m) > 1 {
+			return "*" + pc(m[1])
+		}
 		return "interface{}"
 	}
 	switch s.Type {
-	case "string": if s.Format == "date-time" { return "time.Time" }; return "string"
-	case "integer": if s.Format == "int64" { return "int64" }; return "int"
-	case "number": return "float64"
-	case "boolean": return "bool"
-	case "array": if s.Items != nil { return "[]" + gt(s.Items, spec) }; return "[]interface{}"
-	case "object": if s.Addl != nil { return "map[string]" + gt(s.Addl, spec) }; return "interface{}"
-	case "file": return "[]byte"
-	default: return "interface{}"
+	case "string":
+		if s.Format == "date-time" {
+			return "time.Time"
+		}
+		return "string"
+	case "integer":
+		if s.Format == "int64" {
+			return "int64"
+		}
+		return "int"
+	case "number":
+		return "float64"
+	case "boolean":
+		return "bool"
+	case "array":
+		if s.Items != nil {
+			return "[]" + gt(s.Items, spec)
+		}
+		return "[]interface{}"
+	case "object":
+		if s.Addl != nil {
+			return "map[string]" + gt(s.Addl, spec)
+		}
+		return "interface{}"
+	case "file":
+		return "[]byte"
+	default:
+		return "interface{}"
 	}
 }
 func pt(p *Param, spec *SwaggerSpec) string {
-	if p.Schema != nil { return gt(p.Schema, spec) }
+	if p.Schema != nil {
+		return gt(p.Schema, spec)
+	}
 	return gt(&Schema{Type: p.Type, Format: p.Format}, spec)
 }
 func pc(s string) string {
-	s = strings.ReplaceAll(s, "_", " "); s = strings.ReplaceAll(s, "-", " ")
+	s = strings.ReplaceAll(s, "_", " ")
+	s = strings.ReplaceAll(s, "-", " ")
 	ws := strings.Fields(s)
-	for i, w := range ws { if len(w) > 0 { ws[i] = strings.ToUpper(w[:1]) + w[1:] } }
+	for i, w := range ws {
+		if len(w) > 0 {
+			ws[i] = strings.ToUpper(w[:1]) + w[1:]
+		}
+	}
 	return strings.Join(ws, "")
 }
-func cc(s string) string { p := pc(s); if len(p) > 0 { return strings.ToLower(p[:1]) + p[1:] }; return p }
-func tc(s string) string { if len(s) > 0 { return strings.ToUpper(s[:1]) + strings.ToLower(s[1:]) }; return s }
-func eq(s string) string { return strings.ReplaceAll(s, `"`, `\"`) }
+func cc(s string) string {
+	p := pc(s)
+	if len(p) > 0 {
+		return strings.ToLower(p[:1]) + p[1:]
+	}
+	return p
+}
+func tc(s string) string {
+	if len(s) > 0 {
+		return strings.ToUpper(s[:1]) + strings.ToLower(s[1:])
+	}
+	return s
+}
+func eq(s string) string     { return strings.ReplaceAll(s, `"`, `\"`) }
 func last(ref string) string { ps := strings.Split(ref, "/"); return ps[len(ps)-1] }
-func sortedKeys[V any](m map[string]V) []string { ks := make([]string, 0, len(m)); for k := range m { ks = append(ks, k) }; sort.Strings(ks); return ks }
-func isAlpha(r rune) bool { return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') }
+func sortedKeys[V any](m map[string]V) []string {
+	ks := make([]string, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	return ks
+}
+func isAlpha(r rune) bool {
+	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
+}
 
-var kws = map[string]bool{"type":true,"range":true,"func":true,"map":true,"chan":true,"interface":true,"struct":true,"go":true,"select":true,"case":true,"default":true,"for":true,"break":true,"continue":true,"if":true,"else":true,"return":true,"switch":true,"var":true,"const":true,"import":true,"package":true,"defer":true,"goto":true,"fallthrough":true}
+var kws = map[string]bool{"type": true, "range": true, "func": true, "map": true, "chan": true, "interface": true, "struct": true, "go": true, "select": true, "case": true, "default": true, "for": true, "break": true, "continue": true, "if": true, "else": true, "return": true, "switch": true, "var": true, "const": true, "import": true, "package": true, "defer": true, "goto": true, "fallthrough": true}
+
 func kw(s string) bool { return kws[strings.ToLower(s)] }
 func writeFile(path, content string) {
 	// Post-process: only keep imports that are actually used.
@@ -470,18 +637,25 @@ func genSpecVersion(spec *SwaggerSpec) string {
 
 func isPrimitive(t string) bool {
 	switch t {
-	case "string", "int", "int64", "float64", "bool", "[]byte": return true
+	case "string", "int", "int64", "float64", "bool", "[]byte":
+		return true
 	}
 	return false
 }
 func zeroVal(t string) string {
 	switch t {
-	case "string": return `""`
-	case "time.Time": return "(time.Time{})"
-	case "int", "int64", "float64": return "0"
-	case "bool": return "false"
-	case "[]byte": return "nil"
-	default: return "nil"
+	case "string":
+		return `""`
+	case "time.Time":
+		return "(time.Time{})"
+	case "int", "int64", "float64":
+		return "0"
+	case "bool":
+		return "false"
+	case "[]byte":
+		return "nil"
+	default:
+		return "nil"
 	}
 }
 
@@ -529,14 +703,23 @@ func stripUnusedImports(content string) string {
 
 func zeroForType(t string) string {
 	switch t {
-	case "int", "int64": return "0"
-	case "float64": return "0"
-	case "bool": return "false"
-	case "string": return `""`
-	case "time.Time": return "(time.Time{})"
+	case "int", "int64":
+		return "0"
+	case "float64":
+		return "0"
+	case "bool":
+		return "false"
+	case "string":
+		return `""`
+	case "time.Time":
+		return "(time.Time{})"
 	default:
-		if strings.HasPrefix(t, "[]") { return "nil" }
-		if strings.HasPrefix(t, "*") { return "nil" }
+		if strings.HasPrefix(t, "[]") {
+			return "nil"
+		}
+		if strings.HasPrefix(t, "*") {
+			return "nil"
+		}
 		return "nil"
 	}
 }
@@ -625,14 +808,22 @@ func genCLICommands(spec *SwaggerSpec) string {
 // Most are just pc(svc), but some differ (e.g. activitypub → ActivityPub).
 func serviceField(svc string) string {
 	switch svc {
-	case "activitypub": return "ActivityPub"
-	case "repo": return "Repo"
-	case "admin": return "Admin"
-	case "org": return "Org"
-	case "user": return "User"
-	case "notify": return "Notify"
-	case "misc": return "Misc"
-	default: return pc(svc)
+	case "activitypub":
+		return "ActivityPub"
+	case "repo":
+		return "Repo"
+	case "admin":
+		return "Admin"
+	case "org":
+		return "Org"
+	case "user":
+		return "User"
+	case "notify":
+		return "Notify"
+	case "misc":
+		return "Misc"
+	default:
+		return pc(svc)
 	}
 }
 
@@ -645,11 +836,12 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 
 	// Separate params by type
 	type cliParam struct {
-		flagName string
-		goName   string
-		goType   string
-		required bool
-		isBody   bool
+		flagName  string
+		shorthand string
+		goName    string
+		goType    string
+		required  bool
+		isBody    bool
 		// bodyDef: when the body param refs a definition, its name — lets the
 		// emitter detect option structs with a required string `body` property
 		// and accept plain text for them (r130).
@@ -664,11 +856,24 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 				goType:   pt(&p, spec),
 				required: p.In == "path",
 				isBody:   p.In == "body",
+				// The repo path param takes the global -r shorthand. Without it the
+				// local --repo shadowed the persistent -r and `-r owner/name` died at
+				// parsing ("unknown shorthand flag: 'r'") on every generated command,
+				// while every polished command accepted it (#178). With the shorthand
+				// the value lands on the local flag and cmd.adoptRepoFlag splits it
+				// into owner+repo before cobra validates required flags.
+				shorthand: shorthandFor(p),
 			}
 			if p.In == "body" && p.Schema != nil && p.Schema.Ref != "" {
 				cp.bodyDef = strings.TrimPrefix(p.Schema.Ref, "#/definitions/")
 			}
-			if cp.isBody { bodyParams = append(bodyParams, cp) } else if p.In == "query" { queryParams = append(queryParams, cp) } else { pathParams = append(pathParams, cp) }
+			if cp.isBody {
+				bodyParams = append(bodyParams, cp)
+			} else if p.In == "query" {
+				queryParams = append(queryParams, cp)
+			} else {
+				pathParams = append(pathParams, cp)
+			}
 		}
 	}
 
@@ -699,8 +904,14 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 			b.WriteString(fmt.Sprintf("\t\tvar %s bool\n", flag))
 			b.WriteString(fmt.Sprintf("\t\tmc.Flags().BoolVar(&%s, %q, false, %q)\n", flag, cp.flagName, cp.flagName))
 		} else {
+			// A shorthand is only ever needed for the repo param (a string); the
+			// other kinds keep the plain registration they have always had.
 			b.WriteString(fmt.Sprintf("\t\tvar %s string\n", flag))
-			b.WriteString(fmt.Sprintf("\t\tmc.Flags().StringVar(&%s, %q, \"\", %q)\n", flag, cp.flagName, cp.flagName))
+			if cp.shorthand != "" {
+				b.WriteString(fmt.Sprintf("\t\tmc.Flags().StringVarP(&%s, %q, %q, \"\", %q)\n", flag, cp.flagName, cp.shorthand, cp.flagName))
+			} else {
+				b.WriteString(fmt.Sprintf("\t\tmc.Flags().StringVar(&%s, %q, \"\", %q)\n", flag, cp.flagName, cp.flagName))
+			}
 		}
 	}
 
@@ -768,7 +979,9 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 	}
 
 	callStr := fmt.Sprintf("cli.%s.%s(context.Background()", svcFld, methodName)
-	if len(callArgs) > 0 { callStr += ", " + strings.Join(callArgs, ", ") }
+	if len(callArgs) > 0 {
+		callStr += ", " + strings.Join(callArgs, ", ")
+	}
 	callStr += ")"
 
 	if m.HasRet && m.RetTy != "" {
@@ -803,6 +1016,18 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 	return b.String()
 }
 
+// shorthandFor gives the generated tree the repo shorthand the polished surface
+// already has. Only a `repo` path param qualifies: without the shorthand the
+// command's own --repo shadows the persistent -r, so `-r owner/name` is rejected
+// at parsing on every generated command while every polished command accepts it
+// (#178). No other param needs a shorthand.
+func shorthandFor(p Param) string {
+	if p.In == "path" && p.Name == "repo" {
+		return "r"
+	}
+	return ""
+}
+
 // dashCase converts camelCase or snake_case to kebab-case for CLI flags/commands.
 func dashCase(s string) string {
 	var b strings.Builder
@@ -834,7 +1059,9 @@ func cmdNameFor(svc, opID string) string {
 
 // eqStr escapes a string for use as a Go string literal.
 func eqStr(s string) string {
-	if s == "" { return "" }
+	if s == "" {
+		return ""
+	}
 	return strings.ReplaceAll(s, `"`, `\\\"`)
 }
 
@@ -1010,19 +1237,19 @@ var fxNeedNames = []string{
 var apiExpectStatus = map[string]int{
 	// Membership/follow/star checks answer 204 when yes, 404 when no — the
 	// fixture's answer for each is deterministic:
-	"orgIsMember":           204, // the secondary user is in the org's team
-	"repoCheckCollaborator": 204, // …and a collaborator of the repo
+	"orgIsMember":               204, // the secondary user is in the org's team
+	"repoCheckCollaborator":     204, // …and a collaborator of the repo
 	"userCurrentCheckFollowing": 204, // root follows the secondary user
-	"userCurrentCheckStarring": 204, // …and stars the fixture repo
-	"orgIsPublicMember":     404, // publicizing needs the org owner, not the site admin
-	"userCheckFollowing":    404, // following as the disposable user needs its own credentials
-	"repoPullRequestIsMerged": 404, // the fixture PR is open (204 once merged)
-	"repoGetCommitPullRequest": 404, // looked up by MERGED commit: an open PR never matches
-	"repoListTeams":         405, // the fixture repo is user-owned, not an org's
-	"repoGetActionJobLogs":  404, // no runner: the job never produced a log
+	"userCurrentCheckStarring":  204, // …and stars the fixture repo
+	"orgIsPublicMember":         404, // publicizing needs the org owner, not the site admin
+	"userCheckFollowing":        404, // following as the disposable user needs its own credentials
+	"repoPullRequestIsMerged":   404, // the fixture PR is open (204 once merged)
+	"repoGetCommitPullRequest":  404, // looked up by MERGED commit: an open PR never matches
+	"repoListTeams":             405, // the fixture repo is user-owned, not an org's
+	"repoGetActionJobLogs":      404, // no runner: the job never produced a log
 	// /actions/run is reserved for the automatic actions token; a personal
 	// access token is rejected by design.
-	"getActionsRun":         403,
+	"getActionsRun": 403,
 	// not a fork: the fixture repo cannot be synced.
 	"repoSyncForkBranchInfo": 400, "repoSyncForkDefaultInfo": 400,
 	// the spec-required `shas` query takes a comma list of blob shas; a
@@ -1030,10 +1257,10 @@ var apiExpectStatus = map[string]int{
 	"GetBlobs": 400,
 	// Server bugs — a 500 where a 4xx belongs. The expectation makes the
 	// finding visible and its upstream fix loud.
-	"orgCreateTeam":                500, // CreateTeamOption without units
-	"issueCreateIssueAttachment":   500, // a non-multipart body
+	"orgCreateTeam":                     500, // CreateTeamOption without units
+	"issueCreateIssueAttachment":        500, // a non-multipart body
 	"issueCreateIssueCommentAttachment": 500,
-	"repoApplyDiffPatch":           500, // git apply on an empty patch list
+	"repoApplyDiffPatch":                500, // git apply on an empty patch list
 }
 
 // apiReachOnly lists operations with no path params whose success depends on
@@ -1041,13 +1268,13 @@ var apiExpectStatus = map[string]int{
 // parity check but are exempt from the success-path assertion: "404 because
 // federation is off" is the CI container's config, not the CLI.
 var apiReachOnly = map[string]bool{
-	"activitypubInstanceActor":     true, // federation disabled
-	"activitypubInstanceActorInbox": true,
+	"activitypubInstanceActor":       true, // federation disabled
+	"activitypubInstanceActorInbox":  true,
 	"activitypubInstanceActorOutbox": true,
-	"getNodeInfo":                  true, // not served under /api/v1
-	"getSSHSigningKey":             true, // no signing key configured
-	"repoListGitHooks":             true, // git hooks disabled for the API
-	"repoListFlags":                true, // [repository] ENABLE_FLAGS off
+	"getNodeInfo":                    true, // not served under /api/v1
+	"getSSHSigningKey":               true, // no signing key configured
+	"repoListGitHooks":               true, // git hooks disabled for the API
+	"repoListFlags":                  true, // [repository] ENABLE_FLAGS off
 }
 
 // quotaRoutesAreConfigGated: every /quota route is registered only when
@@ -1061,7 +1288,7 @@ func reachOnly(path, opID string) bool {
 // generator validates every field name and need against the lists above.
 type apiCase struct {
 	OpID, Method, Path string
-	Svc, Cmd           string   // `fj api <svc> <cmd>`
+	Svc, Cmd           string      // `fj api <svc> <cmd>`
 	PathArgs           [][4]string // (path param, flag, fixture field | "", literal | "") in spec order: a mapped param names a fixtureSet field; an unmapped one carries a typed placeholder so the command still runs (reach tier)
 	Query              [][2]string // (flag, value) — required query params only
 	Body, BodyFlag     string      // synthesized JSON + the flag carrying it ("" = none)
@@ -1310,6 +1537,12 @@ func genIntegrationTests(spec *SwaggerSpec) string {
 	for _, n := range names {
 		fmt.Fprintf(&b, "\t%q: fixtureSet{}.%s,\n", n, n)
 	}
+	// the polished-command tests read seeded state by name too (fxNamedFields)
+	for _, n := range sortedSet(fxNamedFieldNames()) {
+		if !fields[n] {
+			fmt.Fprintf(&b, "\t%q: fixtureSet{}.%s,\n", n, n)
+		}
+	}
 	b.WriteString("}\n\n")
 	names = sortedKeys(bodyTypes)
 	b.WriteString("// apiBodyTypes lets the harness marshal a synthesized body through the SDK\n// option type, so the raw side sends the exact bytes the CLI side sends.\nvar apiBodyTypes = map[string]any{\n")
@@ -1430,6 +1663,10 @@ type PolishCommand struct {
 	Row       *PolishRender              `json:"row,omitempty"`
 	Entries   *PolishEntries             `json:"entries,omitempty"`
 	Lines     []PolishLine               `json:"lines,omitempty"`
+	// Test proves the command against a live instance (zz_generated_command_test.go);
+	// Also adds named scenarios. Absent only with a descriptor-level testSkips entry.
+	Test *PolishTest      `json:"test,omitempty"`
+	Also []PolishScenario `json:"also,omitempty"`
 }
 
 type PolishArg struct {
@@ -1445,8 +1682,11 @@ type PolishFlag struct {
 }
 
 type PolishBodyField struct {
-	Flag     string `json:"flag"`
-	Short    string `json:"short,omitempty"`
+	Flag  string `json:"flag"`
+	Short string `json:"short,omitempty"`
+	// Default pre-fills a string field (`--base main`); a required field
+	// cannot have one — the requirement would never bite.
+	Default  string `json:"default,omitempty"`
 	Required bool   `json:"required,omitempty"`
 	Help     string `json:"help,omitempty"`
 }
@@ -1482,14 +1722,39 @@ var polishRenderers = map[string]string{
 	"timeStr":        "s",
 	"valI64":         "d",
 	"commitStateStr": "s",
+	"optSuffix":      "s",
+	"iff":            "s",
 }
+
+// polishStringLitRe matches a Go string literal — a render helper's text
+// argument ('" — "', '" (branch deleted)"').
+var polishStringLitRe = regexp.MustCompile(`^"(?:[^"\\]|\\.)*"$`)
+
+// polishError is the panic polishFatal raises for a descriptor the generator
+// must refuse; main reports it and exits (tests can catch it instead).
+type polishError struct{ msg string }
+
+func (e polishError) Error() string { return e.msg }
 
 func polishFatal(format string, a ...any) {
-	fmt.Fprintf(os.Stderr, "polish: "+format+"\n", a...)
-	os.Exit(1)
+	panic(polishError{fmt.Sprintf(format, a...)})
 }
 
-var polishIdentRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+// reportPolishError, deferred in main, turns a refused descriptor into the
+// exit the CLI has always had — and lets anything else keep panicking.
+func reportPolishError() {
+	if r := recover(); r != nil {
+		if e, ok := r.(polishError); ok {
+			fmt.Fprintf(os.Stderr, "polish: %v\n", e)
+			os.Exit(1)
+		}
+		panic(r)
+	}
+}
+
+// a column identifier: a response field (or one level into an object field:
+// Head.Ref), or a bound arg/flag var
+var polishIdentRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?$`)
 var polishFuncRe = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)$`)
 
 // goFieldName replicates the zz_generated_types.go field naming (json name →
@@ -1547,6 +1812,8 @@ func verbForType(t string) string {
 
 // responseFields maps Go field name → printf verb for a spec definition.
 // Pointer-ish fields map to "" (wrap them: stateStr(State), timeStr(DueOn)).
+// An object field's own printable fields are flattened one level deep
+// (Head.Ref, Owner.Login): what a view of a nested object prints.
 func responseFields(def string, spec *SwaggerSpec) map[string]string {
 	s, ok := spec.Defs[def]
 	if !ok {
@@ -1559,6 +1826,20 @@ func responseFields(def string, spec *SwaggerSpec) map[string]string {
 			t = "*time.Time"
 		}
 		fields[goFieldName(pn)] = verbForType(t)
+	}
+	for pn, ps := range s.Props {
+		if ps.Ref == "" {
+			continue
+		}
+		nested, ok := spec.Defs[last(ps.Ref)]
+		if !ok {
+			continue
+		}
+		for nn, nps := range nested.Props {
+			if v := verbForType(gt(&nps, spec)); v != "" {
+				fields[goFieldName(pn)+"."+goFieldName(nn)] = v
+			}
+		}
 	}
 	return fields
 }
@@ -1580,6 +1861,52 @@ func polishResolve(name, recv string, fields, vars map[string]string, where stri
 
 // polishArgExpr renders an expression in helper-argument position. Pointer
 // fields are exactly what helpers exist for, so no bare-print restriction.
+// polishCallArgs renders a helper call's argument list: each argument is a
+// Go string literal or a resolvable expression (optSuffix(" — ", FullName),
+// iff(deleteBranch, " (branch deleted)")). Commas inside literals or nested
+// calls do not split the list.
+func polishCallArgs(args, recv string, fields, vars map[string]string, where string, touched *bool) []string {
+	args = strings.TrimSpace(args)
+	if args == "" {
+		return nil
+	}
+	var parts []string
+	depth, start := 0, 0
+	quote, escaped := false, false
+	for i, r := range args {
+		switch {
+		case escaped:
+			escaped = false
+		case quote && r == '\\':
+			escaped = true
+		case r == '"':
+			quote = !quote
+		case quote:
+		case r == '(':
+			depth++
+		case r == ')':
+			depth--
+		case r == ',' && depth == 0:
+			parts = append(parts, args[start:i])
+			start = i + 1
+		}
+	}
+	parts = append(parts, args[start:])
+	if len(parts) > 2 {
+		polishFatal("%s: a render helper takes at most two arguments", where)
+	}
+	out := make([]string, len(parts))
+	for i, a := range parts {
+		a = strings.TrimSpace(a)
+		if polishStringLitRe.MatchString(a) {
+			out[i] = a
+			continue
+		}
+		out[i] = polishArgExpr(a, recv, fields, vars, where, touched)
+	}
+	return out
+}
+
 func polishArgExpr(e, recv string, fields, vars map[string]string, where string, touched *bool) string {
 	e = strings.TrimSpace(e)
 	if m := polishFuncRe.FindStringSubmatch(e); m != nil && !strings.Contains(m[2], ",") {
@@ -1604,12 +1931,9 @@ func polishArgExpr(e, recv string, fields, vars map[string]string, where string,
 // response field was referenced (decides if the SDK result is bound).
 func polishRenderExpr(e, recv string, fields, vars map[string]string, where string, touched *bool) (string, string) {
 	e = strings.TrimSpace(e)
-	if m := polishFuncRe.FindStringSubmatch(e); m != nil && !strings.Contains(m[2], ",") {
-		verb, ok := polishRenderers[m[1]]
-		if !ok {
-			polishFatal("%s: unknown render helper %q", where, m[1])
-		}
-		return m[1] + "(" + polishArgExpr(m[2], recv, fields, vars, where, touched) + ")", verb
+	if m := polishFuncRe.FindStringSubmatch(e); m != nil && polishRenderers[m[1]] != "" {
+		verb := polishRenderers[m[1]]
+		return m[1] + "(" + strings.Join(polishCallArgs(m[2], recv, fields, vars, where, touched), ", ") + ")", verb
 	}
 	if polishIdentRe.MatchString(e) {
 		expr, verb := polishResolve(e, recv, fields, vars, where, touched)
@@ -1740,6 +2064,20 @@ func genPolishGroup(g PolishGroup, ops map[string]polishOpRef, spec *SwaggerSpec
 	return b.String()
 }
 
+// repoScopedOp reports whether an operation addresses a repository: its path
+// carries both {owner} and {repo}. Such a command resolves owner/repo (from
+// -r, flags or the git remote) and its tests run on a fixture clone; anything
+// else is host-scoped and resolves only the host.
+func repoScopedOp(m MD) bool {
+	seen := map[string]bool{}
+	for _, p := range m.Params {
+		if p.In == "path" && (p.Name == "owner" || p.Name == "repo") {
+			seen[p.Name] = true
+		}
+	}
+	return seen["owner"] && seen["repo"]
+}
+
 func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef, spec *SwaggerSpec) string {
 	where := fmt.Sprintf("%s.%s", g.Name, c.Name)
 	ref, ok := ops[c.Op]
@@ -1761,14 +2099,15 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 	}
 
 	// ---- resolve bindings ------------------------------------------------
-	// args: path params as positionals
+	// args: path params (and, when a descriptor wants a positional filter, query
+	// params) as positionals
 	argVars := map[string]string{} // param name -> var name
 	argVerbs := map[string]string{}
 	for _, a := range c.Args {
 		found := false
 		for i := range m.Params {
 			p := &m.Params[i]
-			if p.Name == a.Name && p.In == "path" {
+			if p.Name == a.Name && (p.In == "path" || p.In == "query") {
 				found = true
 				switch pt(p, spec) {
 				case "int64", "int":
@@ -1782,7 +2121,7 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			}
 		}
 		if !found {
-			polishFatal("%s: arg %q is not a path param of %s", where, a.Name, c.Op)
+			polishFatal("%s: arg %q is not a path or query param of %s", where, a.Name, c.Op)
 		}
 	}
 
@@ -1802,6 +2141,9 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		if !ok {
 			continue
 		}
+		if _, isArg := argVars[p.Name]; isArg {
+			polishFatal("%s: %s is bound both as an arg and as a param", where, p.Name)
+		}
 		t := pt(p, spec)
 		var kind string
 		switch {
@@ -1815,6 +2157,8 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			kind = "int"
 		case t == "time.Time":
 			kind = "time"
+		case t == "[]interface{}":
+			kind = "strslice" // a comma-separated string flag, parsed at the call
 		default:
 			polishFatal("%s: param %s has unsupported type %s", where, p.Name, t)
 		}
@@ -1862,6 +2206,9 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		}
 		if _, dup := c.BodyConst[jn]; dup {
 			polishFatal("%s: body field %q bound twice (flag + const)", where, jn)
+		}
+		if f.Required && f.Default != "" {
+			polishFatal("%s: body field %q is required and has a default", where, jn)
 		}
 		t := gt(&ps, spec)
 		var kind string
@@ -1936,11 +2283,13 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			vars[pb.varName] = "d"
 		}
 	}
-	for jn, bb := range bodyBinds {
-		if bb.kind == "string" || bb.kind == "stringalias" {
+	for _, bb := range bodyBinds {
+		switch bb.kind {
+		case "string", "stringalias":
 			vars[safeVar(bb.f.Flag)] = "s"
+		case "bool":
+			vars[safeVar(bb.f.Flag)] = "t"
 		}
-		_ = jn
 	}
 
 	type outLine struct {
@@ -2011,7 +2360,9 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 				polishFatal("%s: unlessEmpty field %q not in %s", where, ln.UnlessEmpty, base)
 			}
 			gn := goFieldName(ln.UnlessEmpty)
-			if ps.Type == "string" && ps.Format == "" {
+			// any string format (plain, email, uri, …) is a Go string guarded
+			// by emptiness; a date-time is an optional time guarded by nil
+			if ps.Type == "string" && ps.Format != "date-time" {
 				ol.guard = fmt.Sprintf("res.%s != \"\"", gn)
 			} else if ps.Type == "string" && ps.Format == "date-time" {
 				ol.guard = fmt.Sprintf("res.%s != nil", gn)
@@ -2036,7 +2387,7 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		}
 		for i, v := range verbs {
 			if v != ol.verbs[i] {
-				polishFatal("%s: format %q verb %d is %%%c but column %d is %%%c", where, ol.format, i+1, v, i+1, ol.verbs[i])
+				polishFatal("%s: format %q verb %d is %%%s but column %d is %%%s", where, ol.format, i+1, v, i+1, ol.verbs[i])
 			}
 		}
 	}
@@ -2074,6 +2425,9 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		case "time":
 			varDecls = append(varDecls, fmt.Sprintf("\tvar %s string", pb.varName))
 			reg(pb.varName, pb.flag.Flag, pb.flag.Short, "", help)
+		case "strslice":
+			varDecls = append(varDecls, fmt.Sprintf("\tvar %s string", pb.varName))
+			reg(pb.varName, pb.flag.Flag, pb.flag.Short, "", help+" (comma-separated)")
 		case "bool":
 			varDecls = append(varDecls, fmt.Sprintf("\tvar %s bool", pb.varName))
 			flagRegs = append(flagRegs, fmt.Sprintf("\tcmd.Flags().BoolVar(&%s, %q, false, %q)", pb.varName, pb.flag.Flag, eq(help)))
@@ -2101,7 +2455,7 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		switch bb.kind {
 		case "string", "stringalias":
 			varDecls = append(varDecls, fmt.Sprintf("\tvar %s string", vn))
-			reg(vn, bb.f.Flag, bb.f.Short, "", help)
+			reg(vn, bb.f.Flag, bb.f.Short, bb.f.Default, help)
 		case "time":
 			varDecls = append(varDecls, fmt.Sprintf("\tvar %s string", vn))
 			reg(vn, bb.f.Flag, bb.f.Short, "", help)
@@ -2120,6 +2474,38 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		b.WriteString(d + "\n")
 	}
 
+	// What `required` means for this command, computed before any emission so the
+	// two halves can be written where they belong: the empty-value check first
+	// inside RunE (a refusal must precede any request), and cobra's
+	// required-flagging after the flags exist.
+	//
+	// The absent half uses cobra's own required-flagging — the same mechanism the
+	// raw `api` generator already uses for path params, and the one the CLI's
+	// error surface reads (pkg/cmd/errors.go). Enforcement, the command listing,
+	// --help and the one-line usage on a mistake are then one mechanism and
+	// cannot disagree (#178). The inline guard this replaces was invisible to all
+	// of them: the polished surface listed no Required Flags and its refusal
+	// printed no usage, while `fj api …` showed both.
+	var requiredFlags []string
+	var requiredTexts [][2]string // (flag, var) — the empty half
+	for _, jn := range bodyJns {
+		bb := bodyBinds[jn]
+		if bb.kind == "const" || !bb.f.Required {
+			continue
+		}
+		// `required` is a statement about a text flag. A bool or int flag always
+		// carries a value, so it can never be reported missing — a descriptor that
+		// asks for it is refused here rather than rendered as a check that cannot
+		// fail.
+		switch bb.kind {
+		case "string", "stringalias", "time":
+			requiredFlags = append(requiredFlags, bb.f.Flag)
+			requiredTexts = append(requiredTexts, [2]string{bb.f.Flag, safeVar(bb.f.Flag)})
+		default:
+			polishFatal("%s: body field %q is required and is %s — required applies to a text flag; a bool/int flag always has a value, so nothing could ever report it missing", where, jn, bb.kind)
+		}
+	}
+
 	use := c.Use
 	if use == "" {
 		use = c.Name
@@ -2135,12 +2521,13 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 	}
 	b.WriteString("\t\tRunE: func(cmd *cobra.Command, args []string) error {\n")
 
-	// required checks
-	for _, jn := range bodyJns {
-		bb := bodyBinds[jn]
-		if bb.kind != "const" && bb.f.Required {
-			b.WriteString(fmt.Sprintf("\t\t\tif %s == \"\" { return fmt.Errorf(\"--%s is required\") }\n", safeVar(bb.f.Flag), bb.f.Flag))
-		}
+	// The empty half of `required`, as one helper call per field. It stays a
+	// per-field decision rather than a client-wide rule because the server does
+	// accept an empty value for some required params — GET
+	// /repos/{owner}/{repo}/contents/{filepath} with an empty filepath lists the
+	// repository root — so "required" cannot mean "non-empty" everywhere.
+	for _, rt := range requiredTexts {
+		b.WriteString(fmt.Sprintf("\t\t\tif err := requiredText(cmd, %q, %s); err != nil { return err }\n", rt[0], rt[1]))
 	}
 	// time parses
 	for _, jn := range bodyJns {
@@ -2176,7 +2563,7 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		kind := ""
 		for i := range m.Params {
 			p := &m.Params[i]
-			if p.Name == a.Name && p.In == "path" {
+			if p.Name == a.Name && (p.In == "path" || p.In == "query") {
 				if t := pt(p, spec); t == "int64" || t == "int" {
 					kind = "int"
 				} else {
@@ -2192,22 +2579,25 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		}
 	}
 
-	b.WriteString("\t\t\tc, owner, repo, err := resolveClient(cmd)\n")
-	b.WriteString("\t\t\tif err != nil { return err }\n")
+	if repoScopedOp(m) {
+		b.WriteString("\t\t\tc, owner, repo, err := resolveClient(cmd)\n")
+		b.WriteString("\t\t\tif err != nil { return err }\n")
+	} else {
+		b.WriteString("\t\t\thost, _ := cmd.Flags().GetString(\"host\")\n")
+		b.WriteString("\t\t\tc, err := resolveHostClient(cmd, host)\n")
+		b.WriteString("\t\t\tif err != nil { return err }\n")
+	}
 
 	// call args in spec order (mirrors the SDK signature exactly)
 	var callArgs []string
-	sawOwner, sawRepo := false, false
 	for i := range m.Params {
 		p := &m.Params[i]
 		switch p.In {
 		case "path":
 			switch p.Name {
 			case "owner":
-				sawOwner = true
 				callArgs = append(callArgs, "owner")
 			case "repo":
-				sawRepo = true
 				callArgs = append(callArgs, "repo")
 			default:
 				if _, ok := argVars[p.Name]; ok {
@@ -2219,10 +2609,15 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 				}
 			}
 		case "query":
-			if pb, ok := paramBinds[p.Name]; ok {
-				if pb.kind == "time" {
+			if v, ok := argVars[p.Name]; ok {
+				callArgs = append(callArgs, v)
+			} else if pb, ok := paramBinds[p.Name]; ok {
+				switch pb.kind {
+				case "time":
 					callArgs = append(callArgs, "timeArg("+pb.varName+"Val)")
-				} else {
+				case "strslice":
+					callArgs = append(callArgs, "parseStringSlice("+pb.varName+")")
+				default:
 					callArgs = append(callArgs, pb.varName)
 				}
 			} else if cv, ok := c.Consts[p.Name]; ok {
@@ -2252,9 +2647,6 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			}
 			callArgs = append(callArgs, lit)
 		}
-	}
-	if !sawOwner || !sawRepo {
-		polishFatal("%s: polished commands are repo-scoped; %s has no owner/repo path params", where, c.Op)
 	}
 
 	callStr := fmt.Sprintf("c.%s.%s(context.Background()", svcFld, methodName)
@@ -2309,6 +2701,11 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 	b.WriteString("\t}\n")
 	for _, r := range flagRegs {
 		b.WriteString(r + "\n")
+	}
+	// The absent half, after the flags exist so cobra can mark them: the
+	// annotation MarkFlagRequired writes is the one the CLI's error surface reads.
+	for _, f := range requiredFlags {
+		b.WriteString(fmt.Sprintf("\t_ = cmd.MarkFlagRequired(%q)\n", f))
 	}
 	b.WriteString("\treturn cmd\n}\n\n")
 	return b.String()

@@ -42,6 +42,10 @@ func loadSpec(t *testing.T) *SwaggerSpec {
 	if spec.Defs == nil {
 		spec.Defs = map[string]Schema{}
 	}
+	// The same hoisting main() applies: a test that renders a layer must load the
+	// spec the way the generator does, or it fails for a reason unrelated to what
+	// it asserts.
+	hoistInlineObjects(&spec)
 	return &spec
 }
 
