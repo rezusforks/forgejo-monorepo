@@ -7025,10 +7025,14 @@ actions, etc.) instead.`,
 		mc.Flags().StringVarP(&repocomparediff_repo, "repo", "r", "", "repo")
 		var repocomparediff_basehead string
 		mc.Flags().StringVar(&repocomparediff_basehead, "basehead", "", "basehead")
+		var repocomparediff_verification bool
+		mc.Flags().BoolVar(&repocomparediff_verification, "verification", false, "verification")
+		var repocomparediff_files bool
+		mc.Flags().BoolVar(&repocomparediff_files, "files", false, "files")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
-			res, _, err := cli.Repo.RepoCompareDiff(context.Background(), repocomparediff_owner, repocomparediff_repo, repocomparediff_basehead)
+			res, _, err := cli.Repo.RepoCompareDiff(context.Background(), repocomparediff_owner, repocomparediff_repo, repocomparediff_basehead, repocomparediff_verification, repocomparediff_files)
 			if err != nil { return err }
 			j, _ := json.MarshalIndent(res, "", "  ")
 			fmt.Println(string(j))

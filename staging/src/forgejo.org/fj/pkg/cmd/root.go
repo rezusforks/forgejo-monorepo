@@ -24,10 +24,11 @@ func NewRootCmd() *cobra.Command {
 
 	root.AddCommand(newActionsCmd())
 	root.AddCommand(newAuthCmd())
-	root.AddCommand(newRepoCmd())
 	// Descriptor-driven polished groups (gen/polish.json → zz_generated_polished.go).
 	// Wired once; adding a group is a descriptor edit + regen — no root change.
 	// (issue lives here since #116: the hand-written group migrated to the descriptor.)
+	// repo lives here since #175: view/clone mount through the group's extra seam,
+	// compare is descriptor-driven.
 	root.AddCommand(NewPolishedCmds()...)
 	root.AddCommand(newReleaseCmd())
 	root.AddCommand(newTagCmd())
