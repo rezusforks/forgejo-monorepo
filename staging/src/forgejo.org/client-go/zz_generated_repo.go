@@ -2244,8 +2244,12 @@ func (s *RepoService) RepoCheckTeam(ctx context.Context, owner string, repo stri
 
 // RepoCompareDiff — Get commit comparison information
 // GET /repos/{owner}/{repo}/compare/{basehead}
-func (s *RepoService) RepoCompareDiff(ctx context.Context, owner string, repo string, basehead string) (*Compare, *Response, error) {
+func (s *RepoService) RepoCompareDiff(ctx context.Context, owner string, repo string, basehead string, verification bool, files bool) (*Compare, *Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/compare/%s", owner, repo, basehead))
+	qry := u.Query()
+	if verification != false { qry.Set("verification", fmt.Sprintf("%v", verification)) }
+	if files != false { qry.Set("files", fmt.Sprintf("%v", files)) }
+	u.RawQuery = qry.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
 

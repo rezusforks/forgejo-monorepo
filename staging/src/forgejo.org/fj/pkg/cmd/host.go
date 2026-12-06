@@ -35,11 +35,11 @@ func resolveHostClient(cmd *cobra.Command, host string) (*forgejo.Client, error)
 	}
 	ki, _ := keys.Load()
 	if ki != nil {
-		// Try matching by hostname (strip scheme/port for keys lookup)
-		lookupHost := host
-		lookupHost = strings.TrimPrefix(strings.TrimPrefix(lookupHost, "https://"), "http://")
-		if login := ki.GetLogin(lookupHost); login != nil {
-			return client.FromKeysURL(host, ki, lookupHost)
+		// The keying lives in one place: GetLogin compares host spellings
+		// under LoginKey, so the full URL form here finds the same login as
+		// resolveClient's raw --host form (issue #140).
+		if login := ki.GetLogin(host); login != nil {
+			return client.FromKeysURL(host, ki)
 		}
 	}
 	token := os.Getenv("FORGEJO_TOKEN")

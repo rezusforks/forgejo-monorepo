@@ -460,6 +460,27 @@ func (err ErrMergeConflicts) Error() string {
 	return fmt.Sprintf("Merge Conflict Error: %v: %s\n%s", err.Err, err.StdErr, err.StdOut)
 }
 
+// ErrPullRequestNothingToMerge represents an error if merging fails because the pull request's diff against its
+// base is empty: the base branch already contains all of the pull request's changes, so merging would land
+// nothing on the base and the merge must be refused instead of reported as a no-op success.
+type ErrPullRequestNothingToMerge struct {
+	Style repo_model.MergeStyle
+}
+
+// IsErrPullRequestNothingToMerge checks if an error is a ErrPullRequestNothingToMerge.
+func IsErrPullRequestNothingToMerge(err error) bool {
+	_, ok := err.(ErrPullRequestNothingToMerge)
+	return ok
+}
+
+func (err ErrPullRequestNothingToMerge) Error() string {
+	return fmt.Sprintf("Nothing to merge: the pull request's diff against its base branch is empty (%s style)", err.Style)
+}
+
+func (err ErrPullRequestNothingToMerge) Unwrap() error {
+	return util.ErrInvalidArgument
+}
+
 // ErrMergeUnrelatedHistories represents an error if merging fails due to unrelated histories
 type ErrMergeUnrelatedHistories struct {
 	Style  repo_model.MergeStyle
