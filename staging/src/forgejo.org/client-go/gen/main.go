@@ -836,11 +836,12 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 
 	// Separate params by type
 	type cliParam struct {
-		flagName string
-		goName   string
-		goType   string
-		required bool
-		isBody   bool
+		flagName  string
+		shorthand string
+		goName    string
+		goType    string
+		required  bool
+		isBody    bool
 		// bodyDef: when the body param refs a definition, its name — lets the
 		// emitter detect option structs with a required string `body` property
 		// and accept plain text for them (r130).
@@ -855,6 +856,13 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 				goType:   pt(&p, spec),
 				required: p.In == "path",
 				isBody:   p.In == "body",
+				// The repo path param takes the global -r shorthand. Without it the
+				// local --repo shadowed the persistent -r and `-r owner/name` died at
+				// parsing ("unknown shorthand flag: 'r'") on every generated command,
+				// while every polished command accepted it (#178). With the shorthand
+				// the value lands on the local flag and cmd.adoptRepoFlag splits it
+				// into owner+repo before cobra validates required flags.
+				shorthand: shorthandFor(p),
 			}
 			if p.In == "body" && p.Schema != nil && p.Schema.Ref != "" {
 				cp.bodyDef = strings.TrimPrefix(p.Schema.Ref, "#/definitions/")
@@ -896,8 +904,14 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 			b.WriteString(fmt.Sprintf("\t\tvar %s bool\n", flag))
 			b.WriteString(fmt.Sprintf("\t\tmc.Flags().BoolVar(&%s, %q, false, %q)\n", flag, cp.flagName, cp.flagName))
 		} else {
+			// A shorthand is only ever needed for the repo param (a string); the
+			// other kinds keep the plain registration they have always had.
 			b.WriteString(fmt.Sprintf("\t\tvar %s string\n", flag))
-			b.WriteString(fmt.Sprintf("\t\tmc.Flags().StringVar(&%s, %q, \"\", %q)\n", flag, cp.flagName, cp.flagName))
+			if cp.shorthand != "" {
+				b.WriteString(fmt.Sprintf("\t\tmc.Flags().StringVarP(&%s, %q, %q, \"\", %q)\n", flag, cp.flagName, cp.shorthand, cp.flagName))
+			} else {
+				b.WriteString(fmt.Sprintf("\t\tmc.Flags().StringVar(&%s, %q, \"\", %q)\n", flag, cp.flagName, cp.flagName))
+			}
 		}
 	}
 
@@ -1000,6 +1014,18 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 	b.WriteString("\t\t}\n")
 
 	return b.String()
+}
+
+// shorthandFor gives the generated tree the repo shorthand the polished surface
+// already has. Only a `repo` path param qualifies: without the shorthand the
+// command's own --repo shadows the persistent -r, so `-r owner/name` is rejected
+// at parsing on every generated command while every polished command accepts it
+// (#178). No other param needs a shorthand.
+func shorthandFor(p Param) string {
+	if p.In == "path" && p.Name == "repo" {
+		return "r"
+	}
+	return ""
 }
 
 // dashCase converts camelCase or snake_case to kebab-case for CLI flags/commands.
@@ -2448,6 +2474,38 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		b.WriteString(d + "\n")
 	}
 
+	// What `required` means for this command, computed before any emission so the
+	// two halves can be written where they belong: the empty-value check first
+	// inside RunE (a refusal must precede any request), and cobra's
+	// required-flagging after the flags exist.
+	//
+	// The absent half uses cobra's own required-flagging — the same mechanism the
+	// raw `api` generator already uses for path params, and the one the CLI's
+	// error surface reads (pkg/cmd/errors.go). Enforcement, the command listing,
+	// --help and the one-line usage on a mistake are then one mechanism and
+	// cannot disagree (#178). The inline guard this replaces was invisible to all
+	// of them: the polished surface listed no Required Flags and its refusal
+	// printed no usage, while `fj api …` showed both.
+	var requiredFlags []string
+	var requiredTexts [][2]string // (flag, var) — the empty half
+	for _, jn := range bodyJns {
+		bb := bodyBinds[jn]
+		if bb.kind == "const" || !bb.f.Required {
+			continue
+		}
+		// `required` is a statement about a text flag. A bool or int flag always
+		// carries a value, so it can never be reported missing — a descriptor that
+		// asks for it is refused here rather than rendered as a check that cannot
+		// fail.
+		switch bb.kind {
+		case "string", "stringalias", "time":
+			requiredFlags = append(requiredFlags, bb.f.Flag)
+			requiredTexts = append(requiredTexts, [2]string{bb.f.Flag, safeVar(bb.f.Flag)})
+		default:
+			polishFatal("%s: body field %q is required and is %s — required applies to a text flag; a bool/int flag always has a value, so nothing could ever report it missing", where, jn, bb.kind)
+		}
+	}
+
 	use := c.Use
 	if use == "" {
 		use = c.Name
@@ -2463,12 +2521,13 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 	}
 	b.WriteString("\t\tRunE: func(cmd *cobra.Command, args []string) error {\n")
 
-	// required checks
-	for _, jn := range bodyJns {
-		bb := bodyBinds[jn]
-		if bb.kind != "const" && bb.f.Required {
-			b.WriteString(fmt.Sprintf("\t\t\tif %s == \"\" { return fmt.Errorf(\"--%s is required\") }\n", safeVar(bb.f.Flag), bb.f.Flag))
-		}
+	// The empty half of `required`, as one helper call per field. It stays a
+	// per-field decision rather than a client-wide rule because the server does
+	// accept an empty value for some required params — GET
+	// /repos/{owner}/{repo}/contents/{filepath} with an empty filepath lists the
+	// repository root — so "required" cannot mean "non-empty" everywhere.
+	for _, rt := range requiredTexts {
+		b.WriteString(fmt.Sprintf("\t\t\tif err := requiredText(cmd, %q, %s); err != nil { return err }\n", rt[0], rt[1]))
 	}
 	// time parses
 	for _, jn := range bodyJns {
@@ -2642,6 +2701,11 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 	b.WriteString("\t}\n")
 	for _, r := range flagRegs {
 		b.WriteString(r + "\n")
+	}
+	// The absent half, after the flags exist so cobra can mark them: the
+	// annotation MarkFlagRequired writes is the one the CLI's error surface reads.
+	for _, f := range requiredFlags {
+		b.WriteString(fmt.Sprintf("\t_ = cmd.MarkFlagRequired(%q)\n", f))
 	}
 	b.WriteString("\treturn cmd\n}\n\n")
 	return b.String()

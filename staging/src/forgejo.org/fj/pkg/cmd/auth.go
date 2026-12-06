@@ -19,9 +19,9 @@ import (
 // For instances without a builtin (like git.rezus.cloud), the user can
 // provide a token via `fj auth add-key <token>`.
 var builtinClientIDs = map[string]string{
-	"codeberg.org":            "19ac3dd0-e101-445d-aa60-d8ea3876bc5d",
-	"code.forgejo.org":        "ab67d8a2-72bd-42e8-ae05-937eaba31e24",
-	"v16.next.forgejo.org":    "0b561d01-fd05-4321-9d46-9cb8c776fc80",
+	"codeberg.org":         "19ac3dd0-e101-445d-aa60-d8ea3876bc5d",
+	"code.forgejo.org":     "ab67d8a2-72bd-42e8-ae05-937eaba31e24",
+	"v16.next.forgejo.org": "0b561d01-fd05-4321-9d46-9cb8c776fc80",
 }
 
 func newAuthCmd() *cobra.Command {
@@ -42,8 +42,13 @@ func newAuthLoginCmd() *cobra.Command {
 		Short: "Log in to a Forgejo instance (browser OAuth or token prompt)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			host, _ := cmd.Flags().GetString("host")
-			if host == "" {
-				return fmt.Errorf("--host is required")
+			// --host is the persistent flag; cobra cannot mark an inherited flag
+			// required (MarkFlagRequired reports "no such flag"), so the value
+			// check is the mechanism here. requiredText makes it a usage error, so
+			// the refusal carries the command's usage instead of a bare sentence
+			// (#178).
+			if err := requiredText(cmd, "host", host); err != nil {
+				return err
 			}
 
 			ki, err := keys.Load()
@@ -126,8 +131,13 @@ func newAuthAddKeyCmd() *cobra.Command {
 		Short: "Add an application token for the current --host",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			host, _ := cmd.Flags().GetString("host")
-			if host == "" {
-				return fmt.Errorf("--host is required")
+			// --host is the persistent flag; cobra cannot mark an inherited flag
+			// required (MarkFlagRequired reports "no such flag"), so the value
+			// check is the mechanism here. requiredText makes it a usage error, so
+			// the refusal carries the command's usage instead of a bare sentence
+			// (#178).
+			if err := requiredText(cmd, "host", host); err != nil {
+				return err
 			}
 			var token string
 			if len(args) > 0 {
@@ -236,10 +246,10 @@ type tokenResponse struct {
 
 func exchangeCode(host, clientID, code, redirectURI string) (*tokenResponse, error) {
 	body := url.Values{
-		"grant_type":    {"authorization_code"},
-		"client_id":     {clientID},
-		"code":          {code},
-		"redirect_uri":  {redirectURI},
+		"grant_type":   {"authorization_code"},
+		"client_id":    {clientID},
+		"code":         {code},
+		"redirect_uri": {redirectURI},
 	}.Encode()
 	resp, err := http.Post(fmt.Sprintf("https://%s/login/oauth/access_token", host), "application/x-www-form-urlencoded", stringReader(body))
 	if err != nil {
