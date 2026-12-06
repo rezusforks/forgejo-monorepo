@@ -92,6 +92,22 @@ features:
       fj: {file: staging/src/forgejo.org/fj/pkg/cmd/actions.go, contains: ["q", "qi", "format"]}
       tests: [services/actions/job_logs_test.go, tests/integration/api_actions_job_logs_test.go]
 
+
+  - id: compare-response-controls      # #175 — upstream #6461/#13314: verification/files on compare
+    # The capability is server-side on every line; the trunk's API surface
+    # documents it (template synced with upstream v17's compare section) and
+    # `fj repo compare` binds both params — descriptor-driven, generated tests.
+    operations_any: [repoCompareDiff]
+    code:
+      - {file: routers/api/v1/repo/compare.go, sig: "Verification: verification"}
+      - {file: routers/api/v1/repo/compare.go, sig: "Files:        files"}
+    params_covered:                   # graduation marker: pass 3 treats these as claimed
+      suffix: /repos/{owner}/{repo}/compare/{basehead}
+      params: [verification, files]
+    tools:
+      fj: {file: staging/src/forgejo.org/client-go/gen/polish.json, contains: ["verification", "files"]}
+      tests: [staging/src/forgejo.org/fj/tests/integration/zz_generated_command_test.go]
+
   # ── polished-only features (no new API; surface = the tool itself) ──
   - id: fj-status-group                # #135/#137 — combined + raw commit-status views
     operations_any: [repoGetCombinedStatusByRef, repoListStatuses]
@@ -140,6 +156,4 @@ features:
 # not implemented yet. `claims` keeps pass 3 green while the tracking issue
 # is open; the polished surface lands on the trunk, propagation carries it
 # to every major, then the params graduate into real `fj:` obligations.
-# Compare verification/files (upstream #6461/#13314) remain UNCLAIMED: fj has no
-# polished compare command, so exposing them is a new-command decision, not a
-# flag addition. Tracked separately — see the notes on issue #170.
+# (compare verification/files: implemented + graduated — the compare-response-controls row)

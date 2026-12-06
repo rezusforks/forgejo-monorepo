@@ -11,15 +11,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newRepoCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "repo",
-		Short: "Manage repositories",
-	}
-	cmd.AddCommand(newRepoViewCmd())
-	cmd.AddCommand(newRepoCloneCmd())
-	return cmd
-}
+// The repo group is descriptor-driven (gen/polish.json, "repo"); these two
+// constructors mount through the group's extra seam — view/clone do things a
+// single-op descriptor cannot state (positional OWNER/NAME splitting, local
+// git clone).
 
 func newRepoViewCmd() *cobra.Command {
 	return &cobra.Command{
