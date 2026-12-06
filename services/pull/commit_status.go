@@ -39,6 +39,19 @@ func MergeRequiredContextsCommitStatus(commitStatuses []*git_model.CommitStatus,
 			var targetStatus structs.CommitStatusState
 			for _, commitStatus := range commitStatuses {
 				if gp.Match(commitStatus.Context) {
+					// A skipped status is "this check deliberately did not run
+					// for this head" (issue #158): no result. It can neither
+					// satisfy its required context nor mask a sibling's real
+					// state — the context's verdict comes from the remaining
+					// matches, and a context whose every status is skipped
+					// falls into the pending branch below. (It used to seed
+					// targetStatus as "skipped", whose aggregate rank sits
+					// above "success", so a required set that never produced
+					// a result on this SHA read as passed.)
+					if commitStatus.State.IsSkipped() {
+						matchedCount++
+						continue
+					}
 					if targetStatus == "" {
 						targetStatus = commitStatus.State
 					} else if commitStatus.State.NoBetterThan(targetStatus) {
