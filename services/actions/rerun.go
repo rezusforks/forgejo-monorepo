@@ -32,23 +32,55 @@ var (
 	ErrRerunJobStillRunning = errors.New("job is still running")
 )
 
-// GetAllRerunJobs get all jobs that need to be rerun when job should be rerun
+// GetAllRerunJobs get all jobs that need to be rerun when job should be rerun. The dependency relation is followed
+// transitively: a single pass over `allJobs` would miss dependents that appear before the job they depend on (for
+// example, a dependent job with a lower ID), so the set is grown until a pass adds nothing new.
 func GetAllRerunJobs(job *actions_model.ActionRunJob, allJobs []*actions_model.ActionRunJob) []*actions_model.ActionRunJob {
 	rerunJobs := []*actions_model.ActionRunJob{job}
 	rerunJobsIDSet := make(container.Set[string])
 	rerunJobsIDSet.Add(job.JobID)
 
-	for _, j := range allJobs {
-		if rerunJobsIDSet.Contains(j.JobID) {
-			continue
-		}
-		if slices.ContainsFunc(j.Needs, rerunJobsIDSet.Contains) {
-			rerunJobs = append(rerunJobs, j)
-			rerunJobsIDSet.Add(j.JobID)
+	for changed := true; changed; {
+		changed = false
+		for _, j := range allJobs {
+			if rerunJobsIDSet.Contains(j.JobID) {
+				continue
+			}
+			if slices.ContainsFunc(j.Needs, rerunJobsIDSet.Contains) {
+				rerunJobs = append(rerunJobs, j)
+				rerunJobsIDSet.Add(j.JobID)
+				changed = true
+			}
 		}
 	}
 
 	return rerunJobs
+}
+
+// rerunJobInitialStatus returns the status that a job's next attempt starts with when it is rerun. The job the user
+// explicitly asked to rerun starts as waiting even if it has needs (they are already done), so a runner can pick it
+// up immediately; dependent jobs start as blocked until the job emitter resolves them. Workflow call outer jobs are
+// always blocked: they are never dispatched to a runner (ItRunsOn is false for their empty `runs-on`) -- they are
+// concluded by the job emitter once their `needs` are done (see job_emitter.go).
+func rerunJobInitialStatus(ctx context.Context, job *actions_model.ActionRunJob, isTarget bool) (actions_model.Status, error) {
+	isWorkflowCallOuterJob, err := job.IsWorkflowCallOuterJob()
+	if err != nil {
+		return actions_model.StatusUnknown, fmt.Errorf("cannot determine whether job %d is a workflow call outer job: %w", job.ID, err)
+	}
+	if isWorkflowCallOuterJob || (len(job.Needs) > 0 && !isTarget) {
+		return actions_model.StatusBlocked, nil
+	}
+	return actions_model.StatusWaiting, nil
+}
+
+// resolveJobsAfterRerun runs the job emitter for the rerun's run. A rerun can leave jobs blocked that no runner
+// event would ever resolve on its own -- notably a rerun workflow call outer job, which the emitter concludes
+// without dispatching anything to a runner. Without this, such a run can neither complete nor be rerun as a whole.
+func resolveJobsAfterRerun(ctx context.Context, runID int64) error {
+	if err := checkJobsOfRun(ctx, runID, 0); err != nil {
+		return fmt.Errorf("cannot resolve jobs of run %d after rerun: %w", runID, err)
+	}
+	return nil
 }
 
 // RerunAllJobs reruns all jobs of the given run and returns them. For it to succeed, the workflow must be valid, and the
@@ -106,9 +138,9 @@ func RerunAllJobs(ctx context.Context, run *actions_model.ActionRun) ([]*actions
 		}
 
 		for _, job := range jobs {
-			initialStatus := actions_model.StatusWaiting
-			if len(job.Needs) > 0 {
-				initialStatus = actions_model.StatusBlocked
+			initialStatus, err := rerunJobInitialStatus(ctx, job, false)
+			if err != nil {
+				return fmt.Errorf("could not determine the initial status of job %d of run %d: %w", job.ID, run.ID, err)
 			}
 
 			if err := rerunSingleJob(ctx, job, initialStatus); err != nil {
@@ -118,7 +150,7 @@ func RerunAllJobs(ctx context.Context, run *actions_model.ActionRun) ([]*actions
 			rerunJobs = append(rerunJobs, job)
 		}
 
-		return nil
+		return resolveJobsAfterRerun(ctx, run.ID)
 	}); err != nil {
 		return nil, err
 	}
@@ -204,10 +236,9 @@ func RerunJob(ctx context.Context, job *actions_model.ActionRunJob) ([]*actions_
 				return fmt.Errorf("cannot rerun dependent job %d", jobToRerun.ID)
 			}
 
-			// The job that should be rerun cannot be blocked, even if it has needs.
-			initialStatus := actions_model.StatusWaiting
-			if len(jobToRerun.Needs) > 0 && jobToRerun.ID != job.ID {
-				initialStatus = actions_model.StatusBlocked
+			initialStatus, err := rerunJobInitialStatus(ctx, jobToRerun, jobToRerun.ID == job.ID)
+			if err != nil {
+				return fmt.Errorf("cannot determine the initial status of job %d: %w", jobToRerun.ID, err)
 			}
 
 			if err := rerunSingleJob(ctx, jobToRerun, initialStatus); err != nil {
@@ -215,7 +246,7 @@ func RerunJob(ctx context.Context, job *actions_model.ActionRunJob) ([]*actions_
 			}
 			rerunJobs = append(rerunJobs, jobToRerun)
 		}
-		return nil
+		return resolveJobsAfterRerun(ctx, job.RunID)
 	}); err != nil {
 		return nil, err
 	}
