@@ -90,6 +90,9 @@ func doMergeRebaseMergeCommit(ctx *mergeContext, message string) error {
 		log.Error("Unable to merge staging into base: %v", err)
 		return err
 	}
+	if err := assertMergeStagesChanges(ctx, repo_model.MergeStyleRebaseMerge); err != nil {
+		return err
+	}
 	if err := commitAndSignNoAuthor(ctx, message); err != nil {
 		log.Error("Unable to make final commit: %v", err)
 		return err
