@@ -548,6 +548,37 @@ func TestHarnessErrorContract(t *testing.T) {
 	}
 }
 
+// TestHarnessBusyWindowMarker: the parity runner keys the server's transient
+// busy-window (issue #196) on two halves of the CLI's rendered stderr — the
+// request line's 405 and the body's "Please try again later". Hermetic guard
+// for that detection, same idea as TestHarnessErrorContract: if the surface
+// stops carrying either half, a real busy window is classified as a hard
+// parity break again (the flake this pins cost a 12-minute CI run).
+func TestHarnessBusyWindowMarker(t *testing.T) {
+	u, _ := url.Parse("http://instance/api/v1/repos/o/r/pulls/1/merge")
+	root := newSurfaceRoot()
+	api := &cobra.Command{Use: "api"}
+	api.AddCommand(&cobra.Command{Use: "merge", RunE: func(*cobra.Command, []string) error {
+		return &forgejo.ErrorResponse{
+			Response: &http.Response{
+				StatusCode: http.StatusMethodNotAllowed,
+				Request:    &http.Request{Method: "POST", URL: u},
+			},
+			RawBody: []byte(`{"message":"Please try again later"}`),
+			Message: "Please try again later",
+		}
+	}})
+	root.AddCommand(api)
+
+	_, _, stderr := runRoot(t, root, "api", "merge")
+	if !strings.Contains(stderr, "HTTP 405 ") {
+		t.Errorf("the surface does not carry the 405 status the runner keys on:\n%s", stderr)
+	}
+	if !strings.Contains(stderr, "Please try again later") {
+		t.Errorf("the surface does not carry the busy marker the runner keys on:\n%s", stderr)
+	}
+}
+
 // TestHelpAndStrayArgumentExits pins the behavior the rest of the surface must
 // not disturb: asking for help is not an error (exit 0, on stdout), and an
 // argument that matches no subcommand IS one (exit 1, on stderr), at the root and
