@@ -15,7 +15,12 @@ package integration
 //     equality ends at the shape);
 //   - a seeded operation reaches its success path: a seeded GET answers 200
 //     (or its declared Expect) and nothing seeded answers 5xx — fixture rot
-//     and API changes fail loudly instead of degrading to "404 == 404".
+//     and API changes fail loudly instead of degrading to "404 == 404";
+//   - the server's transient busy-window on a mutating op (405 "Please try
+//     again later" while its refs settle — issue #196) is honored as the
+//     named retry it is: the CLI side re-runs once after a settle and the
+//     comparison runs on the retry. A persistent disagreement still fails —
+//     the parity proof is not widened to accept 405.
 //
 // Mutating cases run each side against its own fresh fixture clone, so a
 // merge, a delete or a create answers the same twice; synthesized string
@@ -67,6 +72,21 @@ func runAPICase(t *testing.T, binary string, c apiCase) {
 	cli := c.runCLI(t, binary, cliF, "cli")
 	if cli.clientErr != "" {
 		t.Fatalf("fj %s failed before reaching the server (client-side error):\n%s", strings.Join(c.Cmd, " "), cli.clientErr)
+	}
+	// The busy window is the server's own timing, not a parity fact: both
+	// sides hit it within a second of each other (each against its own
+	// fixture clone), so the raw side can pass while the CLI side is told
+	// to try again (observed on POST /pulls/{index}/merge — issue #196).
+	// Honor the named retry once; compare on the retry. Anything else —
+	// including a persistent 405 — falls through to the disagreement check
+	// below and fails as before.
+	if isServerBusyWindow(c, cli) {
+		t.Logf("%-6s %-62s → 405 busy window (server said %q) — settling %v, retrying the CLI side once", c.Method, raw.url, serverBusyMarker, serverBusySettle)
+		time.Sleep(serverBusySettle)
+		cli = c.runCLI(t, binary, cliF, "cli-retry")
+		if cli.clientErr != "" {
+			t.Fatalf("fj %s failed before reaching the server on the busy-window retry (client-side error):\n%s", strings.Join(c.Cmd, " "), cli.clientErr)
+		}
 	}
 	if raw.err != "" {
 		t.Fatalf("raw probe %s %s: %s", c.Method, raw.url, raw.err)
@@ -130,6 +150,29 @@ var (
 	httpStatusRe = regexp.MustCompile(`(?m)^[A-Z]+ \S+ -> HTTP (\d{3}) `)
 	probeClient  = &http.Client{Timeout: 60 * time.Second}
 )
+
+// The server's transient busy-window signature on a mutating op: a 405 whose
+// body names a retry ("Please try again later"). The runner keys on exactly
+// these two halves of the CLI's rendered stderr — the hermetic guard for the
+// surface half is TestHarnessBusyWindowMarker in pkg/cmd/errors_test.go.
+const (
+	serverBusyStatus = http.StatusMethodNotAllowed
+	serverBusyMarker = "Please try again later"
+	// Observed windows close within a second (the raw side's own call is
+	// already through by the time the CLI side is rejected); two seconds
+	// of settle is comfortably past the edge and cheap — the sleep only
+	// fires on the signature, never on a green case.
+	serverBusySettle = 2 * time.Second
+)
+
+// isServerBusyWindow names the runner's busy-window signature: a mutating op
+// whose CLI side answered 405 with a body naming a retry. Reads-only never
+// retry (a busy window is a mutation-lock fact), and any other status or body
+// is a genuine outcome for the parity check below. Hermetic: table-tested in
+// TestServerBusyWindowDetection.
+func isServerBusyWindow(c apiCase, s side) bool {
+	return c.Mutating && s.status == serverBusyStatus && strings.Contains(s.stderr, serverBusyMarker)
+}
 
 // probeRaw sends the request the SDK would send: the same path (values
 // substituted, joined and cleaned exactly like the SDK's JoinPath), the same
@@ -291,4 +334,29 @@ func jsonKind(v any) string {
 
 func indent(s string) string {
 	return strings.TrimSpace("  " + strings.ReplaceAll(strings.TrimSpace(s), "\n", "\n  "))
+}
+
+// TestServerBusyWindowDetection pins the busy-window signature the runner
+// retries on (issue #196): exactly a mutating op, exactly a 405, and a body
+// naming a retry. Every near-miss — a read-side 405, a 405 that says
+// something else, a different code carrying the marker, a green call — is a
+// genuine outcome the parity check must keep judging, never a retry.
+func TestServerBusyWindowDetection(t *testing.T) {
+	tests := []struct {
+		name    string
+		c       apiCase
+		s       side
+		wantBox bool
+	}{
+		{name: "the observed signature", c: apiCase{Mutating: true}, s: side{status: 405, stderr: "POST /api/v1/repos/r/pulls/1/merge -> HTTP 405 (request rejected)\nserver said: {\"message\":\"Please try again later\"}"}, wantBox: true},
+		{name: "read-side 405 is a real answer", c: apiCase{}, s: side{status: 405, stderr: "GET /x -> HTTP 405 \nserver said: {\"message\":\"Please try again later\"}"}, wantBox: false},
+		{name: "405 without the marker is a real answer", c: apiCase{Mutating: true}, s: side{status: 405, stderr: "POST /x -> HTTP 405 \nserver said: {\"message\":\"not allowed\"}"}, wantBox: false},
+		{name: "another code carrying the marker is a real answer", c: apiCase{Mutating: true}, s: side{status: 409, stderr: "POST /x -> HTTP 409 \nserver said: {\"message\":\"Please try again later\"}"}, wantBox: false},
+		{name: "a 2xx never retries", c: apiCase{Mutating: true}, s: side{status: 200, is2xx: true, stderr: ""}, wantBox: false},
+	}
+	for _, tc := range tests {
+		if got := isServerBusyWindow(tc.c, tc.s); got != tc.wantBox {
+			t.Errorf("%s: isServerBusyWindow = %v, want %v", tc.name, got, tc.wantBox)
+		}
+	}
 }
