@@ -1,5 +1,8 @@
-// Package integration — exercises every hand-written (non-generated) fj CLI
-// subcommand against a live Forgejo instance.
+// Package integration — proves the fj CLI against a live Forgejo instance:
+// the generated layers (every API command, zz_generated_integration_test.go;
+// every polished command, zz_generated_command_test.go) and the hand-written
+// core that no descriptor expresses yet (host/auth, labels, PRs, releases,
+// git state, combined-status semantics).
 //
 // The instance is a throwaway container started fresh by CI (see
 // .github/workflows/ci.yml), so this suite is free to run BOTH read and write
@@ -177,68 +180,24 @@ func TestCLICommands(t *testing.T) {
 	// ---- issue: full lifecycle (create → list → view → comment → comments →
 	// close → reopen). Descriptor-driven (gen/polish.json): every polished
 	// endpoint gets a write-path assertion here.
-	t.Run("issue", func(t *testing.T) {
-		out, err := runFj(t, binary, "issue", "create", "-r", ownerRepo,
-			"-t", "fj integration issue", "-b", "created by the integration suite")
-		if err != nil {
+	// ---- labels (#104): names resolve server-side — add / list / remove /
+	// set through the polished issue group's hand-written `label` extra
+	// command. The issue lifecycle around it is generated
+	// (zz_generated_command_test.go), so the issue is seeded via the API.
+	t.Run("labels", func(t *testing.T) {
+		code, body := apiJSON(t, "POST", "/repos/"+ownerRepo+"/issues", map[string]any{"title": "fj integration issue"})
+		if code >= 300 {
+			t.Fatalf("create issue: %d %s", code, body)
+		}
+		var issue struct {
+			Index int64 `json:"number"`
+		}
+		if err := json.Unmarshal([]byte(body), &issue); err != nil {
 			t.Fatal(err)
 		}
-		idx := extractID(t, out)
-
-		if out, err = runFj(t, binary, "issue", "list", "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration issue")
-
-		if out, err = runFj(t, binary, "issue", "view", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration issue")
-		contains(t, out, "State: open")
-
-		if _, err = runFj(t, binary, "issue", "comment", strconv.FormatInt(idx, 10),
-			"-b", "a test comment", "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		// issue comments must render the thread we just added
-		if out, err = runFj(t, binary, "issue", "comments", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "a test comment")
-
-		if _, err = runFj(t, binary, "issue", "close", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		// close must be observable ...
-		if out, err = runFj(t, binary, "issue", "view", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "State: closed")
-		// ... via list too — the -s closed filter binding + row state column
-		if out, err = runFj(t, binary, "issue", "list", "-s", "closed",
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration issue")
-		// ... and reopen (#116) must flip it back
-		if out, err = runFj(t, binary, "issue", "reopen", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "Reopened #")
-		if out, err = runFj(t, binary, "issue", "view", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "State: open")
-
-		// labels (#104): names resolve server-side — add / list / remove / set
-		// through the polished issue group's extra command.
-		idxs := strconv.FormatInt(idx, 10)
+		idxs := strconv.FormatInt(issue.Index, 10)
+		var out string
+		var err error
 		// label creation rides the generated api surface; its --repo path
 		// param shadows the root -r shorthand, so owner/repo go as full flags
 		split := strings.SplitN(ownerRepo, "/", 2)
@@ -281,7 +240,7 @@ func TestCLICommands(t *testing.T) {
 			t.Fatalf("--set must replace, not append: %s", out)
 		}
 		// --set refuses to combine (add/remove with set is a footgun)
-		if _, err = runFj(t, binary, "issue", "label", idxs,
+		if _, err := runFj(t, binary, "issue", "label", idxs,
 			"-r", ownerRepo, "--set", "area/cli", "--add", "area/api"); err == nil {
 			t.Fatal("expected --set + --add to be rejected")
 		}
@@ -296,88 +255,28 @@ func TestCLICommands(t *testing.T) {
 		}
 	})
 
-	// ---- milestone: full lifecycle (create → list → view → edit → close →
-	// delete), mirroring the issue/release blocks --------------------
-	t.Run("milestone", func(t *testing.T) {
-		out, err := runFj(t, binary, "milestone", "create", "-r", ownerRepo,
-			"-t", "fj integration milestone", "-d", "created by the integration suite")
-		if err != nil {
-			t.Fatal(err)
-		}
-		id := extractID(t, out)
-
-		if out, err = runFj(t, binary, "milestone", "list", "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration milestone")
-
-		if out, err = runFj(t, binary, "milestone", "view", strconv.FormatInt(id, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration milestone")
-		contains(t, out, "created by the integration suite")
-
-		if _, err = runFj(t, binary, "milestone", "edit", strconv.FormatInt(id, 10),
-			"-r", ownerRepo, "-t", "fj integration milestone renamed"); err != nil {
-			t.Fatal(err)
-		}
-
-		if _, err = runFj(t, binary, "milestone", "close", strconv.FormatInt(id, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		// closed milestone visible under -s closed
-		if out, err = runFj(t, binary, "milestone", "list", "-s", "closed", "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration milestone renamed")
-
-		if _, err = runFj(t, binary, "milestone", "delete", strconv.FormatInt(id, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-	})
-
-	// ---- pull request: seed branch via API, then create/list/view/status/merge
+	// ---- pr: what the descriptor cannot state — `status` (two operations:
+	// PR → head SHA → combined status) and the `label` mount (#104). list,
+	// view, create and merge are descriptor-driven; their tests are generated
+	// (zz_generated_command_test.go).
 	t.Run("pr", func(t *testing.T) {
-		createFileOnBranch(t, repo, "feature.txt", "", "feature-branch", "hello")
-		out, err := runFj(t, binary, "pr", "create", "-r", ownerRepo,
-			"-t", "fj integration PR", "--head", "feature-branch", "--base", "main")
+		// a PR with no CI checks must say so, not crash
+		fx := fxShared(t)
+		out, err := runFj(t, binary, "pr", "status", strconv.FormatInt(fx.PullIndex, 10),
+			"-r", fx.Owner+"/"+fx.Repo)
 		if err != nil {
 			t.Fatal(err)
 		}
-		idx := extractID(t, out)
-
-		if out, err = runFj(t, binary, "pr", "list", "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration PR")
-
-		if out, err = runFj(t, binary, "pr", "view", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "fj integration PR")
-
-		// status must not crash even when there are no CI checks yet
-		if _, err = runFj(t, binary, "pr", "status", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
+		contains(t, out, "no status checks reported")
 
 		// a PR is an issue to the labels API — the same command under `pr`
-		// must work unchanged (#104)
-		if out, err = runFj(t, binary, "pr", "label", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo, "--add", "area/cli"); err != nil {
+		// must work unchanged (#104), on a clone so the shared graph stays read-only
+		f := fxClone(t, fxPull|fxLabel)
+		if out, err = runFj(t, binary, "pr", "label", strconv.FormatInt(f.PullIndex, 10),
+			"-r", f.Owner+"/"+f.Repo, "--add", "fx-label"); err != nil {
 			t.Fatal(err)
 		}
-		contains(t, out, "area/cli")
-
-		if _, err = runFj(t, binary, "pr", "merge", strconv.FormatInt(idx, 10),
-			"-s", "merge", "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
+		contains(t, out, "fx-label")
 	})
 
 	// ---- status: combined + raw commit-status views. The per-entry JSON
@@ -459,85 +358,6 @@ func TestCLICommands(t *testing.T) {
 				pendingAt, successAt, failureAt, out)
 		}
 
-		// state filter: only matching records
-		if out, err = runFj(t, binary, "status", "list", sha, "-r", ownerRepo,
-			"--state", "pending"); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "ci/seed-pending")
-		if strings.Contains(out, "ci/seed-superseded") {
-			t.Errorf("--state pending leaked non-pending records:\n%s", out)
-		}
-
-		// empty head: a fresh branch commit with no statuses
-		createFileOnBranch(t, repo, "status-empty.txt", "", "status-empty-branch", "x")
-		if out, err = runFj(t, binary, "status", "view", "status-empty-branch", "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "no statuses reported")
-	})
-
-	// ---- review: pending → comment → submit → reply → resolve (#115) ----
-	t.Run("review", func(t *testing.T) {
-		createFileOnBranch(t, repo, "review.txt", "", "review-branch", "hello")
-		out, err := runFj(t, binary, "pr", "create", "-r", ownerRepo,
-			"-t", "fj integration review PR", "--head", "review-branch", "--base", "main")
-		if err != nil {
-			t.Fatal(err)
-		}
-		idx := extractID(t, out)
-
-		// no event => pending review (API semantics: CreatePullReview with empty event)
-		if out, err = runFj(t, binary, "review", "create", strconv.FormatInt(idx, 10),
-			"-r", ownerRepo, "--body", "adversarial pass"); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "review #")
-		reviewID := extractID(t, out)
-
-		if out, err = runFj(t, binary, "review", "comment", strconv.FormatInt(idx, 10),
-			strconv.FormatInt(reviewID, 10), "-r", ownerRepo,
-			"--body", "finding: loosen the coupling", "--path", "review.txt", "--new-position", "1"); err != nil {
-			t.Fatal(err)
-		}
-		commentID := extractID(t, out)
-
-		if out, err = runFj(t, binary, "review", "submit", strconv.FormatInt(idx, 10),
-			strconv.FormatInt(reviewID, 10), "-r", ownerRepo, "--event", "COMMENT",
-			"--body", "verdict: findings tracked in threads"); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, fmt.Sprintf("review #%d submitted", reviewID))
-
-		// reply lands in the same thread (#115)
-		if out, err = runFj(t, binary, "review", "reply", strconv.FormatInt(idx, 10),
-			strconv.FormatInt(commentID, 10), "-r", ownerRepo, "--body", "fix: decoupled in abc123"); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, "Replied to comment #")
-
-		// resolve / unresolve the conversation (#115) — observable via comments listing
-		if out, err = runFj(t, binary, "review", "resolve", strconv.FormatInt(idx, 10),
-			strconv.FormatInt(commentID, 10), "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, fmt.Sprintf("Resolved #%d", commentID))
-		if out, err = runFj(t, binary, "review", "comments", strconv.FormatInt(idx, 10),
-			strconv.FormatInt(reviewID, 10), "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, fmt.Sprintf("#%d [true]", commentID))
-
-		if out, err = runFj(t, binary, "review", "unresolve", strconv.FormatInt(idx, 10),
-			strconv.FormatInt(commentID, 10), "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, fmt.Sprintf("Unresolved #%d", commentID))
-		if out, err = runFj(t, binary, "review", "comments", strconv.FormatInt(idx, 10),
-			strconv.FormatInt(reviewID, 10), "-r", ownerRepo); err != nil {
-			t.Fatal(err)
-		}
-		contains(t, out, fmt.Sprintf("#%d [false]", commentID))
 	})
 
 	// ---- release: create → list → view → delete -----------------------
@@ -578,60 +398,6 @@ func TestCLICommands(t *testing.T) {
 		contains(t, out, "v-tag-test")
 		if _, err = runFj(t, binary, "tag", "delete", "v-tag-test", "-r", ownerRepo); err != nil {
 			t.Fatal(err)
-		}
-	})
-
-	// ---- user: view / search / repos (host-scoped) --------------------
-	t.Run("user", func(t *testing.T) {
-		if out, err := runFj(t, binary, "user", "view", testUser()); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, testUser())
-		}
-		if _, err := runFj(t, binary, "user", "search", testUser()); err != nil {
-			t.Fatal(err)
-		}
-		// the admin owns at least the repo we just created
-		if out, err := runFj(t, binary, "user", "repos", testUser()); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, repo)
-		}
-	})
-
-	// ---- org: seed via API, then list / view --------------------------
-	t.Run("org", func(t *testing.T) {
-		org := fmt.Sprintf("org-%d", time.Now().UnixNano())
-		createOrg(t, org)
-		if out, err := runFj(t, binary, "org", "list"); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, org)
-		}
-		if out, err := runFj(t, binary, "org", "view", org); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, org)
-		}
-
-		// the friendly create surface (#105): --username maps into the body
-		// field the raw api command's --organization blob could never reach
-		created := fmt.Sprintf("org-fj-%d", time.Now().UnixNano())
-		if out, err := runFj(t, binary, "org", "create", "--username", created,
-			"--full-name", "fj integration", "--visibility", "limited"); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, created)
-			contains(t, out, "limited")
-		}
-		if out, err := runFj(t, binary, "org", "view", created); err != nil {
-			t.Fatal(err)
-		} else {
-			contains(t, out, "fj integration")
-		}
-		// missing --username fails before any request
-		if _, err := runFj(t, binary, "org", "create"); err == nil {
-			t.Fatal("expected org create without --username to fail")
 		}
 	})
 

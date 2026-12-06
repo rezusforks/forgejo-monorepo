@@ -108,10 +108,11 @@ features:
     tools:
       polish: [issueCreateMilestone, issueEditMilestone]
 
-  - id: fj-org-create                  # #105/#139 — org create with friendly flags
+  - id: fj-org-create                  # #105/#139/#185 — org create with friendly flags (descriptor-driven)
     operations_any: [orgCreate, adminCreateOrg]
     tools:
-      fj: {file: staging/src/forgejo.org/fj/pkg/cmd/org.go, contains: ["create", "description"]}
+      polish: [orgCreate]
+      tests: [staging/src/forgejo.org/fj/tests/integration/zz_generated_command_test.go]
 
   - id: fj-labels                      # #104/#134 — name-based issue/pr label management
     operations_any: [issueAddLabel]

@@ -1,5 +1,5 @@
 {
-  "$comment": "Polished command descriptors. The generator (gen/main.go, -polish-out) emits zz_generated_polished.go from this file: each group maps commands to SDK operations by operationId. Contract: `params` binds query params (key = swagger param name); `args` binds path params as positionals (key = swagger param name); `body`/`bodyConst` bind option-struct fields (key = swagger json field name; kinds derive from the spec); `row`/`lines` render with printf formats; `entries` renders repeated rows over an array-of-object response field (columns resolve against the element definition) whose columns are constrained expressions \u2014 response fields (Go names), bound arg/flag vars, or shared render helpers by name (statusSymbol, stateStr, commitStateStr, timeStr). `unlessEmpty` guards a line on a response json field (string: != \"\", date-time: != nil). Validation is fail-loudly at generation time: unknown op/field/func, unbound params, verb/format mismatch. Add groups here + regenerate; never hand-write a polished command file.",
+  "$comment": "Polished command descriptors. The generator (gen/main.go, -polish-out) emits zz_generated_polished.go from this file: each group maps commands to SDK operations by operationId. Contract: `params` binds query params (key = swagger param name); `args` binds path params as positionals (key = swagger param name); `body`/`bodyConst` bind option-struct fields (key = swagger json field name; kinds derive from the spec); `row`/`lines` render with printf formats; `entries` renders repeated rows over an array-of-object response field (columns resolve against the element definition) whose columns are constrained expressions — response fields (Go names), bound arg/flag vars, or shared render helpers by name (statusSymbol, stateStr, commitStateStr, timeStr). `unlessEmpty` guards a line on a response json field (string: != \"\", date-time: != nil). Validation is fail-loudly at generation time: unknown op/field/func, unbound params, verb/format mismatch. Add groups here + regenerate; never hand-write a polished command file. `test` (one per command, plus optional named `also` scenarios) declares what proves the command against a live instance: `flags` value body/param fields by descriptor name (flag names come from the descriptor); `expect` lists what stdout must contain, with {Field} placeholders resolved from the fixture set and {ID} from the first #ID the command prints; `after` is a raw GET post-condition (`op`, optional `params` naming path params the command's own path does not carry — a {Unique} token or {ID}; `query` literal query params; `status` default 200; `contains`; `rowCount` = stdout lines must equal the array's length, the parity proof for page 1 of a global collection). `fail` asserts a refusal instead: a non-zero exit whose stderr contains the text. Placeholders resolve everywhere a test states a value — `args` overrides, `flags` values, `expect`, `after`: {Field} from the fixture set, {ID} from the first #ID the command prints, {Unique} a per-case token no earlier run has used. Positional args and fixture needs are derived from `args` through the generator's rule table, and naming a fixture field anywhere implies the need that seeds it; `args` may override a positional by param name (a query param may be a positional too). An operation whose path carries no {owner}/{repo} is host-scoped: the command resolves only the host and its test passes no -r. A command without `test` needs a top-level `testSkips` entry with its reason — gen/main_test.go enforces the parity. `required` on a body or param flag is enforced and shown by ONE mechanism family: cobra's required-flagging for the absent flag — the command listing, --help's Required Flags section and the one-line usage on a refusal all read the same annotation — plus a generated empty-value check (requiredText) for the flag present with an empty value, which no default can express and cobra does not check; both are usage errors, so both print the usage. It stays a per-field decision, not a client-wide rule: the server accepts an empty value for some required params (contents with an empty filepath lists the repo root). `required` on a bool/int body field is REFUSED at generation time — such a flag always carries a value, so nothing could ever report it missing. A `fail` text must be the wording the mechanism produces: `required flag(s) \"x\" not set` for an absent flag, `--x is required` only when the scenario passes `--x \"\"` (an absent flag is reported the other way).",
   "groups": [
     {
       "name": "milestone",
@@ -35,7 +35,23 @@
               "stateStr(State)",
               "Title"
             ]
-          }
+          },
+          "test": {
+            "expect": [
+              "{MilestoneTitle}"
+            ]
+          },
+          "also": [
+            {
+              "name": "closed",
+              "flags": {
+                "state": "closed"
+              },
+              "expect": [
+                "no milestones"
+              ]
+            }
+          ]
         },
         {
           "name": "view",
@@ -83,7 +99,13 @@
               ],
               "unlessEmpty": "description"
             }
-          ]
+          ],
+          "test": {
+            "expect": [
+              "#{MilestoneID} {MilestoneTitle}",
+              "State: open"
+            ]
+          }
         },
         {
           "name": "create",
@@ -114,7 +136,23 @@
                 "Title"
               ]
             }
-          ]
+          ],
+          "test": {
+            "flags": {
+              "title": "fx-test milestone",
+              "description": "created by the generated test"
+            },
+            "expect": [
+              "Created #{ID}: fx-test milestone"
+            ],
+            "after": {
+              "op": "issueGetMilestone",
+              "contains": "\"title\":\"fx-test milestone\"",
+              "params": {
+                "id": "{ID}"
+              }
+            }
+          }
         },
         {
           "name": "edit",
@@ -155,7 +193,19 @@
                 "Title"
               ]
             }
-          ]
+          ],
+          "test": {
+            "flags": {
+              "title": "fx-test renamed"
+            },
+            "expect": [
+              "Updated #{MilestoneID}: fx-test renamed"
+            ],
+            "after": {
+              "op": "issueGetMilestone",
+              "contains": "\"title\":\"fx-test renamed\""
+            }
+          }
         },
         {
           "name": "close",
@@ -178,7 +228,16 @@
                 "id"
               ]
             }
-          ]
+          ],
+          "test": {
+            "expect": [
+              "Closed #{MilestoneID}"
+            ],
+            "after": {
+              "op": "issueGetMilestone",
+              "contains": "\"state\":\"closed\""
+            }
+          }
         },
         {
           "name": "delete",
@@ -198,7 +257,16 @@
                 "id"
               ]
             }
-          ]
+          ],
+          "test": {
+            "expect": [
+              "Deleted milestone #{MilestoneID}"
+            ],
+            "after": {
+              "op": "issueGetMilestone",
+              "status": 404
+            }
+          }
         }
       ]
     },
@@ -237,7 +305,22 @@
                 "Id"
               ]
             }
-          ]
+          ],
+          "test": {
+            "flags": {
+              "body": "fx-test pending review"
+            },
+            "expect": [
+              "review #{ID} created"
+            ],
+            "after": {
+              "op": "repoGetPullReview",
+              "contains": "\"state\":\"PENDING\"",
+              "params": {
+                "id": "{ID}"
+              }
+            }
+          }
         },
         {
           "name": "comment",
@@ -280,7 +363,21 @@
                 "Id"
               ]
             }
-          ]
+          ],
+          "test": {
+            "flags": {
+              "body": "fx-test review comment",
+              "path": "README.md",
+              "new_position": "1"
+            },
+            "expect": [
+              "comment #{ID} created"
+            ],
+            "after": {
+              "op": "repoGetPullReviewComments",
+              "contains": "fx-test review comment"
+            }
+          }
         },
         {
           "name": "comments",
@@ -304,7 +401,12 @@
               "Body"
             ]
           },
-          "empty": "no comments"
+          "empty": "no comments",
+          "test": {
+            "expect": [
+              "#{ReviewCommentID} [false]"
+            ]
+          }
         },
         {
           "name": "submit",
@@ -338,7 +440,20 @@
                 "Id"
               ]
             }
-          ]
+          ],
+          "test": {
+            "flags": {
+              "event": "COMMENT",
+              "body": "fx-test verdict"
+            },
+            "expect": [
+              "review #{ReviewID} submitted"
+            ],
+            "after": {
+              "op": "repoGetPullReview",
+              "contains": "\"state\":\"COMMENT\""
+            }
+          }
         },
         {
           "name": "reply",
@@ -368,7 +483,19 @@
                 "Id"
               ]
             }
-          ]
+          ],
+          "test": {
+            "flags": {
+              "body": "fx-test reply"
+            },
+            "expect": [
+              "Replied to comment #{ID}"
+            ],
+            "after": {
+              "op": "repoGetPullReviewComments",
+              "contains": "fx-test reply"
+            }
+          }
         },
         {
           "name": "resolve",
@@ -391,7 +518,16 @@
                 "id"
               ]
             }
-          ]
+          ],
+          "test": {
+            "expect": [
+              "Resolved #{ReviewCommentID}"
+            ],
+            "after": {
+              "op": "repoGetPullReviewComments",
+              "contains": "\"resolved\":true"
+            }
+          }
         },
         {
           "name": "unresolve",
@@ -414,7 +550,16 @@
                 "id"
               ]
             }
-          ]
+          ],
+          "test": {
+            "expect": [
+              "Unresolved #{ReviewCommentID}"
+            ],
+            "after": {
+              "op": "repoGetPullReviewComments",
+              "contains": "\"resolved\":false"
+            }
+          }
         }
       ]
     },
@@ -488,7 +633,24 @@
               "stateStr(State)",
               "Title"
             ]
-          }
+          },
+          "test": {
+            "expect": [
+              "#{IssueIndex}",
+              "{IssueTitle}"
+            ]
+          },
+          "also": [
+            {
+              "name": "closed",
+              "flags": {
+                "state": "closed"
+              },
+              "expect": [
+                "no issues"
+              ]
+            }
+          ]
         },
         {
           "name": "view",
@@ -529,7 +691,14 @@
               ],
               "unlessEmpty": "html_url"
             }
-          ]
+          ],
+          "test": {
+            "expect": [
+              "#{IssueIndex}",
+              "{IssueTitle}",
+              "State: open"
+            ]
+          }
         },
         {
           "name": "comments",
@@ -559,6 +728,11 @@
               "timeStr(CreatedAt)",
               "Body"
             ]
+          },
+          "test": {
+            "expect": [
+              "{CommentBody}"
+            ]
           }
         },
         {
@@ -586,6 +760,32 @@
                 "Title"
               ]
             }
+          ],
+          "test": {
+            "flags": {
+              "title": "fx-test issue",
+              "body": "created by the generated test"
+            },
+            "expect": [
+              "Created #{ID}: fx-test issue"
+            ],
+            "after": {
+              "op": "issueGetIssue",
+              "params": {
+                "index": "{ID}"
+              },
+              "contains": "\"title\":\"fx-test issue\""
+            }
+          },
+          "also": [
+            {
+              "name": "empty-title",
+              "flags": {
+                "title": "",
+                "body": "fx-test empty title"
+              },
+              "fail": "--title is required"
+            }
           ]
         },
         {
@@ -612,7 +812,19 @@
               "format": "Comment added\n",
               "columns": []
             }
-          ]
+          ],
+          "test": {
+            "flags": {
+              "body": "fx-test comment"
+            },
+            "expect": [
+              "Comment added"
+            ],
+            "after": {
+              "op": "issueGetComments",
+              "contains": "fx-test comment"
+            }
+          }
         },
         {
           "name": "close",
@@ -635,7 +847,16 @@
                 "index"
               ]
             }
-          ]
+          ],
+          "test": {
+            "expect": [
+              "Closed #{IssueIndex}"
+            ],
+            "after": {
+              "op": "issueGetIssue",
+              "contains": "\"state\":\"closed\""
+            }
+          }
         },
         {
           "name": "reopen",
@@ -658,7 +879,16 @@
                 "index"
               ]
             }
-          ]
+          ],
+          "test": {
+            "expect": [
+              "Reopened #{IssueIndex}"
+            ],
+            "after": {
+              "op": "issueGetIssue",
+              "contains": "\"state\":\"open\""
+            }
+          }
         }
       ],
       "extra": [
@@ -713,7 +943,27 @@
               "commitStateStr(Status)",
               "Context"
             ]
-          }
+          },
+          "test": {
+            "args": {
+              "ref": "{SHA}"
+            },
+            "expect": [
+              "Overall:",
+              "success"
+            ]
+          },
+          "also": [
+            {
+              "name": "empty",
+              "args": {
+                "ref": "{PRBranch}"
+              },
+              "expect": [
+                "no statuses reported"
+              ]
+            }
+          ]
         },
         {
           "name": "list",
@@ -749,8 +999,550 @@
               "timeStr(CreatedAt)",
               "Description"
             ]
+          },
+          "test": {
+            "expect": [
+              "success",
+              "{StatusDescription}"
+            ]
           }
         }
+      ]
+    },
+    {
+      "name": "user",
+      "short": "Manage users",
+      "commands": [
+        {
+          "name": "view",
+          "short": "View a user's info",
+          "use": "view <USERNAME>",
+          "op": "userGet",
+          "args": [
+            {
+              "name": "username",
+              "use": "<USERNAME>"
+            }
+          ],
+          "lines": [
+            {
+              "format": "%s\n",
+              "columns": [
+                "Login"
+              ]
+            },
+            {
+              "format": "Full name: %s\n",
+              "columns": [
+                "FullName"
+              ],
+              "unlessEmpty": "full_name"
+            },
+            {
+              "format": "Email: %s\n",
+              "columns": [
+                "Email"
+              ],
+              "unlessEmpty": "email"
+            },
+            {
+              "format": "Followers: %d  Following: %d\n",
+              "columns": [
+                "FollowersCount",
+                "FollowingCount"
+              ]
+            },
+            {
+              "format": "Starred repos: %d\n",
+              "columns": [
+                "StarredReposCount"
+              ]
+            },
+            {
+              "format": "\nView online at %s\n",
+              "columns": [
+                "HtmlUrl"
+              ],
+              "unlessEmpty": "html_url"
+            }
+          ],
+          "test": {
+            "expect": [
+              "{User}",
+              "Email: {User}@example.com",
+              "View online at"
+            ]
+          }
+        },
+        {
+          "name": "search",
+          "short": "Search for users",
+          "use": "search <QUERY>",
+          "op": "userSearch",
+          "args": [
+            {
+              "name": "q",
+              "use": "<QUERY>"
+            }
+          ],
+          "params": {
+            "sort": {
+              "flag": "sort",
+              "help": "sort order (newest, oldest, alphabetically)"
+            }
+          },
+          "consts": {
+            "uid": 0,
+            "page": 1,
+            "limit": 20
+          },
+          "empty": "no users found",
+          "entries": {
+            "field": "data",
+            "format": "%s%s\n",
+            "columns": [
+              "Login",
+              "optSuffix(\" — \", FullName)"
+            ]
+          },
+          "test": {
+            "args": {
+              "q": "{User}"
+            },
+            "expect": [
+              "{User}\n"
+            ]
+          },
+          "also": [
+            {
+              "name": "empty",
+              "args": {
+                "q": "fx-no-such-user-{Unique}"
+              },
+              "expect": [
+                "no users found"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "repos",
+          "short": "List a user's repositories",
+          "use": "repos <USERNAME>",
+          "op": "userListRepos",
+          "args": [
+            {
+              "name": "username",
+              "use": "<USERNAME>"
+            }
+          ],
+          "consts": {
+            "page": 1,
+            "limit": 50
+          },
+          "empty": "no repositories",
+          "row": {
+            "format": "%s/%s%s\n",
+            "columns": [
+              "Owner.Login",
+              "Name",
+              "optSuffix(\" — \", Description)"
+            ]
+          },
+          "test": {
+            "expect": [
+              "{User}/{UserRepo}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "org",
+      "short": "Manage organizations",
+      "commands": [
+        {
+          "name": "list",
+          "short": "List all organizations",
+          "op": "orgGetAll",
+          "consts": {
+            "page": 1,
+            "limit": 50
+          },
+          "empty": "no organizations",
+          "row": {
+            "format": "%s\n",
+            "columns": [
+              "Username"
+            ]
+          },
+          "test": {
+            "after": {
+              "op": "orgGetAll",
+              "query": {
+                "limit": "50",
+                "page": "1"
+              },
+              "rowCount": true
+            }
+          }
+        },
+        {
+          "name": "view",
+          "short": "View an organization",
+          "use": "view <ORG>",
+          "op": "orgGet",
+          "args": [
+            {
+              "name": "org",
+              "use": "<ORG>"
+            }
+          ],
+          "lines": [
+            {
+              "format": "%s\n",
+              "columns": [
+                "Username"
+              ]
+            },
+            {
+              "format": "Full name: %s\n",
+              "columns": [
+                "FullName"
+              ],
+              "unlessEmpty": "full_name"
+            },
+            {
+              "format": "Description: %s\n",
+              "columns": [
+                "Description"
+              ],
+              "unlessEmpty": "description"
+            },
+            {
+              "format": "Website: %s\n",
+              "columns": [
+                "Website"
+              ],
+              "unlessEmpty": "website"
+            }
+          ],
+          "test": {
+            "expect": [
+              "{Org}",
+              "Full name: fx org",
+              "Description: fx org description",
+              "Website: https://example.com/{Org}"
+            ]
+          }
+        },
+        {
+          "name": "create",
+          "short": "Create an organization",
+          "op": "orgCreate",
+          "body": {
+            "username": {
+              "flag": "username",
+              "required": true,
+              "help": "organization name (required, unique)"
+            },
+            "full_name": {
+              "flag": "full-name",
+              "help": "display name"
+            },
+            "description": {
+              "flag": "description",
+              "help": "description"
+            },
+            "website": {
+              "flag": "website",
+              "help": "website URL"
+            },
+            "location": {
+              "flag": "location",
+              "help": "location"
+            },
+            "visibility": {
+              "flag": "visibility",
+              "help": "public (default), limited or private"
+            }
+          },
+          "lines": [
+            {
+              "format": "Created %s (%s)\n",
+              "columns": [
+                "Username",
+                "Visibility"
+              ]
+            }
+          ],
+          "test": {
+            "flags": {
+              "username": "fx-org-{Unique}",
+              "full_name": "fx-test org",
+              "visibility": "limited"
+            },
+            "expect": [
+              "Created fx-org-{Unique} (limited)"
+            ],
+            "after": {
+              "op": "orgGet",
+              "params": {
+                "org": "fx-org-{Unique}"
+              },
+              "contains": "\"full_name\":\"fx-test org\""
+            }
+          },
+          "also": [
+            {
+              "name": "missing-username",
+              "fail": "required flag(s) \"username\" not set"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pr",
+      "alias": "prs",
+      "short": "Manage pull requests",
+      "commands": [
+        {
+          "name": "list",
+          "short": "List pull requests on a repo",
+          "op": "repoListPullRequests",
+          "params": {
+            "state": {
+              "flag": "state",
+              "short": "s",
+              "default": "open",
+              "help": "PR state (open/closed/all)"
+            },
+            "sort": {
+              "flag": "sort",
+              "help": "sort order (oldest, recentupdate, leastupdate, mostupdate, leastpopularity, mostpopularity, recentlyupdated, leastrecentlyupdated)"
+            },
+            "milestone": {
+              "flag": "milestone",
+              "help": "filter by milestone ID"
+            },
+            "labels": {
+              "flag": "labels",
+              "help": "comma-separated label IDs"
+            },
+            "poster": {
+              "flag": "poster",
+              "help": "filter by creator"
+            },
+            "base": {
+              "flag": "base",
+              "help": "filter by base branch"
+            },
+            "head": {
+              "flag": "head",
+              "help": "filter by head branch"
+            }
+          },
+          "consts": {
+            "page": 1,
+            "limit": 20
+          },
+          "empty": "no pull requests",
+          "row": {
+            "format": "#%d %s [%s] %s\n",
+            "columns": [
+              "Number",
+              "statusSymbol(stateStr(State))",
+              "stateStr(State)",
+              "Title"
+            ]
+          },
+          "test": {
+            "expect": [
+              "#{PullIndex}",
+              "{PRTitle}"
+            ]
+          },
+          "also": [
+            {
+              "name": "closed",
+              "flags": {
+                "state": "closed"
+              },
+              "expect": [
+                "no pull requests"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "view",
+          "short": "View a pull request",
+          "use": "view <INDEX>",
+          "op": "repoGetPullRequest",
+          "args": [
+            {
+              "name": "index",
+              "use": "<INDEX>"
+            }
+          ],
+          "lines": [
+            {
+              "format": "#%d %s\n",
+              "columns": [
+                "Number",
+                "Title"
+              ]
+            },
+            {
+              "format": "State: %s  Merged: %t\n",
+              "columns": [
+                "stateStr(State)",
+                "Merged"
+              ]
+            },
+            {
+              "format": "Base: %s  Head: %s\n",
+              "columns": [
+                "Base.Ref",
+                "Head.Ref"
+              ]
+            },
+            {
+              "format": "\n%s\n",
+              "columns": [
+                "Body"
+              ],
+              "unlessEmpty": "body"
+            },
+            {
+              "format": "\nView online at %s\n",
+              "columns": [
+                "HtmlUrl"
+              ],
+              "unlessEmpty": "html_url"
+            }
+          ],
+          "test": {
+            "expect": [
+              "#{PullIndex}",
+              "{PRTitle}",
+              "State: open",
+              "Head: {PRBranch}"
+            ]
+          }
+        },
+        {
+          "name": "create",
+          "short": "Create a pull request",
+          "op": "repoCreatePullRequest",
+          "body": {
+            "title": {
+              "flag": "title",
+              "short": "t",
+              "required": true,
+              "help": "PR title (required)"
+            },
+            "body": {
+              "flag": "body",
+              "short": "b",
+              "help": "PR body"
+            },
+            "head": {
+              "flag": "head",
+              "required": true,
+              "help": "head branch (required)"
+            },
+            "base": {
+              "flag": "base",
+              "default": "main",
+              "help": "base branch"
+            }
+          },
+          "lines": [
+            {
+              "format": "Created #%d: %s\n",
+              "columns": [
+                "Number",
+                "Title"
+              ]
+            }
+          ],
+          "test": {
+            "flags": {
+              "title": "fx-test pull request",
+              "head": "{PRBranch}",
+              "base": "{Branch}"
+            },
+            "expect": [
+              "Created #{ID}: fx-test pull request"
+            ],
+            "after": {
+              "op": "repoGetPullRequest",
+              "params": {
+                "index": "{ID}"
+              },
+              "contains": "\"title\":\"fx-test pull request\""
+            }
+          },
+          "also": [
+            {
+              "name": "missing-head",
+              "flags": {
+                "title": "fx-test pull request"
+              },
+              "fail": "required flag(s) \"head\" not set"
+            }
+          ]
+        },
+        {
+          "name": "merge",
+          "short": "Merge a pull request",
+          "use": "merge <INDEX>",
+          "op": "repoMergePullRequest",
+          "args": [
+            {
+              "name": "index",
+              "use": "<INDEX>"
+            }
+          ],
+          "body": {
+            "Do": {
+              "flag": "style",
+              "short": "s",
+              "default": "merge",
+              "help": "merge style (merge/rebase/squash/rebase-merge/fast-forward-only)"
+            },
+            "delete_branch_after_merge": {
+              "flag": "delete-branch",
+              "short": "d",
+              "help": "delete the head branch after merging"
+            }
+          },
+          "lines": [
+            {
+              "format": "Merged #%d (%s)%s\n",
+              "columns": [
+                "index",
+                "style",
+                "iff(deleteBranch, \" (branch deleted)\")"
+              ]
+            }
+          ],
+          "test": {
+            "expect": [
+              "Merged #{PullIndex} (merge)"
+            ],
+            "after": {
+              "op": "repoGetPullRequest",
+              "contains": "\"merged\":true"
+            }
+          }
+        }
+      ],
+      "extra": [
+        "newPrStatusCmd",
+        "newIssueLabelCmd"
       ]
     }
   ]

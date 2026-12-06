@@ -84,8 +84,11 @@ func newReleaseCreateCmd() *cobra.Command {
 		Use:   "create",
 		Short: "Create a release",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if tag == "" {
-				return fmt.Errorf("--tag is required")
+			// Same two conditions as the generated polished commands: cobra marks
+			// --tag absent (it is this command's own flag), requiredText covers an
+			// empty value. Both are usage errors, so the refusal prints the usage.
+			if err := requiredText(cmd, "tag", tag); err != nil {
+				return err
 			}
 			c, owner, repo, err := resolveClient(cmd)
 			if err != nil {
@@ -108,6 +111,7 @@ func newReleaseCreateCmd() *cobra.Command {
 	cmd.Flags().StringVarP(&name, "name", "n", "", "release name")
 	cmd.Flags().StringVarP(&body, "body", "b", "", "release body")
 	cmd.Flags().StringVar(&tag, "tag", "", "tag name (required)")
+	_ = cmd.MarkFlagRequired("tag")
 	cmd.Flags().BoolVar(&draft, "draft", false, "mark as draft")
 	cmd.Flags().BoolVar(&prerelease, "prerelease", false, "mark as prerelease")
 	return cmd

@@ -64,6 +64,8 @@ const (
 	fxDeployKey
 	fxNote
 	fxBlob
+	fxPRBranch
+	fxUserRepo
 	fxOrg
 	fxOrgRepo
 	fxTeam
@@ -90,7 +92,7 @@ const (
 const fxAll = fxRepo | fxIssue | fxComment | fxIssueAsset | fxCommentAsset | fxTime | fxLabel |
 	fxMilestone | fxPull | fxReview | fxReviewComment | fxRelease | fxAsset | fxStatus | fxHook |
 	fxVariable | fxSecret | fxTopic | fxWiki | fxBranchProtection | fxTagProtection | fxWorkflow |
-	fxDeployKey | fxNote | fxBlob | fxOrg | fxOrgRepo | fxTeam | fxTeamRepo | fxOrgHook |
+	fxDeployKey | fxNote | fxBlob | fxPRBranch | fxUserRepo | fxOrg | fxOrgRepo | fxTeam | fxTeamRepo | fxOrgHook |
 	fxOrgLabel | fxOrgVariable | fxOrgSecret | fxMember | fxCollab | fxFollowing | fxStarring | fxUser | fxUserKey | fxSelfKey |
 	fxSelfOAuth | fxSelfHook | fxSelfVariable | fxSelfSecret | fxAdminHook
 
@@ -100,7 +102,7 @@ var fxOrder = []fxNeeds{
 	fxRepo, fxIssue, fxComment, fxIssueAsset, fxCommentAsset, fxTime, fxLabel, fxMilestone,
 	fxPull, fxReview, fxReviewComment, fxRelease, fxAsset, fxStatus, fxHook, fxVariable, fxSecret,
 	fxTopic, fxWiki, fxBranchProtection, fxTagProtection, fxWorkflow, fxDeployKey, fxNote,
-	fxBlob, fxOrg, fxOrgRepo, fxTeam, fxTeamRepo, fxOrgHook, fxOrgLabel, fxOrgVariable, fxOrgSecret,
+	fxBlob, fxPRBranch, fxUserRepo, fxOrg, fxOrgRepo, fxTeam, fxTeamRepo, fxOrgHook, fxOrgLabel, fxOrgVariable, fxOrgSecret,
 	fxMember, fxCollab, fxFollowing, fxStarring, fxUser, fxUserKey, fxSelfKey, fxSelfOAuth, fxSelfHook, fxSelfVariable,
 	fxSelfSecret, fxAdminHook,
 }
@@ -125,7 +127,10 @@ type fixtureSet struct {
 	HookID, DeployKeyID, TagProtID                          int64
 	Variable, Secret, Topic, WikiPage, BPRule, WorkflowFile string
 	RunID, RunIndex, JobID                                  int64
-	PRBranch                                                string
+	PRBranch                                                string // a branch with a commit ahead of main (fxPRBranch)
+	PRTitle                                                 string
+	// seeded text the polished-command tests read by name (generator: fxNamedFields)
+	IssueTitle, MilestoneTitle, CommentBody, StatusDescription string
 
 	// org namespace
 	Org, OrgRepo                  string
@@ -137,6 +142,7 @@ type fixtureSet struct {
 	// sub-entities (self scope).
 	Member                           string
 	User                             string
+	UserRepo                         string // the user's one repo (fxUserRepo)
 	UserSSHKeyID                     int64
 	SSHKeyID, OAuthAppID, UserHookID int64
 	UserVariable, UserSecret         string
@@ -327,11 +333,11 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 		f.SHA, _ = br["commit"].(map[string]any)["id"].(string)
 	case fxIssue:
 		_, m := f.call(t, "POST", f.repoPath(t)+"/issues", map[string]any{"title": "fx issue"})
-		f.IssueIndex = id(m, "number")
+		f.IssueIndex, f.IssueTitle = id(m, "number"), "fx issue"
 	case fxComment:
 		f.ensure(t, fxIssue)
 		_, m := f.call(t, "POST", fmt.Sprintf("%s/issues/%d/comments", f.repoPath(t), f.IssueIndex), map[string]any{"body": "fx comment"})
-		f.CommentID = id(m, "id")
+		f.CommentID, f.CommentBody = id(m, "id"), "fx comment"
 	case fxIssueAsset:
 		f.ensure(t, fxIssue)
 		m := f.upload(t, fmt.Sprintf("%s/issues/%d/assets", f.repoPath(t), f.IssueIndex))
@@ -356,12 +362,16 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 		f.LabelID = id(m, "id")
 	case fxMilestone:
 		_, m := f.call(t, "POST", f.repoPath(t)+"/milestones", map[string]any{"title": "fx-milestone"})
-		f.MilestoneID = id(m, "id")
-	case fxPull:
-		r := f.repoPath(t)
+		f.MilestoneID, f.MilestoneTitle = id(m, "id"), "fx-milestone"
+	case fxPRBranch:
+		// a branch one commit ahead of main and no PR — what `pr create` opens
+		f.repoPath(t)
 		createFileOnBranch(t, f.Repo, "pr-seed.md", "main", f.PRBranch, "seed")
+	case fxPull:
+		f.ensure(t, fxPRBranch)
+		r := f.repoPath(t)
 		_, m := f.call(t, "POST", r+"/pulls", map[string]any{"title": "fx pr", "head": f.PRBranch, "base": "main"})
-		f.PullIndex = id(m, "number")
+		f.PullIndex, f.PRTitle = id(m, "number"), "fx pr"
 		// The server checks mergeability asynchronously ("405 Please try again
 		// later" until the PR's status is Mergeable), and a late push-event
 		// handler for one of the commits above can queue a re-check that flips
@@ -387,7 +397,7 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 	case fxReview:
 		f.ensure(t, fxPull)
 		_, m := f.call(t, "POST", fmt.Sprintf("%s/pulls/%d/reviews", f.repoPath(t), f.PullIndex), map[string]any{
-			"event": "COMMENT", "body": "fx review",
+			"body":     "fx review", // no event: a PENDING review, so `review submit` has something to submit
 			"comments": []map[string]any{{"path": "README.md", "new_position": 1, "body": "fx review comment"}},
 		})
 		f.ReviewID = id(m, "id")
@@ -407,7 +417,8 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 		m := f.upload(t, fmt.Sprintf("%s/releases/%d/assets", f.repoPath(t), f.ReleaseID))
 		f.AssetID = id(m, "id")
 	case fxStatus:
-		f.call(t, "POST", f.repoPath(t)+"/statuses/"+f.SHA, map[string]any{"state": "success", "description": "fx"})
+		f.call(t, "POST", f.repoPath(t)+"/statuses/"+f.SHA, map[string]any{"state": "success", "description": "fx status"})
+		f.StatusDescription = "fx status"
 	case fxHook:
 		_, m := f.call(t, "POST", f.repoPath(t)+"/hooks", hookOption("http://example.com/h"))
 		f.HookID = id(m, "id")
@@ -462,8 +473,12 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 		_, m := f.call(t, "GET", f.repoPath(t)+"/contents/README.md", nil)
 		f.BlobSHA, _ = m["sha"].(string)
 	case fxOrg:
+		// a profile too, so the views that render optional lines have them
 		f.Org = uniqueRepoName("fx-org")
-		f.call(t, "POST", "/orgs", map[string]any{"username": f.Org, "visibility": "public"})
+		f.call(t, "POST", "/orgs", map[string]any{
+			"username": f.Org, "visibility": "public",
+			"full_name": "fx org", "description": "fx org description", "website": "https://example.com/" + f.Org,
+		})
 	case fxOrgRepo:
 		f.ensure(t, fxOrg)
 		f.OrgRepo = uniqueRepoName("fx-orgrepo")
@@ -511,6 +526,11 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 		f.call(t, "POST", "/admin/users", map[string]any{
 			"username": f.User, "email": f.User + "@example.com", "password": fxUserPassword, "must_change_password": false,
 		})
+	case fxUserRepo:
+		// the user's one repo — `user repos` renders exactly this row
+		f.ensure(t, fxUser)
+		f.UserRepo = uniqueRepoName("fx-userrepo")
+		f.call(t, "POST", "/admin/users/"+f.User+"/repos", map[string]any{"name": f.UserRepo, "private": true})
 	case fxUserKey:
 		f.ensure(t, fxUser)
 		_, m := f.call(t, "POST", "/admin/users/"+f.User+"/keys", map[string]any{"title": "fx-key", "key": newSSHKey(t)})
