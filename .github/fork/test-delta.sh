@@ -16,4 +16,7 @@ STATUS=0
 # Explicit -timeout: a hung test must fail the gate, not stall it.
 (cd "$SDK_DIR" && go test -timeout=120s ./...) || STATUS=1
 (cd "$FJ_DIR" && go test -timeout=120s ./pkg/...) || STATUS=1
+# the integration package compiles and its instance-free audit (fixture ↔ rule
+# table) runs here; the live suites skip without an instance.
+(cd "$FJ_DIR" && go test -timeout=120s ./tests/integration/...) || STATUS=1
 exit $STATUS

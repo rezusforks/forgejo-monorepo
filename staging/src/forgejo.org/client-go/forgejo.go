@@ -100,10 +100,30 @@ type NotifyService service
 type ActivitypubService service
 type MiscService service
 
+// ErrorResponse is a server answered >= 400: an environmental error, not a
+// client failure. It carries the request, the status, the message Forgejo put
+// in the JSON body, and the body byte-for-byte — a caller that must show *where
+// the failure came from* (client-side git vs the server's git) needs the status
+// as a field, not as text embedded in a sentence. Consumers read the fields; the
+// rendering of this error belongs to the CLI, never here.
 type ErrorResponse struct {
 	*http.Response
 	Message string `json:"message"`
 	URL     string `json:"url"`
+	// RawBody is the response body exactly as received, before any JSON
+	// unwrapping — the only way a caller can reproduce what the server said
+	// (issue #178: until now the only way to see the raw bytes was an external
+	// recording proxy).
+	RawBody []byte
+}
+
+// Status returns the HTTP status code, or 0 when the error was built without a
+// response (never by handleError).
+func (e *ErrorResponse) Status() int {
+	if e == nil || e.Response == nil {
+		return 0
+	}
+	return e.StatusCode
 }
 
 func (e *ErrorResponse) Error() string {
@@ -115,6 +135,10 @@ func handleError(resp *http.Response) error {
 	body, _ := io.ReadAll(resp.Body)
 	_ = json.Unmarshal(body, &er)
 	if er.Message == "" { er.Message = string(body) }
+	// Trim the trailing newline the server writes: it would otherwise render as
+	// a blank line and make the body look like it was printed twice (#178).
+	er.Message = strings.TrimSpace(er.Message)
+	er.RawBody = body
 	er.Response = resp
 	return &er
 }

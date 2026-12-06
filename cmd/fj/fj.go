@@ -7,15 +7,14 @@
 package main
 
 import (
-	"fmt"
 	"os"
 
 	fj "forgejo.org/fj/pkg/cmd"
 )
 
 func main() {
-	if err := fj.NewRootCmd().Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	// The error/usage contract is rendered by fj itself (pkg/cmd/errors.go):
+	// status first, body once, no usage block on a runtime error. os.Exit keeps
+	// the code; nothing here may print the error a second time.
+	os.Exit(fj.ExecuteRoot(fj.NewRootCmd()))
 }

@@ -127,20 +127,27 @@ func describe(s side) string {
 }
 
 var (
-	httpStatusRe = regexp.MustCompile(`(?m)^Error: [A-Z]+ \S+: (\d{3}) `)
+	httpStatusRe = regexp.MustCompile(`(?m)^[A-Z]+ \S+ -> HTTP (\d{3}) `)
 	probeClient  = &http.Client{Timeout: 60 * time.Second}
 )
 
 // probeRaw sends the request the SDK would send: the same path (values
 // substituted, joined and cleaned exactly like the SDK's JoinPath), the same
 // query encoding, the same wire body.
-func (c apiCase) probeRaw(t *testing.T, f *fixtureSet, tag string) side {
+// apiBase is the instance's /api/v1 URL — the one place both raw views
+// (the API parity probe and the polished-command post-conditions) start from.
+func apiBase(t *testing.T) *url.URL {
 	t.Helper()
 	base, err := url.Parse(testURL())
 	if err != nil {
 		t.Fatalf("FORGEJO_TEST_URL: %v", err)
 	}
-	u := base.JoinPath("api", "v1").JoinPath(c.path(t, f))
+	return base.JoinPath("api", "v1")
+}
+
+func (c apiCase) probeRaw(t *testing.T, f *fixtureSet, tag string) side {
+	t.Helper()
+	u := apiBase(t).JoinPath(c.path(t, f))
 	q := url.Values{}
 	for _, kv := range c.Query {
 		q.Set(strings.TrimPrefix(kv[0], "--"), kv[1])
@@ -181,9 +188,16 @@ func (c apiCase) probeRaw(t *testing.T, f *fixtureSet, tag string) side {
 }
 
 // runCLI executes `fj api <Cmd> --flag value …` and parses the outcome. The
-// SDK's ErrorResponse renders "METHOD URL: CODE message" and cobra prints it
-// as "Error: …" on stderr — the status is read from exactly that line, so a
-// "404" inside rendered content can never be mistaken for one.
+// CLI's error surface (pkg/cmd/errors.go) leads every API failure with its
+// request line — `METHOD path -> HTTP NNN (origin)` — and nothing else is
+// printed before it, so the status is read from exactly that line and a "404"
+// inside rendered content can never be mistaken for one. Anything that does not
+// match is a failure that never reached the server (a flag error), which is a
+// different verdict: see runAPICase.
+//
+// This is the container half of a contract the hermetic tier guards too
+// (pkg/cmd/errors_test.go TestHarnessErrorContract mirrors this regex), so a
+// change to the error shape fails a fast unit test before 515 tests here.
 func (c apiCase) runCLI(t *testing.T, binary string, f *fixtureSet, tag string) side {
 	t.Helper()
 	args := append([]string{"--host", testURL(), "api"}, c.Cmd...)

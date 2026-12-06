@@ -29,11 +29,8 @@ func NewRootCmd() *cobra.Command {
 	// Wired once; adding a group is a descriptor edit + regen — no root change.
 	// (issue lives here since #116: the hand-written group migrated to the descriptor.)
 	root.AddCommand(NewPolishedCmds()...)
-	root.AddCommand(newPrCmd())
 	root.AddCommand(newReleaseCmd())
 	root.AddCommand(newTagCmd())
-	root.AddCommand(newUserCmd())
-	root.AddCommand(newOrgCmd())
 	root.AddCommand(newWikiCmd())
 	root.AddCommand(newWhoAmICmd())
 	root.AddCommand(newVersionCmd())

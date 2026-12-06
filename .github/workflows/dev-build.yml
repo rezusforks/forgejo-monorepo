@@ -1,18 +1,23 @@
 name: dev-build
 
-# Dev channel — continuous deployment of the release branch.
+# Dev channel — continuous deployment of the tracked release lines.
 # https://github.com/tibrezus/harmostes/issues/201
 #
-# Fires on pushes to rezus/forgejo-16 (upstream-sync merges + PR merges).
-# Builds 16.0.2-dev.NNNNNN (immutable, zero-padded run number: lexical ==
-# numeric; the Flux ImagePolicy orders on it) + 16.0.2-dev-<sha8>
-# (addressable) + dev-16 / dev (mutable). Prod rolls on this channel.
+# Fires on pushes to every branch in the trigger list below (upstream-sync
+# merges + PR merges). The line identity derives from the branch name alone:
+# rezus/forgejo-17 builds 17.0.2-dev.* and pushes dev-17; the list must name
+# every line the fleet's Flux ImagePolicy tracks — a line missing here is a
+# channel that silently stops producing (that is how prod froze on a manual
+# dispatch at the 16→17 transition, issue #183).
+# Per line: <ver>-dev.NNNNNN (immutable, zero-padded run number: lexical ==
+# numeric; the Flux ImagePolicy orders on it) + <ver>-dev-<sha8> (addressable)
+# + dev-<MAJOR> / dev (mutable). Prod rolls on this channel.
 # Multi-arch: prod runs on the arm64 OCI control-plane by design.
 # NEVER cuts tags; stable artifacts stay tag-triggered (release.yml).
 
 on:
   push:
-    branches: [rezus/forgejo-16]
+    branches: [rezus/forgejo-16, rezus/forgejo-17]
   workflow_dispatch: {}
 
 concurrency:
@@ -85,9 +90,9 @@ jobs:
       - name: Write VERSION (upstream identity + dev provenance)
         run: printf '%s\n' "${{ steps.meta.outputs.version }}" > VERSION
 
-      # -16 → rootful Dockerfile, MULTI-ARCH (prod lives on the arm64
-      # control-plane by design — juicefs-valkey co-location); -next →
-      # rootless amd64 (canary is placed on an amd64 worker).
+      # Rootful Dockerfile, MULTI-ARCH for every line (prod lives on the
+      # arm64 control-plane by design — juicefs-valkey co-location). The
+      # line identity lives in the tags, not in the image shape.
       - name: Build & push dev image
         uses: docker/build-push-action@v6
         with:
