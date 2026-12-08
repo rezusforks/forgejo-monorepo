@@ -11,7 +11,9 @@
 #          staging/src/forgejo.org/client-go/gen  (+ gen/polish.json)
 # Outputs: client-go/spec/swagger.json, client-go/zz_generated_*.go,
 #          fj/pkg/cmd/zz_generated_commands.go, zz_generated_polished.go,
-#          fj/tests/integration/zz_generated_integration_test.go.
+#          fj/tests/integration/zz_generated_integration_test.go,
+#          fj/pkg/mcp/zz_generated_mcp.go (the MCP surface, issue #206),
+#          fj/tests/integration/zz_generated_mcp_test.go.
 set -euo pipefail
 
 SDK_DIR="$(pwd)/staging/src/forgejo.org/client-go"
@@ -25,4 +27,5 @@ SWAGGER_TEMPLATE="${SWAGGER_TEMPLATE:-templates/swagger/v1_json.tmpl}"
 go run ./.github/fork/specstrip -out "$SDK_DIR/spec/swagger.json" "$SWAGGER_TEMPLATE"
 (cd "$SDK_DIR" && go run ./gen -spec spec/swagger.json -out . \
   -cli-out "$FJ_DIR/pkg/cmd/" -test-out "$FJ_DIR/tests/integration/" \
-  -polish-out "$FJ_DIR/pkg/cmd/" -cmd-test-out "$FJ_DIR/tests/integration/")
+  -polish-out "$FJ_DIR/pkg/cmd/" -cmd-test-out "$FJ_DIR/tests/integration/" \
+  -mcp-out "$FJ_DIR/pkg/mcp/" -mcp-test-out "$FJ_DIR/tests/integration/")

@@ -14,6 +14,10 @@ FJ_DIR="$(pwd)/staging/src/forgejo.org/fj"
 STATUS=0
 
 # Explicit -timeout: a hung test must fail the gate, not stall it.
+# the root entrypoints build from the root module: cmd/fj proves the
+# replace graph, cmd/fj-mcp is the MCP binary — an SDK bump that breaks
+# pkg/mcp's exported API must fail here, never ship a broken binary
+go build ./cmd/fj ./cmd/fj-mcp || STATUS=1
 (cd "$SDK_DIR" && go test -timeout=120s ./...) || STATUS=1
 (cd "$FJ_DIR" && go test -timeout=120s ./pkg/...) || STATUS=1
 # the integration package compiles and its instance-free audit (fixture ↔ rule
