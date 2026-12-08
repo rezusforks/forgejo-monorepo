@@ -59,6 +59,7 @@ func FromTokenURL(serverURL, token string) (*api.Client, error) {
 // a scheme); the login lookup keys off the same URL — GetLogin compares host
 // spellings, so callers pass one host form (issue #140).
 func FromKeysURL(serverURL string, ki *keys.KeyInfo) (*api.Client, error) {
+	serverURL = normalizeURL(serverURL)
 	login := ki.GetLogin(serverURL)
 	if login == nil {
 		return nil, fmt.Errorf("not logged in to %s (run: fj auth login)", serverURL)
@@ -69,8 +70,15 @@ func FromKeysURL(serverURL string, ki *keys.KeyInfo) (*api.Client, error) {
 	return api.NewClient(serverURL, httpClient)
 }
 
-// normalizeURL prepends https:// if no scheme is present.
+// normalizeURL canonicalizes a host spelling for BOTH the request base and
+// the login lookup: https:// prepended when no scheme is present, and
+// trailing slashes stripped — a browser-copied "https://git.rezus.cloud/"
+// must not become "//api/v1/…" request paths (issue #215) and must hit the
+// same key-store entry as the bare form. FromToken/FromKeysURL both route
+// through here; LoginKey tolerates slashes too, for stores written before
+// this fix.
 func normalizeURL(host string) string {
+	host = strings.TrimRight(host, "/")
 	if !strings.HasPrefix(host, "http://") && !strings.HasPrefix(host, "https://") {
 		return "https://" + host
 	}
