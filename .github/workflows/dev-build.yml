@@ -6,9 +6,14 @@ name: dev-build
 # Fires on pushes to every branch in the trigger list below (upstream-sync
 # merges + PR merges). The line identity derives from the branch name alone:
 # rezus/forgejo-17 builds 17.0.2-dev.* and pushes dev-17; the list must name
-# every line the fleet's Flux ImagePolicy tracks — a line missing here is a
-# channel that silently stops producing (that is how prod froze on a manual
-# dispatch at the 16→17 transition, issue #183).
+# exactly the lines the fleet's Flux ImagePolicy tracks — a line missing here
+# is a channel that silently stops producing (that is how prod froze on a
+# manual dispatch at the 16→17 transition, issue #183), and a line the fleet
+# does NOT track builds images nothing consumes (the silent three-day 16
+# drift, issue #193). The bisection is enforced where the ImagePolicy lives:
+# k8s-config apps/forgejo/check-dev-channel.sh fetches this file and fails
+# either disagreement loudly. A major transition is therefore a coordinated
+# bump: the pattern here→fleet in one change.
 # Per line: <ver>-dev.NNNNNN (immutable, zero-padded run number: lexical ==
 # numeric; the Flux ImagePolicy orders on it) + <ver>-dev-<sha8> (addressable)
 # + dev-<MAJOR> / dev (mutable). Prod rolls on this channel.
@@ -17,7 +22,7 @@ name: dev-build
 
 on:
   push:
-    branches: [rezus/forgejo-16, rezus/forgejo-17]
+    branches: [rezus/forgejo-17]
   workflow_dispatch: {}
 
 concurrency:
