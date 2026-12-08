@@ -19,6 +19,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -126,6 +127,12 @@ func groupTool(g *mcpGroup, methods []mcpMethod) *mcp.Tool {
 	return &mcp.Tool{Name: ToolPrefix + g.Name, Description: menu, InputSchema: schema}
 }
 
+// methodMenu renders the tool description: one line per method naming that
+// method's own properties. The schema's properties are the union of the
+// visible methods' — a shared property can carry only one description, so
+// the menu is where a method's own arguments (and their optionality) are
+// stated; a client reads the line instead of guessing which unioned
+// description applies to which method.
 func methodMenu(g *mcpGroup, methods []mcpMethod) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\nmethods:\n", g.Desc)
@@ -134,7 +141,22 @@ func methodMenu(g *mcpGroup, methods []mcpMethod) string {
 		if m.Mutating {
 			kind = "write"
 		}
-		fmt.Fprintf(&b, "- %s (%s): %s\n", m.Name, kind, m.Desc)
+		var req, optNames []string
+		for _, p := range m.Props {
+			if p.Required {
+				req = append(req, p.Name)
+			} else {
+				optNames = append(optNames, p.Name)
+			}
+		}
+		fmt.Fprintf(&b, "- %s (%s): %s", m.Name, kind, m.Desc)
+		if len(req) > 0 {
+			fmt.Fprintf(&b, " — takes: %s", strings.Join(req, ", "))
+		}
+		if len(optNames) > 0 {
+			fmt.Fprintf(&b, "; optional: %s", strings.Join(optNames, ", "))
+		}
+		b.WriteString("\n")
 	}
 	return b.String()
 }
@@ -147,18 +169,27 @@ func methodEnum(methods []mcpMethod) []any {
 	return enum
 }
 
+// propSchema builds one property's schema; the default encodes by kind (a
+// quoted string for text, a JSON number for integers) so a schema default
+// and the value the handler falls back to are the same type.
 func propSchema(p mcpProp) *jsonschema.Schema {
 	s := &jsonschema.Schema{Description: p.Desc}
-	if p.Default != "" {
-		s.Default = json.RawMessage(strconv.Quote(p.Default))
-	}
 	switch p.Kind {
 	case "string", "stringalias":
 		s.Type = "string"
+		if p.Default != "" {
+			s.Default = json.RawMessage(strconv.Quote(p.Default))
+		}
 	case "bool":
 		s.Type = "boolean"
 	case "int64", "int":
 		s.Type = "integer"
+		if p.Default != "" {
+			if _, err := strconv.ParseInt(p.Default, 10, 64); err != nil {
+				panic(fmt.Sprintf("mcp: integer property %q has non-numeric default %q", p.Name, p.Default))
+			}
+			s.Default = json.RawMessage(p.Default)
+		}
 	case "time":
 		s.Type = "string"
 		s.Format = "date-time"
@@ -269,39 +300,76 @@ func mcpReqInt(args map[string]any, name, where string) (int64, error) {
 	if !ok || v == nil {
 		return 0, fmt.Errorf("%s: missing required argument %q", where, name)
 	}
+	i, err := mcpIntArg(v, name)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", where, err)
+	}
+	return i, nil
+}
+
+// mcpIntArg coerces one JSON value to an id/number: a non-integral fraction
+// (1.5 silently truncating) and values beyond int64 (1e300 truncating to a
+// negative id — a truncated id addresses the wrong entity) are refused.
+func mcpIntArg(v any, name string) (int64, error) {
 	switch n := v.(type) {
 	case float64:
+		if n != math.Trunc(n) {
+			return 0, fmt.Errorf("argument %q must be a whole number, got %v", name, n)
+		}
+		if n < math.MinInt64 || n > math.MaxInt64 {
+			return 0, fmt.Errorf("argument %q is out of range: %v", name, n)
+		}
 		return int64(n), nil
 	case string:
 		i, err := strconv.ParseInt(n, 10, 64)
 		if err != nil {
-			return 0, fmt.Errorf("%s: argument %q must be a number", where, name)
+			return 0, fmt.Errorf("argument %q must be a number", name)
 		}
 		return i, nil
 	default:
-		return 0, fmt.Errorf("%s: argument %q must be a number", where, name)
+		return 0, fmt.Errorf("argument %q must be a number", name)
 	}
 }
 
-func mcpOptString(args map[string]any, name string) string {
-	v, _ := args[name].(string)
-	return v
-}
+// The optional extractors return (value, present, error): absent is not an
+// error and falls back to the descriptor default; present-but-wrong-typed
+// IS one — the schema types every property, so a client that ignores types
+// gets a named refusal instead of a silently coerced value.
 
-func mcpOptBool(args map[string]any, name string) bool {
-	v, _ := args[name].(bool)
-	return v
-}
-
-func mcpOptInt(args map[string]any, name string) int64 {
-	switch n := args[name].(type) {
-	case float64:
-		return int64(n)
-	case string:
-		i, _ := strconv.ParseInt(n, 10, 64)
-		return i
+func mcpOptString(args map[string]any, name string) (string, bool, error) {
+	v, ok := args[name]
+	if !ok || v == nil {
+		return "", false, nil
 	}
-	return 0
+	s, isStr := v.(string)
+	if !isStr {
+		return "", false, fmt.Errorf("argument %q must be a string", name)
+	}
+	return s, true, nil
+}
+
+func mcpOptBool(args map[string]any, name string) (bool, bool, error) {
+	v, ok := args[name]
+	if !ok || v == nil {
+		return false, false, nil
+	}
+	b, isBool := v.(bool)
+	if !isBool {
+		return false, false, fmt.Errorf("argument %q must be a boolean", name)
+	}
+	return b, true, nil
+}
+
+// mcpOptInt refuses a non-integral fraction (1.5 would silently truncate)
+// and values beyond int64 (1e300 truncates to a negative id — a truncated
+// id addresses the wrong entity).
+func mcpOptInt(args map[string]any, name string) (int64, bool, error) {
+	v, ok := args[name]
+	if !ok || v == nil {
+		return 0, false, nil
+	}
+	i, err := mcpIntArg(v, name)
+	return i, err == nil, err
 }
 
 // mcpStringSlice reads an array-of-strings property; a comma-separated
@@ -317,7 +385,11 @@ func mcpStringSlice(args map[string]any, name string) ([]any, error) {
 		parts = splitComma(s)
 	} else if arr, isArr := v.([]any); isArr {
 		for _, it := range arr {
-			if s, _ := it.(string); s != "" {
+			s, isStr := it.(string)
+			if !isStr {
+				return nil, fmt.Errorf("argument %q must be an array of strings", name)
+			}
+			if s != "" {
 				parts = append(parts, s)
 			}
 		}
@@ -384,10 +456,13 @@ func RunStdio(h *Handlers, version string) error {
 	return NewServer(h, version).Run(context.Background(), &mcp.StdioTransport{})
 }
 
-// Connect binds the server's one client. Precedence: the --token flag, the
-// fj key store (the same store `fj auth` manages — the CLI's order), then
-// FORGEJO_TOKEN. The host comes from the --host flag or FORGEJO_HOST — an
-// MCP server has no git checkout to discover a remote from.
+// Connect binds the server's one client. The host comes from the --host
+// flag or FORGEJO_HOST — deliberately narrower than the CLI's
+// resolveHostClient (fj/pkg/cmd/host.go), which can also discover the host
+// from a git checkout's remote: a server process has no cwd contract, so
+// the host must be stated. After the host, both agree: the fj key store
+// first, then FORGEJO_TOKEN. Changes to this precedence are documented at
+// BOTH sites.
 func Connect(hostFlag, tokenFlag string) (*api.Client, error) {
 	host := hostFlag
 	if host == "" {
@@ -402,7 +477,7 @@ func Connect(hostFlag, tokenFlag string) (*api.Client, error) {
 	if tokenFlag != "" {
 		return client.FromTokenURL(host, tokenFlag)
 	}
-	ki, _ := keys.Load()
+	ki, kerr := keys.Load()
 	if ki != nil {
 		if login := ki.GetLogin(host); login != nil {
 			return client.FromKeysURL(host, ki)
@@ -410,6 +485,11 @@ func Connect(hostFlag, tokenFlag string) (*api.Client, error) {
 	}
 	if token := os.Getenv("FORGEJO_TOKEN"); token != "" {
 		return client.FromTokenURL(host, token)
+	}
+	if kerr != nil {
+		// an unreadable key store is not "not logged in" — say which source
+		// failed instead of sending the user to `fj auth login` in vain
+		return nil, fmt.Errorf("the key store is unreadable (%v) — pass --token or set FORGEJO_TOKEN", kerr)
 	}
 	return nil, fmt.Errorf("not logged in to %s — pass --token, set FORGEJO_TOKEN, or run `fj auth login`", host)
 }

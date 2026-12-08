@@ -98,22 +98,19 @@ func TestMCPRendererRefuses(t *testing.T) {
 	spec := loadSpec(t)
 	base := loadPolishDescriptorForTest(t)
 
+	// every probe owns a deep copy (with) — a shallow := shares the Groups
+	// backing and one probe's mutation would leak into the others
 	mixedScope := base.with(t, "milestone/view", func(c *PolishCommand) {})
 	mixedScope.Groups[0].Commands = append(mixedScope.Groups[0].Commands,
 		PolishCommand{Name: "whoami", Short: "Who am I", Op: "userGet"})
 
-	namelessFail := base
-	for i := range namelessFail.Groups {
-		for j := range namelessFail.Groups[i].Commands {
-			if namelessFail.Groups[i].Name == "issue" && namelessFail.Groups[i].Commands[j].Name == "create" {
-				for k := range namelessFail.Groups[i].Commands[j].Also {
-					if namelessFail.Groups[i].Commands[j].Also[k].Name == "empty-title" {
-						namelessFail.Groups[i].Commands[j].Also[k].Fail = "wrong title"
-					}
-				}
+	namelessFail := base.with(t, "issue/create", func(c *PolishCommand) {
+		for k := range c.Also {
+			if c.Also[k].Name == "empty-title" {
+				c.Also[k].Fail = "wrong title"
 			}
 		}
-	}
+	})
 
 	bareObjectEmpty := base.with(t, "milestone/view", func(c *PolishCommand) {
 		c.Empty = "no such milestone"
@@ -129,6 +126,41 @@ func TestMCPRendererRefuses(t *testing.T) {
 		}
 	})
 
+	// a const on a non-numeric query param — the MCP surface carries a pin
+	// as an integer schema default, so a string pin cannot surface
+	constKind := base.with(t, "status/view", func(c *PolishCommand) {})
+	for i := range constKind.Groups {
+		if constKind.Groups[i].Name == "status" {
+			constKind.Groups[i].Commands = append(constKind.Groups[i].Commands,
+				PolishCommand{Name: "probe", Short: "Probe", Op: "repoGetAllCommits",
+					Consts: map[string]float64{"sha": 1}})
+		}
+	}
+
+	constStray := base.with(t, "status/view", func(c *PolishCommand) {
+		c.Consts["nosuch"] = 7
+	})
+
+	constClash := base.with(t, "repo/compare", func(c *PolishCommand) {
+		if c.Consts == nil {
+			c.Consts = map[string]float64{}
+		}
+		c.Consts["verification"] = 1
+	})
+
+	boolDefault := base.with(t, "repo/compare", func(c *PolishCommand) {
+		if f, ok := c.Params["verification"]; ok {
+			f.Default = "true"
+			c.Params["verification"] = f
+		}
+	})
+
+	literalOnly := base.with(t, "status/view", func(c *PolishCommand) {
+		if c.Test != nil {
+			c.Test.After = nil
+		}
+	})
+
 	probes := []struct {
 		name, want string
 		pd         PolishDescriptor
@@ -137,6 +169,11 @@ func TestMCPRendererRefuses(t *testing.T) {
 		{"refusal naming no argument", "names no argument of the command", namelessFail},
 		{"emptiness on a bare object", "cannot assert it", bareObjectEmpty},
 		{"required with a default", "required and has a default", requiredWithDefault},
+		{"const on a non-numeric param", "carries only numeric consts", constKind},
+		{"const naming no query param", "names no query param", constStray},
+		{"const on a bound param", "bound as both a param and a const", constClash},
+		{"bool with a default", "bool and has a default", boolDefault},
+		{"read asserting only CLI-render decor", "asserts nothing the MCP surface can carry", literalOnly},
 	}
 	for _, p := range probes {
 		t.Run(p.name, func(t *testing.T) {

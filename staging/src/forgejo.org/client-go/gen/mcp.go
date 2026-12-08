@@ -19,6 +19,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -163,7 +164,9 @@ func mcpBody(where string, c PolishCommand, m MD, spec *SwaggerSpec) (def Schema
 
 // mcpMethodProps derives the input properties of one method: args first
 // (required), then params in spec order, then body fields in json-name
-// order. Consts stay out — the server sets them.
+// order, with the command's consts as optional properties whose schema
+// default is the pinned value — pagination stays reachable and the pin
+// stays documented.
 func mcpMethodProps(where string, c PolishCommand, m MD, spec *SwaggerSpec) []mcpProp {
 	var props []mcpProp
 	for _, a := range c.Args {
@@ -187,14 +190,34 @@ func mcpMethodProps(where string, c PolishCommand, m MD, spec *SwaggerSpec) []mc
 		if p.In != "query" {
 			continue
 		}
-		f, ok := c.Params[p.Name]
-		if !ok {
+		if f, ok := c.Params[p.Name]; ok {
+			props = append(props, mcpProp{
+				Name: f.Flag, Kind: queryParamKind(pt(p, spec), where, p.Name),
+				Desc: mcpPropDesc(f.Help, f.Flag), Default: f.Default,
+			})
 			continue
 		}
-		props = append(props, mcpProp{
-			Name: f.Flag, Kind: queryParamKind(pt(p, spec), where, p.Name),
-			Desc: mcpPropDesc(f.Help, f.Flag), Default: f.Default,
-		})
+		// a const pins the query param for the CLI; the MCP surface exposes
+		// it as an optional property whose schema default is the pin, so a
+		// caller can paginate where the command hard-codes the page
+		if cv, isConst := c.Consts[p.Name]; isConst {
+			kind := queryParamKind(pt(p, spec), where, p.Name)
+			if kind != "int" && kind != "int64" {
+				polishFatal("%s: const %s is %s — the MCP surface carries only numeric consts", where, p.Name, kind)
+			}
+			props = append(props, mcpProp{
+				Name: p.Name, Kind: kind,
+				Desc:    fmt.Sprintf("the fj command pins this to %d — override to paginate", int64(cv)),
+				Default: strconv.FormatInt(int64(cv), 10),
+			})
+		}
+	}
+	// a param and a const on the same query param would bind it twice —
+	// the const branch above never sees a bound param, so refuse here
+	for pn := range c.Consts {
+		if _, clash := c.Params[pn]; clash {
+			polishFatal("%s: query param %s is bound as both a param and a const", where, pn)
+		}
 	}
 	bodyDef, _, hasBody := mcpBody(where, c, m, spec)
 	jns := make([]string, 0, len(c.Body))
@@ -342,24 +365,44 @@ func genMCPHandler(where string, c PolishCommand, ref polishOpRef, spec *Swagger
 		}
 		return v
 	}
+	// opt declares an optional property: typed extraction whose wrong-type
+	// cases are errors — the schema types the property, and a client that
+	// ignores types gets a named refusal, never a coerced value. The
+	// descriptor default applies only when the property is absent.
 	opt := func(kind, name, def string) string {
 		v := mcpSafeVar(where, name)
+		ext := ""
 		switch kind {
 		case "string", "stringalias", "time":
-			fmt.Fprintf(&b, "\t%s := mcpOptString(args, %q)\n", v, name)
+			ext = "mcpOptString"
 		case "bool":
-			fmt.Fprintf(&b, "\t%s := mcpOptBool(args, %q)\n", v, name)
+			ext = "mcpOptBool"
 		case "int64", "int":
-			fmt.Fprintf(&b, "\t%s := mcpOptInt(args, %q)\n", v, name)
+			ext = "mcpOptInt"
 		case "strslice":
+			if def != "" {
+				polishFatal("%s: property %s is a list and has a default — unsupported", where, name)
+			}
 			fmt.Fprintf(&b, "\t%sL, err := mcpStringSlice(args, %q)\n\tif err != nil { return nil, err }\n", v, name)
+			return v
 		default:
 			polishFatal("%s: property %s has unsupported kind %s", where, name, kind)
 		}
 		if def != "" {
-			// the CLI flag's default: the same fallback, server-side
-			fmt.Fprintf(&b, "\tif %s == \"\" { %s = %q }\n", v, v, def)
+			if kind == "bool" {
+				polishFatal("%s: property %s is a bool and has a default — unsupported", where, name)
+			}
+			has := "has" + strings.ToUpper(v[:1]) + v[1:]
+			fmt.Fprintf(&b, "\t%s, %s, err := %s(args, %q)\n\tif err != nil { return nil, err }\n", v, has, ext, name)
+			switch kind {
+			case "string", "stringalias", "time":
+				fmt.Fprintf(&b, "\tif !%s { %s = %q }\n", has, v, def)
+			case "int64", "int":
+				fmt.Fprintf(&b, "\tif !%s { %s = %s }\n", has, v, def)
+			}
+			return v
 		}
+		fmt.Fprintf(&b, "\t%s, _, err := %s(args, %q)\n\tif err != nil { return nil, err }\n", v, ext, name)
 		return v
 	}
 
@@ -400,6 +443,27 @@ func genMCPHandler(where string, c PolishCommand, ref polishOpRef, spec *Swagger
 		}
 	}
 
+	// consts: extracted like params — absent falls back to the pinned value
+	// the schema default documents
+	cns := make([]string, 0, len(c.Consts))
+	for pn := range c.Consts {
+		cns = append(cns, pn)
+	}
+	sort.Strings(cns)
+	for _, pn := range cns {
+		var cp *Param
+		for i := range m.Params {
+			if m.Params[i].Name == pn && m.Params[i].In == "query" {
+				cp = &m.Params[i]
+				break
+			}
+		}
+		if cp == nil {
+			polishFatal("%s: const %s names no query param of %s", where, pn, c.Op)
+		}
+		opt(queryParamKind(pt(cp, spec), where, pn), pn, strconv.FormatInt(int64(c.Consts[pn]), 10))
+	}
+
 	// body fields, deterministic order; conversions after all declarations
 	bodyDef, bodyGo, hasBody := mcpBody(where, c, m, spec)
 	jns := make([]string, 0, len(c.Body))
@@ -437,6 +501,17 @@ func genMCPHandler(where string, c PolishCommand, ref polishOpRef, spec *Swagger
 	}
 
 	// the call, in spec order — mirrors genPolishCommand's assembly
+	queryCallArg := func(kind, v string) string {
+		switch kind {
+		case "time":
+			return "mcpTimeVal(" + v + "V)"
+		case "strslice":
+			return v + "L"
+		case "int":
+			return "int(" + v + ")"
+		}
+		return v
+	}
 	var callArgs []string
 	for i := range m.Params {
 		p := &m.Params[i]
@@ -462,20 +537,9 @@ func genMCPHandler(where string, c PolishCommand, ref polishOpRef, spec *Swagger
 				// section already declared
 				callArgs = append(callArgs, mcpSafeVar(where, p.Name))
 			} else if f, ok := c.Params[p.Name]; ok {
-				kind := queryParamKind(pt(p, spec), where, p.Name)
-				v := mcpSafeVar(where, f.Flag)
-				switch kind {
-				case "time":
-					callArgs = append(callArgs, "mcpTimeVal("+v+"V)")
-				case "strslice":
-					callArgs = append(callArgs, v+"L")
-				case "int":
-					callArgs = append(callArgs, "int("+v+")")
-				default:
-					callArgs = append(callArgs, v)
-				}
-			} else if cv, ok := c.Consts[p.Name]; ok {
-				callArgs = append(callArgs, fmt.Sprintf("%d", int64(cv)))
+				callArgs = append(callArgs, queryCallArg(queryParamKind(pt(p, spec), where, p.Name), mcpSafeVar(where, f.Flag)))
+			} else if _, isConst := c.Consts[p.Name]; isConst {
+				callArgs = append(callArgs, queryCallArg(queryParamKind(pt(p, spec), where, p.Name), mcpSafeVar(where, p.Name)))
 			} else {
 				polishFatal("%s: query param %s unbound — bind a param or a const", where, p.Name)
 			}
@@ -600,20 +664,26 @@ func mcpCaseArgs(where string, c PolishCommand, m MD, spec *SwaggerSpec, tc poli
 	return args
 }
 
+// mcpExpectTokenRe matches a {Field}/{Unique}/{ID} placeholder in a plan
+// expect entry.
+var mcpExpectTokenRe = regexp.MustCompile(`\{[A-Za-z]+\}`)
+
 // mcpReadExpect keeps the expect entries the MCP surface can assert: a
 // resolved {Field}/{Unique} token must appear in the JSON response, while
-// rendered fragments (#-prefixed ids, printf decor) are CLI-render
-// artifacts. {ID} exists only on the CLI's stdout.
-func mcpReadExpect(where string, expects []string, mutating, hasAfter bool) []string {
+// rendered fragments (#-prefixed ids, printf decor) assert nothing here.
+// {ID} exists only on the CLI's stdout. A read case left with neither
+// tokens, an after-check, nor an emptiness assertion is refused — silently
+// counting it as "asserted" would be a green test that covers nothing.
+func mcpReadExpect(where string, expects []string, mutating, hasAfter, hasEmpty bool) []string {
 	var out []string
 	for _, e := range expects {
-		if strings.Contains(e, "{ID}") {
+		if strings.Contains(e, "{ID}") || !mcpExpectTokenRe.MatchString(e) {
 			continue
 		}
 		out = append(out, e)
 	}
-	if !mutating && !hasAfter && len(out) == 0 {
-		polishFatal("%s: a read case asserts nothing the MCP surface can carry — every expect entry is CLI-render decor", where)
+	if !mutating && !hasAfter && !hasEmpty && len(out) == 0 {
+		polishFatal("%s: a read case asserts nothing the MCP surface can carry — every expect entry is CLI-render decor; give it a token expect or an after-check", where)
 	}
 	return out
 }
@@ -692,7 +762,7 @@ func genMCPTests(spec *SwaggerSpec, groups []PolishGroup, ops map[string]polishO
 					failToken = mcpFailToken(where, tc.Fail, c, m, spec)
 				}
 				args := mcpCaseArgs(where, c, m, spec, tc)
-				expect := mcpReadExpect(where, tc.Expect, tc.Mutating, tc.After != nil)
+				expect := mcpReadExpect(where, tc.Expect, tc.Mutating, tc.After != nil, emptyKind != "")
 				needs := tc.Needs
 				if needs == "" {
 					needs = "0"
