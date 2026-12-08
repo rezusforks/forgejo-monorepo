@@ -1638,3 +1638,111 @@ func TestMergeClosesIssueInOtherRepo(t *testing.T) {
 		assert.Contains(t, messageText, linkFragmentWithSha)
 	})
 }
+
+func TestCantMergeEmptyDiff(t *testing.T) {
+	onApplicationRun(t, func(t *testing.T, giteaURL *url.URL) {
+		session := loginUser(t, "user1")
+		testRepoFork(t, session, "user2", "repo1", "user1", "repo1")
+		testEditFile(t, session, "user1", "repo1", "master", "README.md", "Hello, World (Edited)\n")
+
+		// Land the change on the base through a first PR. The fork's master branch keeps pointing at the same
+		// (now contained) commit.
+		resp := testPullCreate(t, session, "user1", "repo1", false, "master", "master", "first PR lands the change")
+		elem := strings.Split(test.RedirectURL(resp), "/")
+		testPullMerge(t, session, elem[1], elem[2], elem[4], repo_model.MergeStyleMerge, false)
+
+		// A second PR from the same head now has an empty diff: the base already contains all of its changes.
+		// Create it via the API: the UI's new-PR link is hidden once the fork is fully merged.
+		token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/%s/pulls", "user2", "repo1"),
+			&api.CreatePullRequestOption{
+				Head:  "user1:master",
+				Base:  "master",
+				Title: "second PR - empty diff",
+			}).AddTokenAuth(token)
+		resp = session.MakeRequest(t, req, http.StatusCreated)
+		createdPR := api.PullRequest{}
+		DecodeJSON(t, resp, &createdPR)
+
+		baseOwner, baseRepo := "user2", "repo1"
+
+		baseRepoBean := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{
+			OwnerName: baseOwner,
+			Name:      baseRepo,
+		})
+		headRepoBean := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{
+			OwnerID: unittest.AssertExistsAndLoadBean(t, &user_model.User{Name: "user1"}).ID,
+			Name:    "repo1",
+		})
+		pr := unittest.AssertExistsAndLoadBean(t, &issues_model.PullRequest{
+			Index:      createdPR.Index,
+			HeadRepoID: headRepoBean.ID,
+			BaseRepoID: baseRepoBean.ID,
+		})
+		pullNum := strconv.FormatInt(pr.Index, 10)
+
+		gitRepo, err := gitrepo.OpenRepository(git.DefaultContext, baseRepoBean)
+		require.NoError(t, err)
+		defer gitRepo.Close()
+
+		doer := unittest.AssertExistsAndLoadBean(t, &user_model.User{Name: "user1"})
+
+		t.Run("Commit-based styles refuse with nothing-to-merge", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+			for _, style := range []repo_model.MergeStyle{
+				repo_model.MergeStyleSquash,
+				repo_model.MergeStyleMerge,
+				repo_model.MergeStyleRebaseMerge,
+			} {
+				err := pull.Merge(t.Context(), pr, doer, gitRepo, style, "", "NOTHING TO MERGE", false)
+				require.Error(t, err, "merge style %s should refuse an empty diff", style)
+				assert.True(t, models.IsErrPullRequestNothingToMerge(err), "merge style %s: error is not nothing-to-merge: %v", style, err)
+			}
+		})
+
+		t.Run("No-op fast-forward styles refuse instead of succeeding", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+			// The rebase style fast-forwards onto the (rebased, empty) staging branch; before the fix it
+			// reported success while landing nothing on the base.
+			err := pull.Merge(t.Context(), pr, doer, gitRepo, repo_model.MergeStyleRebase, "", "NOTHING TO MERGE", false)
+			require.Error(t, err, "rebase merge should refuse an empty diff instead of reporting a no-op success")
+			assert.True(t, models.IsErrPullRequestNothingToMerge(err), "error is not nothing-to-merge: %v", err)
+		})
+
+		t.Run("API refuses with 422 and the pull request stays open", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+
+			// The background status checker triggered by the earlier merges may transiently hold the PR in the
+			// checking state; settle it on mergeable so the API call reaches the empty-diff refusal.
+			pr.Status = issues_model.PullRequestStatusMergeable
+			require.NoError(t, pr.UpdateCols(db.DefaultContext, "status"))
+
+			req := NewRequest(t, http.MethodGet, fmt.Sprintf("/api/v1/repos/%s/%s/branches/master", baseOwner, baseRepo))
+			req.AddTokenAuth(token)
+			resp := session.MakeRequest(t, req, http.StatusOK)
+			branchBefore := api.Branch{}
+			DecodeJSON(t, resp, &branchBefore)
+
+			token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+			req = NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/%s/pulls/%s/merge", baseOwner, baseRepo, pullNum),
+				&forms.MergePullRequestForm{Do: string(repo_model.MergeStyleSquash)})
+			req.AddTokenAuth(token)
+			session.MakeRequest(t, req, http.StatusUnprocessableEntity)
+
+			req = NewRequest(t, http.MethodGet, fmt.Sprintf("/api/v1/repos/%s/%s/branches/master", baseOwner, baseRepo))
+			req.AddTokenAuth(token)
+			resp = session.MakeRequest(t, req, http.StatusOK)
+			branchAfter := api.Branch{}
+			DecodeJSON(t, resp, &branchAfter)
+			assert.Equal(t, branchBefore.Commit.ID, branchAfter.Commit.ID, "the refused merge must not move the base branch")
+
+			req = NewRequest(t, http.MethodGet, fmt.Sprintf("/api/v1/repos/%s/%s/pulls/%s", baseOwner, baseRepo, pullNum))
+			req.AddTokenAuth(token)
+			resp = session.MakeRequest(t, req, http.StatusOK)
+			prAPI := api.PullRequest{}
+			DecodeJSON(t, resp, &prAPI)
+			assert.False(t, prAPI.HasMerged)
+			assert.Equal(t, string(api.StateOpen), string(prAPI.State))
+		})
+	})
+}

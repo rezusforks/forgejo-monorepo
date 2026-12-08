@@ -32,6 +32,7 @@ FEAT="${FEATURES_FILE:-.github/fork/features.yaml}"
 SWAGGER_TEMPLATE="${SWAGGER_TEMPLATE:-templates/swagger/v1_json.tmpl}"
 GEN_COMMANDS="${GEN_COMMANDS:-staging/src/forgejo.org/fj/pkg/cmd/zz_generated_commands.go}"
 POLISH_JSON="${POLISH_JSON:-staging/src/forgejo.org/client-go/gen/polish.json}"
+MCP_JSON="${MCP_JSON:-staging/src/forgejo.org/fj/pkg/mcp/zz_generated_mcp.go}"
 TASKS_OUT="${TASKS_OUT:-manifests/feature-tasks.json}"
 
 # SPECSTRIP_CMD: overridable for hermetic tests (the fixture specs are plain
@@ -141,6 +142,14 @@ for i in $(seq 0 $((N - 1))); do
   for t in $(seq 0 $((NT - 1))); do
     T=$(yq -r ".features[$i].tools.tests[$t]" "$FEAT")
     if [ -f "$T" ]; then ok "  tests: $T"; else red "test coverage lost: $T missing"; fi
+  done
+
+  # pass 2e: MCP surface coverage (issue #206 — the descriptor pipeline's
+  # third emission target; the generated tool must still expose the op)
+  NM=$(yq -r ".features[$i].tools.mcp // [] | length" "$FEAT")
+  for m in $(seq 0 $((NM - 1))); do
+    OP=$(yq -r ".features[$i].tools.mcp[$m]" "$FEAT")
+    if [ -f "$MCP_JSON" ] && grep -qF "Op: \"$OP\"" "$MCP_JSON"; then ok "  mcp: $OP"; else red "mcp surface lost: no generated method '$OP' in $MCP_JSON"; fi
   done
 done
 

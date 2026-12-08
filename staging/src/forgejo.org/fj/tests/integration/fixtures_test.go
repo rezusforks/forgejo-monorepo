@@ -220,6 +220,33 @@ func (f *fixtureSet) ensure(t *testing.T, needs ...fxNeeds) {
 	}
 }
 
+// waitForMergeable blocks until the pull request settles as mergeable across
+// a window. The server checks mergeability asynchronously ("405 Please try
+// again later" until the PR's status is Mergeable), and a late push-event
+// handler for one of the commits above can queue a re-check that flips a
+// settled PR back to Checking. So the fixture waits for the state to be
+// STABLE — mergeable across a window — not merely once true.
+func (f *fixtureSet) waitForMergeable(t *testing.T, r string, pull int64) {
+	t.Helper()
+	deadline, since := time.Now().Add(20*time.Second), time.Time{}
+	for settled := 0; settled < 2; {
+		_, pr := f.call(t, "GET", fmt.Sprintf("%s/pulls/%d", r, pull), nil)
+		if mergeable, _ := pr["mergeable"].(bool); mergeable {
+			if settled++; settled == 1 {
+				since = time.Now()
+			} else if time.Since(since) < time.Second {
+				settled = 1
+			}
+		} else {
+			settled = 0
+		}
+		if time.Now().After(deadline) {
+			panic("fixture: the pull request never settled into a mergeable state")
+		}
+		time.Sleep(400 * time.Millisecond)
+	}
+}
+
 // value resolves a rule-table field name (int64 or string) to its path value.
 func (f *fixtureSet) value(t *testing.T, field string) string {
 	t.Helper()
@@ -372,28 +399,7 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 		r := f.repoPath(t)
 		_, m := f.call(t, "POST", r+"/pulls", map[string]any{"title": "fx pr", "head": f.PRBranch, "base": "main"})
 		f.PullIndex, f.PRTitle = id(m, "number"), "fx pr"
-		// The server checks mergeability asynchronously ("405 Please try again
-		// later" until the PR's status is Mergeable), and a late push-event
-		// handler for one of the commits above can queue a re-check that flips
-		// a settled PR back to Checking. So the fixture waits for the state
-		// to be STABLE — mergeable across a window — not merely once true.
-		deadline, since := time.Now().Add(20*time.Second), time.Time{}
-		for settled := 0; settled < 2; {
-			_, pr := f.call(t, "GET", fmt.Sprintf("%s/pulls/%d", r, f.PullIndex), nil)
-			if mergeable, _ := pr["mergeable"].(bool); mergeable {
-				if settled++; settled == 1 {
-					since = time.Now()
-				} else if time.Since(since) < time.Second {
-					settled = 1
-				}
-			} else {
-				settled = 0
-			}
-			if time.Now().After(deadline) {
-				panic("fixture: the pull request never settled into a mergeable state")
-			}
-			time.Sleep(400 * time.Millisecond)
-		}
+		f.waitForMergeable(t, r, f.PullIndex)
 	case fxReview:
 		f.ensure(t, fxPull)
 		_, m := f.call(t, "POST", fmt.Sprintf("%s/pulls/%d/reviews", f.repoPath(t), f.PullIndex), map[string]any{

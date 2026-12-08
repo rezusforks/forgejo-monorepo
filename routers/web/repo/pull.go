@@ -1516,6 +1516,10 @@ func MergePullRequest(ctx *context.Context) {
 			log.Debug("MergeUnrelatedHistories error: %v", err)
 			ctx.Flash.Error(ctx.Tr("repo.pulls.unrelated_histories"))
 			ctx.JSONRedirect(issue.Link())
+		} else if models.IsErrPullRequestNothingToMerge(err) {
+			log.Debug("MergePullRequestNothingToMerge error: %v", err)
+			ctx.Flash.Error(ctx.Tr("repo.pulls.nothing_to_merge"))
+			ctx.JSONRedirect(issue.Link())
 		} else if models.IsErrPullRequestHasMerged(err) {
 			log.Debug("MergePullRequestHasMerged error: %v", err)
 			ctx.Flash.Error(ctx.Tr("repo.pulls.already_merged"))

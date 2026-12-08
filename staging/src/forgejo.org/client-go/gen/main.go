@@ -69,6 +69,8 @@ func main() {
 	polishOutDir := flag.String("polish-out", "", "output dir for descriptor-driven polished commands (empty = skip)")
 	polishDesc := flag.String("polish", "gen/polish.json", "polish descriptor (groups -> operations)")
 	cmdTestOutDir := flag.String("cmd-test-out", "", "output dir for generated polished-command tests (empty = skip)")
+	mcpOutDir := flag.String("mcp-out", "", "output dir for the generated MCP server surface (empty = skip)")
+	mcpTestOutDir := flag.String("mcp-test-out", "", "output dir for the generated MCP integration table (empty = skip)")
 	flag.Parse()
 	defer reportPolishError()
 	raw, _ := os.ReadFile(*specPath)
@@ -136,6 +138,26 @@ func main() {
 			cases := planPolishTests(&spec, pd)
 			writeFile(filepath.Join(*cmdTestOutDir, "zz_generated_command_test.go"), genPolishTests(cases))
 			fmt.Printf("wrote zz_generated_command_test.go (%d cases)\n", len(cases))
+		}
+	}
+
+	// Generate the MCP server surface from the same descriptor (issue #206):
+	// one consolidated tool per group (the CLI's group), a `method` enum per
+	// command (the CLI's subcommand), schemas derived from the same
+	// args/params/body bindings, handlers calling client-go and answering
+	// JSON. The integration table is planned by planPolishTests — the same
+	// plan as the CLI suite — so one descriptor edit extends both surfaces
+	// and both suites together. Fail-loudly like every layer.
+	if *mcpOutDir != "" || *mcpTestOutDir != "" {
+		pd := loadPolishDescriptor(*polishDesc)
+		serverSrc, testSrc := genMCP(&spec, pd)
+		if *mcpOutDir != "" {
+			writeFile(filepath.Join(*mcpOutDir, "zz_generated_mcp.go"), serverSrc)
+			fmt.Printf("wrote zz_generated_mcp.go (%d tools)\n", len(pd.Groups))
+		}
+		if *mcpTestOutDir != "" {
+			writeFile(filepath.Join(*mcpTestOutDir, "zz_generated_mcp_test.go"), testSrc)
+			fmt.Printf("wrote zz_generated_mcp_test.go (%d cases)\n", len(planPolishTests(&spec, pd)))
 		}
 	}
 }
@@ -2145,23 +2167,7 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			polishFatal("%s: %s is bound both as an arg and as a param", where, p.Name)
 		}
 		t := pt(p, spec)
-		var kind string
-		switch {
-		case t == "string":
-			kind = "string"
-		case t == "bool":
-			kind = "bool"
-		case t == "int64":
-			kind = "int64"
-		case t == "int":
-			kind = "int"
-		case t == "time.Time":
-			kind = "time"
-		case t == "[]interface{}":
-			kind = "strslice" // a comma-separated string flag, parsed at the call
-		default:
-			polishFatal("%s: param %s has unsupported type %s", where, p.Name, t)
-		}
+		kind := queryParamKind(t, where, p.Name)
 		if (kind != "string") && f.Default != "" {
 			polishFatal("%s: default values are only supported for string flags (%s)", where, p.Name)
 		}
@@ -2211,25 +2217,7 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			polishFatal("%s: body field %q is required and has a default", where, jn)
 		}
 		t := gt(&ps, spec)
-		var kind string
-		var alias string
-		switch {
-		case t == "string":
-			kind = "string"
-		case t == "bool":
-			kind = "bool"
-		case t == "int64":
-			kind = "int64"
-		case t == "int":
-			kind = "int"
-		case t == "time.Time" || t == "*time.Time":
-			kind = "time"
-		case isStringAlias(t, spec):
-			kind = "stringalias"
-			alias = strings.TrimPrefix(t, "*")
-		default:
-			polishFatal("%s: body field %q has unsupported type %s", where, jn, t)
-		}
+		kind, alias := bodyFieldKind(t, spec, where, jn)
 		bodyBinds[jn] = bBind{goName: goFieldName(jn), kind: kind, f: f, aliasT: alias}
 	}
 	for jn, val := range c.BodyConst {

@@ -908,6 +908,46 @@ func newPolishOrgCreateCmd() *cobra.Command {
 	return cmd
 }
 
+func newPolishRepoCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "repo",
+		Short: "Manage repositories",
+	}
+	cmd.AddCommand(newPolishRepoCompareCmd())
+	cmd.AddCommand(newRepoViewCmd())
+	cmd.AddCommand(newRepoCloneCmd())
+	return cmd
+}
+
+// newPolishRepoCompareCmd — Compare two refs and list the commits between them
+func newPolishRepoCompareCmd() *cobra.Command {
+	var verification bool
+	var files bool
+	cmd := &cobra.Command{
+		Use:   "compare <BASEHEAD>",
+		Short: "Compare two refs and list the commits between them",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			basehead := args[0]
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			res, _, err := c.Repo.RepoCompareDiff(context.Background(), owner, repo, basehead, verification, files)
+			if err != nil { return err }
+			fmt.Printf("%d commit(s)\n", res.TotalCommits)
+			if len(res.Commits) == 0 {
+				fmt.Println("no commits")
+			}
+			for _, it := range res.Commits {
+				fmt.Printf("%s %s\n", it.Sha, it.Commit.Message)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&verification, "verification", false, "include verification status for each commit")
+	cmd.Flags().BoolVar(&files, "files", false, "include which files changed by a commit")
+	return cmd
+}
+
 func newPolishPrCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "pr",
@@ -1060,6 +1100,7 @@ func NewPolishedCmds() []*cobra.Command {
 		newPolishStatusCmd(),
 		newPolishUserCmd(),
 		newPolishOrgCmd(),
+		newPolishRepoCmd(),
 		newPolishPrCmd(),
 	}
 }

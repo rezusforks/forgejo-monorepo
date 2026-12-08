@@ -6,6 +6,7 @@ package keys
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -128,16 +129,50 @@ func (ki *KeyInfo) Save() error {
 }
 
 // GetLogin returns the LoginInfo for a host, or nil if not found.
+//
+// The lookup tolerates spelling: the caller's host and the store's key are
+// compared under LoginKey (scheme and default port stripped), so a login
+// stored as "http://localhost:3000" is found by "-H localhost:3000" and
+// vice versa — issue #140. An exact key still wins without scanning, and
+// every resolver in pkg/cmd funnels through here, so the store owns the
+// keying in one place.
 func (ki *KeyInfo) GetLogin(host string) *LoginInfo {
 	if ki == nil || ki.Hosts == nil {
 		return nil
 	}
-	return ki.Hosts[host]
+	if li, ok := ki.Hosts[host]; ok {
+		return li
+	}
+	want := LoginKey(host)
+	for key, li := range ki.Hosts {
+		if LoginKey(key) == want {
+			return li
+		}
+	}
+	return nil
 }
 
-// SetLogin sets the LoginInfo for a host.
+// LoginKey normalizes a host spelling to the login-lookup key: scheme and
+// default port stripped — "http://localhost:3000" and "localhost:3000" are
+// the same host, as are "https://git.rezus.cloud" and "git.rezus.cloud". A
+// non-default port survives (it changes the host), and a bare host is
+// returned as-is.
+func LoginKey(host string) string {
+	h := host
+	if i := strings.Index(h, "://"); i >= 0 {
+		h = h[i+3:]
+	}
+	if hp, port, err := net.SplitHostPort(h); err == nil && (port == "80" || port == "443") {
+		h = hp
+	}
+	return h
+}
+
+// SetLogin sets the LoginInfo for a host. The store key is canonical
+// (LoginKey): whatever spelling the user logged in with, later lookups
+// hit the exact-key fast path.
 func (ki *KeyInfo) SetLogin(host string, li *LoginInfo) {
-	ki.Hosts[host] = li
+	ki.Hosts[LoginKey(host)] = li
 }
 
 // RemoveLogin deletes a host from the store.

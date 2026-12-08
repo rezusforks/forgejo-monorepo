@@ -1030,6 +1030,8 @@ func MergePullRequest(ctx *context.APIContext) {
 		} else if models.IsErrMergeUnrelatedHistories(err) {
 			conflictError := err.(models.ErrMergeUnrelatedHistories)
 			ctx.JSON(http.StatusConflict, conflictError)
+		} else if models.IsErrPullRequestNothingToMerge(err) {
+			ctx.Error(http.StatusUnprocessableEntity, "NothingToMerge", err)
 		} else if models.IsErrPullRequestHasMerged(err) {
 			conflictError := err.(models.ErrPullRequestHasMerged)
 			ctx.JSON(http.StatusConflict, conflictError)

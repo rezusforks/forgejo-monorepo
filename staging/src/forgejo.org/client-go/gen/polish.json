@@ -951,7 +951,14 @@
             "expect": [
               "Overall:",
               "success"
-            ]
+            ],
+            "after": {
+              "op": "repoGetCombinedStatusByRef",
+              "params": {
+                "ref": "{SHA}"
+              },
+              "contains": "\"state\":\"success\""
+            }
           },
           "also": [
             {
@@ -1299,6 +1306,71 @@
               "fail": "required flag(s) \"username\" not set"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "repo",
+      "short": "Manage repositories",
+      "extra": [
+        "newRepoViewCmd",
+        "newRepoCloneCmd"
+      ],
+      "commands": [
+        {
+          "name": "compare",
+          "short": "Compare two refs and list the commits between them",
+          "use": "compare <BASEHEAD>",
+          "op": "repoCompareDiff",
+          "args": [
+            {
+              "name": "basehead",
+              "use": "<BASEHEAD>"
+            }
+          ],
+          "params": {
+            "verification": {
+              "flag": "verification",
+              "help": "include verification status for each commit"
+            },
+            "files": {
+              "flag": "files",
+              "help": "include which files changed by a commit"
+            }
+          },
+          "empty": "no commits",
+          "lines": [
+            {
+              "format": "%d commit(s)\n",
+              "columns": [
+                "TotalCommits"
+              ]
+            }
+          ],
+          "entries": {
+            "field": "commits",
+            "format": "%s %s\n",
+            "columns": [
+              "Sha",
+              "Commit.Message"
+            ]
+          },
+          "test": {
+            "args": {
+              "basehead": "main...{PRBranch}"
+            },
+            "expect": [
+              "1 commit(s)",
+              "seed: pr-seed.md"
+            ],
+            "after": {
+              "op": "repoCompareDiff",
+              "params": {
+                "basehead": "main...{PRBranch}"
+              },
+              "contains": "\"total_commits\":1"
+            }
+          }
         }
       ]
     },
