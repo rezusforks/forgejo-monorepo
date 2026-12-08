@@ -42,18 +42,19 @@ SIGNATURES=(
   "routers/web/repo/actions/run_id_fallback.go|func RunIDFallback"
 )
 
-echo "== [1/4] regen (when an INPUT of the generated layer changed) =="
-# The outputs derive from three inputs: the swagger template, the generator
-# and the polish descriptor. A change to any of them must regenerate —
-# gating on the template alone let a generator or descriptor edit ship stale
-# outputs on every line (the drift check in ci.yml now fails such a PR).
-REGEN_INPUTS=("$SWAGGER_TEMPLATE" "$SDK_DIR/gen") # any generator file: main.go, polish.json, the test planner
-if ! git diff --quiet "$MERGE_BASE" "$HEAD_SHA" -- "${REGEN_INPUTS[@]}" 2>/dev/null; then
-  echo "a generated-layer input changed — regenerating SDK + CLI + tests + polish"
-  bash .github/fork/regen.sh
-else
-  echo "generated-layer inputs unchanged"
-fi
+echo "== [1/4] regen (always — the committed outputs must match the generator) =="
+# The outputs derive from the swagger template, the generator and the polish
+# descriptor. The input-diff gate (MERGE_BASE..HEAD) that used to sit here
+# has a blind spot a walk can never see past: a CONFLICT-PR merge (e.g. #197,
+# 2026-12-06) lands a generator change on the line WITHOUT a delegate pass,
+# so the line tip itself carries generator+test in one commit and stale
+# zz_generated_* output from the old generator. Every later walk then
+# computes "inputs unchanged" against that tip and skips the regen — the
+# stale output fails the delta tests forever (3 of 279 generated --repo
+# flags lost their -r). Regen is idempotent and byte-stable (the strip is
+# order-stable), so running it on every validation is a no-op when the tree
+# is honest and the FIX when it is not.
+bash .github/fork/regen.sh
 
 echo "== [2/4] go mod tidy =="
 go mod tidy
