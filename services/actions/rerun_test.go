@@ -54,6 +54,14 @@ func TestRerun_GetAllRerunJobs(t *testing.T) {
 		rerunJobs := GetAllRerunJobs(tc.job, jobs)
 		assert.ElementsMatch(t, tc.rerunJobs, rerunJobs)
 	}
+
+	// The same dependency relation with the jobs listed in reverse order (dependents before the jobs they depend
+	// on, e.g. a dependent with a lower ID): the transitive closure must not miss them.
+	reversedJobs := []*actions_model.ActionRunJob{job4, job3, job2, job1}
+	assert.ElementsMatch(t, []*actions_model.ActionRunJob{job1, job2, job3, job4}, GetAllRerunJobs(job1, reversedJobs))
+	assert.ElementsMatch(t, []*actions_model.ActionRunJob{job2, job3, job4}, GetAllRerunJobs(job2, reversedJobs))
+	assert.ElementsMatch(t, []*actions_model.ActionRunJob{job3, job4}, GetAllRerunJobs(job3, reversedJobs))
+	assert.ElementsMatch(t, []*actions_model.ActionRunJob{job4}, GetAllRerunJobs(job4, reversedJobs))
 }
 
 func TestRerun_RerunAllJobs(t *testing.T) {
@@ -424,6 +432,34 @@ func TestRerun_RerunJob(t *testing.T) {
 		notifier.AssertNumberOfCalls(t, "NewWorkflowJobAttempt", 4)
 		notifier.AssertNumberOfCalls(t, "WorkflowJobCompleted", 2)
 		notifier.AssertNumberOfCalls(t, "NewWorkflowRunAttempt", 1)
+	})
+
+	t.Run("Rerun workflow call outer job", func(t *testing.T) {
+		defer unittest.OverrideFixtures("services/actions/TestRerun_RerunJob")()
+		require.NoError(t, unittest.PrepareTestDatabase())
+
+		// Job 683880 is the outer job of a workflow call: it has no `runs-on` and is never dispatched to a runner;
+		// the job emitter concludes it once its `needs` are done.
+		job := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 683880})
+		isWorkflowCallOuterJob, err := job.IsWorkflowCallOuterJob()
+		require.NoError(t, err)
+		require.True(t, isWorkflowCallOuterJob)
+
+		rerunJobs, err := RerunJob(t.Context(), job)
+		require.NoError(t, err)
+
+		assert.Len(t, rerunJobs, 1)
+		assert.Equal(t, int64(683880), rerunJobs[0].ID)
+
+		// The rerun must leave the job concluded -- not waiting forever for a runner that can never pick it up.
+		job = unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRunJob{ID: 683880})
+		assert.Equal(t, int64(2), job.Attempt)
+		assert.Equal(t, actions_model.StatusSuccess, job.Status)
+		assert.NotZero(t, job.TaskID)
+
+		// The run must be completable again: both of its jobs are done.
+		run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: job.RunID})
+		assert.Equal(t, actions_model.StatusSuccess, run.Status)
 	})
 
 	t.Run("Rerun job with needs", func(t *testing.T) {

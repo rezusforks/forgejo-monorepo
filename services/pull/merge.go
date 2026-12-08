@@ -358,6 +358,13 @@ func doMergeAndPush(ctx context.Context, pr *issues_model.PullRequest, doer *use
 		return "", fmt.Errorf("Failed to get full commit id for the new merge: %w", err)
 	}
 
+	// A merge whose base tip does not move lands nothing: the base branch already contains all of the head's
+	// changes, so the push below would be a no-op while the caller is told the merge succeeded. Refuse with a
+	// distinct error instead (#159).
+	if mergeCommitID == mergeBaseSHA {
+		return "", models.ErrPullRequestNothingToMerge{Style: mergeStyle}
+	}
+
 	// Now it's questionable about where this should go - either after or before the push
 	// I think in the interests of data safety - failures to push to the lfs should prevent
 	// the merge as you can always remerge.
@@ -469,6 +476,23 @@ func runMergeCommand(ctx *mergeContext, mergeStyle repo_model.MergeStyle, cmd *g
 	ctx.errbuf.Reset()
 
 	return nil
+}
+
+// assertMergeStagesChanges refuses a merge whose staged result is empty: the base branch already contains all of
+// the head's changes, so committing it would fail with "nothing to commit" and nothing would land on the base.
+// Callers run it after a merge command has staged its result and before they commit it (#159).
+func assertMergeStagesChanges(ctx *mergeContext, mergeStyle repo_model.MergeStyle) error {
+	_, _, err := git.NewCommand(ctx, "diff", "--cached", "--quiet").RunStdString(&git.RunOpts{Dir: ctx.tmpBasePath})
+	if err == nil {
+		return models.ErrPullRequestNothingToMerge{Style: mergeStyle}
+	}
+	if git.IsErrorExitCode(err, 1) {
+		// exit status 1 means differences are staged: the merge has content.
+		ctx.outbuf.Reset()
+		ctx.errbuf.Reset()
+		return nil
+	}
+	return fmt.Errorf("git diff --cached --quiet: %w", err)
 }
 
 var escapedSymbols = regexp.MustCompile(`([*[?! \\])`)

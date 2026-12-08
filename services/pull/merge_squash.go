@@ -62,6 +62,9 @@ func doMergeStyleSquash(ctx *mergeContext, message string) error {
 		log.Error("%-v Unable to merge --squash tracking into base: %v", ctx.pr, err)
 		return err
 	}
+	if err := assertMergeStagesChanges(ctx, repo_model.MergeStyleSquash); err != nil {
+		return err
+	}
 
 	cmdCommit := git.NewCommand(ctx, "commit").
 		AddOptionFormat("--author='%s <%s>'", sig.Name, sig.Email).

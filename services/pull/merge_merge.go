@@ -16,6 +16,9 @@ func doMergeStyleMerge(ctx *mergeContext, message string) error {
 		log.Error("%-v Unable to merge tracking into base: %v", ctx.pr, err)
 		return err
 	}
+	if err := assertMergeStagesChanges(ctx, repo_model.MergeStyleMerge); err != nil {
+		return err
+	}
 
 	if err := commitAndSignNoAuthor(ctx, message); err != nil {
 		log.Error("%-v Unable to make final commit: %v", ctx.pr, err)
