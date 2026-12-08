@@ -72,7 +72,7 @@ mk_spec() { # mk_spec <file> <logsearch:0|1> <compare_params:0|1> <newop:0|1> <r
 # dropgenop drops the regenerated identifier for the head-NEW operation
 # (compare is NOT new between the fixture commits; the secrets op is).
 setup_fixture() {
-  local d="$1" ls="$2" cmpp="$3" newop="$4" rerunop="$5" dropsig="${6:-0}" droppolish="${7:-0}" dropflag="${8:-0}" dropgenop="${9:-0}"
+  local d="$1" ls="$2" cmpp="$3" newop="$4" rerunop="$5" dropsig="${6:-0}" droppolish="${7:-0}" dropflag="${8:-0}" dropgenop="${9:-0}" dropmcp="${10:-0}"
   mkdir -p "$d/.github/fork" "$d/staging/fj" "$d/staging/gen" "$d/tests" "$d/routers" "$d/charts/monorepo"
   ( cd "$d"
     git init -q
@@ -84,6 +84,9 @@ setup_fixture() {
     [ "$dropsig" = 1 ] && echo "func unrelated() {}" > routers/review.go
     echo '{ "commands": [ {"name": "reply", "op": "repoCreatePullReviewCommentReply"} ] }' > staging/gen/polish.json
     [ "$droppolish" = 1 ] && echo '{ "commands": [] }' > staging/gen/polish.json
+    mkdir -p staging/fjmcp
+    printf 'Op: "repoCreatePullReviewCommentReply",\n' > staging/fjmcp/zz_generated_mcp.go
+    [ "$dropmcp" = 1 ] && printf '// generated — surface emptied\n' > staging/fjmcp/zz_generated_mcp.go
     printf 'cmd.Flags().StringVar(&reply, "reply", "", "text")\ncmd.Flags().BoolVar(&resolve, "resolve", false, "")\nUse: "rerun <RUN>"\n' > staging/fj/pr.go
     [ "$dropflag" = 1 ] && printf 'Use: "other"\n' > staging/fj/pr.go
     { echo "// generated"
@@ -103,6 +106,7 @@ features:
       - {file: routers/review.go, sig: "func createPullReviewCommentReply"}
     tools:
       polish: [repoCreatePullReviewCommentReply]
+      mcp: [repoCreatePullReviewCommentReply]
       fj: {file: staging/fj/pr.go, contains: ["reply", "resolve"]}
       tests: [tests/api_pull_review_test.go]
   - id: action-rerun
@@ -128,6 +132,7 @@ run_check() { # run_check <dir> [extra args to check-features.sh]
     SWAGGER_TEMPLATE=.github/fork/spec.tmpl \
     GEN_COMMANDS=staging/fj/zz_generated_commands.go \
     POLISH_JSON=staging/gen/polish.json \
+    MCP_JSON=staging/fjmcp/zz_generated_mcp.go \
     TASKS_OUT=manifests/feature-tasks.json \
     bash "$SCRIPT" "$@" 2>&1; echo "RC=$?" )
 }
@@ -196,6 +201,11 @@ if [ "$RC" = 0 ] && grep -q "new op repoRerunActionJob" <<< "$OUT"; then
 else
   fail "absorption rename broke the matrix — rc $RC"; echo "$OUT" | grep "❌" | head -3
 fi
+
+echo "# scenario 9: lost MCP surface → red"
+D="$WORK/s9"; setup_fixture "$D" 0 0 0 RerunActionJob 0 0 0 0 1
+OUT=$(run_check "$D"); RC=$(sed -n 's/RC=//p' <<< "$OUT" | tail -1)
+if [ "$RC" = 1 ] && grep -q "mcp surface lost" <<< "$OUT"; then ok "lost mcp surface blocks (rc 1)"; else fail "mcp loss did not block — rc $RC"; echo "$OUT" | grep "❌" | head -3; fi
 
 echo ""
 echo "check-features fixture: $PASS pass, $FAIL fail"

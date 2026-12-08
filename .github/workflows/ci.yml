@@ -128,9 +128,11 @@ jobs:
             staging/src/forgejo.org/fj/pkg/cmd/zz_generated_polished.go \
             staging/src/forgejo.org/fj/tests/integration/zz_generated_integration_test.go \
             staging/src/forgejo.org/fj/tests/integration/zz_generated_command_test.go \
+            staging/src/forgejo.org/fj/pkg/mcp/zz_generated_mcp.go \
+            staging/src/forgejo.org/fj/tests/integration/zz_generated_mcp_test.go \
             || { echo '::error::generated outputs are stale — run .github/fork/regen.sh and commit the result'; exit 1; }
           # a new generated file that was never committed is drift too
-          UNTRACKED=$(git status --porcelain -- staging/src/forgejo.org/client-go staging/src/forgejo.org/fj/pkg/cmd staging/src/forgejo.org/fj/tests/integration | grep '^??' || true)
+          UNTRACKED=$(git status --porcelain -- staging/src/forgejo.org/client-go staging/src/forgejo.org/fj/pkg/cmd staging/src/forgejo.org/fj/pkg/mcp staging/src/forgejo.org/fj/tests/integration | grep '^??' || true)
           if [ -n "$UNTRACKED" ]; then
             echo "$UNTRACKED"
             echo '::error::untracked generated file — commit it'; exit 1

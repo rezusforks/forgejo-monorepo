@@ -24,11 +24,13 @@ will refuse the change made without it.
    work (a red sync PR, a conflict, "why does our fork drift") rather than merging by hand; `harmostes`
    is its runtime.
 3. **The tools are generated, not written.** `fj` and `client-go` derive from the server's own swagger
-   template: spec → SDK method → `client-go/gen/polish.json` descriptor → command → live test. Never
-   hand-write an API-touching command or its test. The generator refuses what it cannot carry — that
-   refusal is the signal to restate the descriptor, or to use a group's `extra` seam for a genuinely
-   multi-operation command. Every change through this pattern ends with the wiki how-to's check list;
-   the PR template asks for it.
+   template: spec → SDK method → `client-go/gen/polish.json` descriptor → command → live test. The
+   same descriptor emits the MCP server (`fj/pkg/mcp` + `cmd/fj-mcp`): one tool per group, a
+   `method` enum per command — proven by the same planned cases. Never hand-write an API-touching
+   command, tool or test. The generator refuses what it cannot carry — that refusal is the signal to
+   restate the descriptor, or to use a group's `extra` seam for a genuinely multi-operation command.
+   Every change through this pattern ends with the wiki how-to's check list; the PR template asks
+   for it.
 4. **Everything derivable is regenerated from one place.** `.github/fork/regen.sh` is the single
    definition of "regenerate every output", and CI's drift check refuses a stale or hand-edited
    `zz_generated_*` file. Edit the sources — the descriptor, the template, the generator — never the output.
@@ -52,7 +54,7 @@ intra-repo reference. Start at `Home`; the page you need, by task:
 | when you are… | read |
 |---|---|
 | adding any capability | `how-to-add-a-feature` (the placement decision tree) |
-| exposing an API feature in `fj`, or changing the generator | `how-to-expose-an-api-feature-in-fj` (the pattern, its refusals, its check list) |
+| exposing an API feature in `fj` or `fj-mcp`, or changing the generator | `how-to-expose-an-api-feature-in-fj` and `how-to-expose-an-api-feature-in-fj-mcp` (the pattern, its refusals, its check list) |
 | syncing with upstream, resolving a conflict | `how-to-keep-the-fork-updated`, `how-to-resolve-a-sync-conflict` — with the `fork-maintenance` skill loaded |
 | cutting a release, re-vendoring the chart, testing a build | `how-to-cut-a-release`, `how-to-re-vendor-the-chart`, `how-to-test-a-build` |
 | looking up a component, a path, a workflow, the version grammar | `reference-components`, `reference-repository-map`, `reference-workflows`, `reference-versioning` |
