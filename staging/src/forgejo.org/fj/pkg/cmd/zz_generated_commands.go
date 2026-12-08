@@ -6623,7 +6623,7 @@ actions, etc.) instead.`,
 		var lockissue_owner string
 		mc.Flags().StringVar(&lockissue_owner, "owner", "", "owner")
 		var lockissue_repo string
-		mc.Flags().StringVar(&lockissue_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&lockissue_repo, "repo", "r", "", "repo")
 		var lockissue_index int64
 		mc.Flags().Int64Var(&lockissue_index, "index", 0, "index")
 		var lockissue_body string
@@ -10272,7 +10272,7 @@ actions, etc.) instead.`,
 		var reporerunactionjob_owner string
 		mc.Flags().StringVar(&reporerunactionjob_owner, "owner", "", "owner")
 		var reporerunactionjob_repo string
-		mc.Flags().StringVar(&reporerunactionjob_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&reporerunactionjob_repo, "repo", "r", "", "repo")
 		var reporerunactionjob_jobId int64
 		mc.Flags().Int64Var(&reporerunactionjob_jobId, "job-id", 0, "job-id")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
@@ -10766,7 +10766,7 @@ actions, etc.) instead.`,
 		var unlockissue_owner string
 		mc.Flags().StringVar(&unlockissue_owner, "owner", "", "owner")
 		var unlockissue_repo string
-		mc.Flags().StringVar(&unlockissue_repo, "repo", "", "repo")
+		mc.Flags().StringVarP(&unlockissue_repo, "repo", "r", "", "repo")
 		var unlockissue_index int64
 		mc.Flags().Int64Var(&unlockissue_index, "index", 0, "index")
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
