@@ -175,6 +175,78 @@ func (run *ActionRun) LoadAttributes(ctx context.Context) error {
 	return nil
 }
 
+// LoadRunsAttributes bulk-loads what the API conversion needs for a page of
+// runs — repo, owner, primary language, trigger user — with one query per
+// table per page instead of three queries per run. ListActionRuns on a repo
+// with tens of thousands of runs paid the per-row toll on every page and
+// starved under connection churn (the API runs-listing hang,
+// forgejo-monorepo#164). Ghost/Actions/missing semantics match the per-run
+// LoadAttributes; a repo or owner missing from the DB is an error, as
+// LoadRepo/LoadOwner produced before.
+func LoadRunsAttributes(ctx context.Context, runs []*ActionRun) error {
+	repoIDs := make([]int64, 0, 4)
+	triggerIDs := make([]int64, 0, len(runs))
+	seenRepo := make(map[int64]struct{}, 4)
+	seenTrigger := make(map[int64]struct{}, len(runs))
+	for _, run := range runs {
+		if _, ok := seenRepo[run.RepoID]; !ok {
+			seenRepo[run.RepoID] = struct{}{}
+			repoIDs = append(repoIDs, run.RepoID)
+		}
+		if _, ok := seenTrigger[run.TriggerUserID]; !ok {
+			seenTrigger[run.TriggerUserID] = struct{}{}
+			triggerIDs = append(triggerIDs, run.TriggerUserID)
+		}
+	}
+	repos, err := repo_model.GetRepositoriesMapByIDs(ctx, repoIDs)
+	if err != nil {
+		return err
+	}
+	ownerIDs := make([]int64, 0, len(repos))
+	for _, repo := range repos {
+		if repo == nil {
+			continue
+		}
+		ownerIDs = append(ownerIDs, repo.OwnerID)
+	}
+	users, err := user_model.GetPossibleUserByIDs(ctx, slices.Concat(triggerIDs, ownerIDs))
+	if err != nil {
+		return err
+	}
+	userMap := make(map[int64]*user_model.User, len(users))
+	for _, u := range users {
+		userMap[u.ID] = u
+	}
+	ghost := user_model.NewGhostUser()
+	for _, run := range runs {
+		repo := repos[run.RepoID]
+		if repo == nil {
+			return repo_model.ErrRepoNotExist{ID: run.RepoID}
+		}
+		if repo.Owner == nil {
+			owner, ok := userMap[repo.OwnerID]
+			if !ok {
+				return fmt.Errorf("repo %d: owner %d not found", repo.ID, repo.OwnerID)
+			}
+			repo.Owner = owner
+		}
+		if repo.PrimaryLanguage == nil {
+			if err := repo.LoadLanguage(ctx); err != nil {
+				return err
+			}
+		}
+		run.Repo = repo
+		if run.TriggerUser == nil {
+			if u, ok := userMap[run.TriggerUserID]; ok {
+				run.TriggerUser = u
+			} else {
+				run.TriggerUser = ghost
+			}
+		}
+	}
+	return nil
+}
+
 func (run *ActionRun) LoadRepo(ctx context.Context) error {
 	if run == nil || run.Repo != nil {
 		return nil

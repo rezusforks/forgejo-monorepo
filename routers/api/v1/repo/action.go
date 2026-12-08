@@ -1028,12 +1028,13 @@ func ListActionRuns(ctx *context.APIContext) {
 	res := new(api.ListActionRunResponse)
 	res.TotalCount = total
 
+	if err := actions_model.LoadRunsAttributes(ctx, runs); err != nil {
+		ctx.Error(http.StatusInternalServerError, "LoadRunsAttributes", err)
+		return
+	}
+
 	res.Entries = make([]*api.ActionRun, len(runs))
 	for i, r := range runs {
-		if err := r.LoadAttributes(ctx); err != nil {
-			ctx.Error(http.StatusInternalServerError, "LoadAttributes", err)
-			return
-		}
 		cr := convert.ToActionRun(ctx, r, ctx.Doer())
 		res.Entries[i] = cr
 	}
