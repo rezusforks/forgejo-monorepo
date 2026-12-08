@@ -951,7 +951,14 @@
             "expect": [
               "Overall:",
               "success"
-            ]
+            ],
+            "after": {
+              "op": "repoGetCombinedStatusByRef",
+              "params": {
+                "ref": "{SHA}"
+              },
+              "contains": "\"state\":\"success\""
+            }
           },
           "also": [
             {
@@ -1355,7 +1362,14 @@
             "expect": [
               "1 commit(s)",
               "seed: pr-seed.md"
-            ]
+            ],
+            "after": {
+              "op": "repoCompareDiff",
+              "params": {
+                "basehead": "main...{PRBranch}"
+              },
+              "contains": "\"total_commits\":1"
+            }
           }
         }
       ]

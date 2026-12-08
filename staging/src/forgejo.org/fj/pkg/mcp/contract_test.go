@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -45,6 +46,7 @@ type contractCommand struct {
 		Flag string `json:"flag"`
 	} `json:"body"`
 	BodyConst map[string]string `json:"bodyConst"`
+	Consts    map[string]int64  `json:"consts"`
 }
 
 func loadDescriptorForContract(t *testing.T) contractDescriptor {
@@ -126,6 +128,36 @@ func TestMCPContractParity(t *testing.T) {
 					t.Errorf("%s/%s: arg %q is optional — positionals are required", g.Name, m.Name, a.Name)
 				}
 			}
+			// every optional binding must surface too: a property the
+			// generator dropped would silently narrow the surface
+			for _, f := range dc.Params {
+				if _, ok := props[f.Flag]; !ok {
+					t.Errorf("%s/%s: param flag %q is not a property — dropped", g.Name, m.Name, f.Flag)
+				}
+			}
+			for _, f := range dc.Body {
+				if _, ok := props[f.Flag]; !ok {
+					t.Errorf("%s/%s: body flag %q is not a property — dropped", g.Name, m.Name, f.Flag)
+				}
+			}
+			// consts surface as optional integer properties whose schema
+			// default is the pinned value
+			for cn, cv := range dc.Consts {
+				p, ok := props[cn]
+				if !ok {
+					t.Errorf("%s/%s: const %q is not a property — dropped", g.Name, m.Name, cn)
+					continue
+				}
+				if p.Required {
+					t.Errorf("%s/%s: const %q is required — consts are optional pins", g.Name, m.Name, cn)
+				}
+				if p.Kind != "int64" && p.Kind != "int" {
+					t.Errorf("%s/%s: const %q has kind %q, want an integer kind", g.Name, m.Name, cn, p.Kind)
+				}
+				if want := strconv.FormatInt(cv, 10); p.Default != want {
+					t.Errorf("%s/%s: const %q default %q, descriptor pins %q", g.Name, m.Name, cn, p.Default, want)
+				}
+			}
 			// every property must name a descriptor binding
 			for pn, p := range props {
 				if !contractNamesProp(dc, pn) {
@@ -166,6 +198,11 @@ func contractNamesProp(dc contractCommand, name string) bool {
 			return true
 		}
 	}
+	for pn := range dc.Consts {
+		if pn == name {
+			return true
+		}
+	}
 	return false
 }
 
@@ -203,6 +240,29 @@ func TestMCPContractSchemas(t *testing.T) {
 			if !strings.Contains(tool.Description, "- "+m.Name+" ") {
 				t.Errorf("tool %s: method %q missing from the description menu", tool.Name, m.Name)
 			}
+			// the menu states each method's own signature: the schema's
+			// properties are the union of the methods', so a shared
+			// property's description cannot speak for every method
+			var req []string
+			for _, p := range m.Props {
+				if p.Required {
+					req = append(req, p.Name)
+				}
+			}
+			var line string
+			for _, l := range strings.Split(tool.Description, "\n") {
+				if strings.HasPrefix(l, "- "+m.Name+" (") {
+					line = l
+					break
+				}
+			}
+			if line == "" {
+				t.Errorf("tool %s: method %q missing from the description menu", tool.Name, m.Name)
+			} else if len(req) > 0 && !strings.Contains(line, " — takes: "+strings.Join(req, ", ")) {
+				t.Errorf("tool %s: method %q's menu line does not state its arguments (%s)", tool.Name, m.Name, strings.Join(req, ", "))
+			} else if len(req) == 0 && strings.Contains(line, " — takes:") {
+				t.Errorf("tool %s: method %q has no required args but the menu claims takes:", tool.Name, m.Name)
+			}
 		}
 		_, owner := s.Properties["owner"]
 		_, repo := s.Properties["repo"]
@@ -226,6 +286,46 @@ func containsAll(list []string, want ...string) bool {
 		}
 	}
 	return true
+}
+
+// TestMCPContractStrictArgs proves the typed extraction over the real
+// protocol: a wrong-typed or out-of-range argument is a named refusal, not
+// a silently coerced value. The client is nil — every probe must be refused
+// in extraction, before any API call could happen.
+func TestMCPContractStrictArgs(t *testing.T) {
+	ctx := context.Background()
+	cs := mcpContractSession(t, &Handlers{})
+	probes := []struct {
+		name, tool string
+		args       map[string]any
+		want       string
+	}{
+		{"fractional required id", "fj_milestone", map[string]any{"method": "edit", "owner": "o", "repo": "r", "id": 1.5}, "whole number"},
+		{"out-of-range required id", "fj_milestone", map[string]any{"method": "edit", "owner": "o", "repo": "r", "id": 1e300}, "out of range"},
+		{"wrong-typed optional enum", "fj_milestone", map[string]any{"method": "list", "owner": "o", "repo": "r", "state": 5}, "must be a string"},
+		{"fractional const limit", "fj_milestone", map[string]any{"method": "list", "owner": "o", "repo": "r", "limit": 2.5}, "whole number"},
+		{"wrong-typed optional bool", "fj_repo", map[string]any{"method": "compare", "owner": "o", "repo": "r", "basehead": "main...x", "verification": "yes"}, "must be a boolean"},
+	}
+	for _, p := range probes {
+		t.Run(p.name, func(t *testing.T) {
+			res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: p.tool, Arguments: p.args})
+			if err != nil {
+				t.Fatalf("call: %v", err)
+			}
+			if !res.IsError {
+				t.Fatalf("expected a refusal, got success")
+			}
+			var b strings.Builder
+			for _, c := range res.Content {
+				if tc, ok := c.(*mcp.TextContent); ok {
+					b.WriteString(tc.Text)
+				}
+			}
+			if !strings.Contains(b.String(), p.want) {
+				t.Fatalf("refusal %.200s does not name %q", b.String(), p.want)
+			}
+		})
+	}
 }
 
 // mcpContractSession connects one in-memory client↔server pair.

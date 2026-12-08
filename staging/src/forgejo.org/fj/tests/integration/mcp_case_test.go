@@ -1,13 +1,13 @@
 package integration
 
 // The MCP harness: executes the generated mcpCases table (zz_generated_
-// mcp_test.go) through the in-memory transport against a live Forgejo. One
-// fixture namespace is owned by this suite — the CLI suite mutates its
-// shared graph and this table runs after it — seeded once with the union of
-// the cases' needs, so mutating methods stay inside the suite's own
-// entities. Assertions mirror the CLI harness: refusal tokens instead of
-// exit codes, JSON-token containment instead of rendered lines, the same
-// raw-API post-conditions.
+// mcp_test.go) through the in-memory transport against a live Forgejo.
+// Structurally it IS the CLI harness (runPolishCase): reads share the
+// process-wide fixture graph, every mutating case clones its own namespace
+// from exactly its planned needs — fresh entities, so case order never
+// matters and no case can disturb another's assertions. Assertions mirror
+// the CLI's: refusal tokens instead of exit codes, JSON-token containment
+// instead of rendered lines, the same raw-API post-conditions.
 
 import (
 	"context"
@@ -48,53 +48,10 @@ type mcpCase struct {
 }
 
 var (
-	mcpFxOnce sync.Once
-	mcpFxSet  *fixtureSet
-	mcpFxErr  string
-
 	mcpSessOnce sync.Once
 	mcpSess     *mcpsdk.ClientSession
 	mcpSessErr  string
 )
-
-// The extra seam, MCP edition: per-case field redirections the descriptor
-// cannot state in a single-namespace lifecycle. Written by mcpGraph once
-// the suite's own branch exists; read by expand.
-var (
-	mcpBranchNoPR string
-	mcpOverrides  map[string]map[string]string
-)
-
-// mcpGraph seeds the suite's namespace once: every need any case names.
-func mcpGraph(t *testing.T) *fixtureSet {
-	t.Helper()
-	mcpFxOnce.Do(func() {
-		defer func() {
-			if r := recover(); r != nil {
-				mcpFxErr = "mcp fixture graph: " + fmt.Sprint(r)
-			}
-		}()
-		var want fxNeeds
-		for _, c := range mcpCases {
-			want |= c.Needs
-		}
-		s := newFixtureSet(t)
-		s.ensure(t, want)
-		// the suite grows its own PR-less head branch: the union namespace's
-		// {PRBranch} is occupied by the seeded PR the review group reads, and
-		// pr/create must open a pull request of its own
-		mcpBranchNoPR = uniqueRepoName("pr-mcp")
-		createFileOnBranch(t, s.Repo, "mcp-pr-seed.md", "main", mcpBranchNoPR, "mcp seed")
-		mcpOverrides = map[string]map[string]string{
-			"pr/create": {"PRBranch": mcpBranchNoPR},
-		}
-		mcpFxSet = s
-	})
-	if mcpFxErr != "" {
-		t.Fatalf("%s", mcpFxErr)
-	}
-	return mcpFxSet
-}
 
 // mcpClient connects the in-memory client↔server pair once per process.
 func mcpClient(t *testing.T) *mcpsdk.ClientSession {
@@ -194,7 +151,10 @@ func mcpCommaSplit(s string) []string {
 
 // runMCPCase executes one generated case end to end.
 func runMCPCase(t *testing.T, c mcpCase) {
-	f := mcpGraph(t)
+	f := fxShared(t)
+	if c.Mutating {
+		f = fxClone(t, c.Needs) // fresh entities: order never matters here
+	}
 	sess := mcpClient(t)
 	uniq := uniqueRepoName("mcpfx")
 	group, cmd := mcpSplitName(t, c.Name)
@@ -206,11 +166,6 @@ func runMCPCase(t *testing.T, c mcpCase) {
 	expand := func(s, id string) string {
 		return mcpTokenRe.ReplaceAllStringFunc(s, func(tok string) string {
 			field := tok[1 : len(tok)-1]
-			if o := mcpOverrides[c.Name]; o != nil {
-				if v, ok := o[field]; ok {
-					return v
-				}
-			}
 			switch field {
 			case "Unique":
 				return uniq
@@ -271,15 +226,6 @@ func runMCPCase(t *testing.T, c mcpCase) {
 				}
 			}
 		}
-	}
-
-	// the extra seam, lifecycle half: settle-waits the single namespace
-	// needs that the CLI's per-case clones get from fresh seeding
-	switch c.Name {
-	case "pr/merge":
-		// a sibling create's push can flip the seeded PR's check back to
-		// Checking; wait for it to settle like the fixture seeder does
-		f.waitForMergeable(t, f.repoPath(t), f.PullIndex)
 	}
 
 	res, err := sess.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: tool, Arguments: args})

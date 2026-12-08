@@ -21,6 +21,8 @@ var generatedGroups = []mcpGroup{
 				Props: []mcpProp{
 					{Name: "state", Kind: "string", Desc: "milestone state (open/closed/all)", Default: "open"},
 					{Name: "name", Kind: "string", Desc: "filter by milestone title"},
+					{Name: "page", Kind: "int", Desc: "the fj command pins this to 1 — override to paginate", Default: "1"},
+					{Name: "limit", Kind: "int", Desc: "the fj command pins this to 20 — override to paginate", Default: "20"},
 				},
 				Handle: mcpMilestoneList,
 			},
@@ -166,6 +168,8 @@ var generatedGroups = []mcpGroup{
 					{Name: "created-by", Kind: "string", Desc: "filter by creator"},
 					{Name: "assigned-by", Kind: "string", Desc: "filter by assignee"},
 					{Name: "mentioned-by", Kind: "string", Desc: "filter by mentioned user"},
+					{Name: "page", Kind: "int", Desc: "the fj command pins this to 1 — override to paginate", Default: "1"},
+					{Name: "limit", Kind: "int", Desc: "the fj command pins this to 20 — override to paginate", Default: "20"},
 					{Name: "sort", Kind: "string", Desc: "sort order (oldest, recentupdate, ...)"},
 				},
 				Handle: mcpIssueList,
@@ -232,6 +236,8 @@ var generatedGroups = []mcpGroup{
 				Mutating: false, ArrayRet: false, RepoScope: true,
 				Props: []mcpProp{
 					{Name: "ref", Kind: "string", Desc: "REF", Required: true},
+					{Name: "page", Kind: "int", Desc: "the fj command pins this to 1 — override to paginate", Default: "1"},
+					{Name: "limit", Kind: "int", Desc: "the fj command pins this to 100 — override to paginate", Default: "100"},
 				},
 				Handle: mcpStatusView,
 			},
@@ -242,6 +248,8 @@ var generatedGroups = []mcpGroup{
 					{Name: "sha", Kind: "string", Desc: "SHA", Required: true},
 					{Name: "sort", Kind: "string", Desc: "sort order (oldestupdate/recentupdate/leastindex/highestindex/leastupdate/default)"},
 					{Name: "state", Kind: "string", Desc: "filter by state (pending/success/error/failure/warning)"},
+					{Name: "page", Kind: "int", Desc: "the fj command pins this to 1 — override to paginate", Default: "1"},
+					{Name: "limit", Kind: "int", Desc: "the fj command pins this to 100 — override to paginate", Default: "100"},
 				},
 				Handle: mcpStatusList,
 			},
@@ -263,7 +271,10 @@ var generatedGroups = []mcpGroup{
 				Mutating: false, ArrayRet: false, RepoScope: false,
 				Props: []mcpProp{
 					{Name: "q", Kind: "string", Desc: "QUERY", Required: true},
+					{Name: "uid", Kind: "int64", Desc: "the fj command pins this to 0 — override to paginate", Default: "0"},
 					{Name: "sort", Kind: "string", Desc: "sort order (newest, oldest, alphabetically)"},
+					{Name: "page", Kind: "int", Desc: "the fj command pins this to 1 — override to paginate", Default: "1"},
+					{Name: "limit", Kind: "int", Desc: "the fj command pins this to 20 — override to paginate", Default: "20"},
 				},
 				Handle: mcpUserSearch,
 			},
@@ -272,6 +283,8 @@ var generatedGroups = []mcpGroup{
 				Mutating: false, ArrayRet: true, RepoScope: false,
 				Props: []mcpProp{
 					{Name: "username", Kind: "string", Desc: "USERNAME", Required: true},
+					{Name: "page", Kind: "int", Desc: "the fj command pins this to 1 — override to paginate", Default: "1"},
+					{Name: "limit", Kind: "int", Desc: "the fj command pins this to 50 — override to paginate", Default: "50"},
 				},
 				Handle: mcpUserRepos,
 			},
@@ -283,7 +296,10 @@ var generatedGroups = []mcpGroup{
 			{
 				Name: "list", Desc: "List all organizations", Op: "orgGetAll",
 				Mutating: false, ArrayRet: true, RepoScope: false,
-				Props:  nil,
+				Props: []mcpProp{
+					{Name: "page", Kind: "int", Desc: "the fj command pins this to 1 — override to paginate", Default: "1"},
+					{Name: "limit", Kind: "int", Desc: "the fj command pins this to 50 — override to paginate", Default: "50"},
+				},
 				Handle: mcpOrgList,
 			},
 			{
@@ -338,6 +354,8 @@ var generatedGroups = []mcpGroup{
 					{Name: "poster", Kind: "string", Desc: "filter by creator"},
 					{Name: "base", Kind: "string", Desc: "filter by base branch"},
 					{Name: "head", Kind: "string", Desc: "filter by head branch"},
+					{Name: "page", Kind: "int", Desc: "the fj command pins this to 1 — override to paginate", Default: "1"},
+					{Name: "limit", Kind: "int", Desc: "the fj command pins this to 20 — override to paginate", Default: "20"},
 				},
 				Handle: mcpPrList,
 			},
@@ -384,12 +402,32 @@ func mcpMilestoneList(ctx context.Context, h *Handlers, args map[string]any) (an
 	if err != nil {
 		return nil, err
 	}
-	state := mcpOptString(args, "state")
-	if state == "" {
+	state, hasState, err := mcpOptString(args, "state")
+	if err != nil {
+		return nil, err
+	}
+	if !hasState {
 		state = "open"
 	}
-	name := mcpOptString(args, "name")
-	res, _, err := h.Client.Repo.IssueGetMilestonesList(ctx, owner, repo, state, name, 1, 20)
+	name, _, err := mcpOptString(args, "name")
+	if err != nil {
+		return nil, err
+	}
+	limit, hasLimit, err := mcpOptInt(args, "limit")
+	if err != nil {
+		return nil, err
+	}
+	if !hasLimit {
+		limit = 20
+	}
+	page, hasPage, err := mcpOptInt(args, "page")
+	if err != nil {
+		return nil, err
+	}
+	if !hasPage {
+		page = 1
+	}
+	res, _, err := h.Client.Repo.IssueGetMilestonesList(ctx, owner, repo, state, name, int(page), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -430,8 +468,14 @@ func mcpMilestoneCreate(ctx context.Context, h *Handlers, args map[string]any) (
 	if err != nil {
 		return nil, err
 	}
-	description := mcpOptString(args, "description")
-	due := mcpOptString(args, "due")
+	description, _, err := mcpOptString(args, "description")
+	if err != nil {
+		return nil, err
+	}
+	due, _, err := mcpOptString(args, "due")
+	if err != nil {
+		return nil, err
+	}
 	title, err := mcpReqString(args, "title", "milestone/create")
 	if err != nil {
 		return nil, err
@@ -465,10 +509,22 @@ func mcpMilestoneEdit(ctx context.Context, h *Handlers, args map[string]any) (an
 	if err != nil {
 		return nil, err
 	}
-	description := mcpOptString(args, "description")
-	due := mcpOptString(args, "due")
-	state := mcpOptString(args, "state")
-	title := mcpOptString(args, "title")
+	description, _, err := mcpOptString(args, "description")
+	if err != nil {
+		return nil, err
+	}
+	due, _, err := mcpOptString(args, "due")
+	if err != nil {
+		return nil, err
+	}
+	state, _, err := mcpOptString(args, "state")
+	if err != nil {
+		return nil, err
+	}
+	title, _, err := mcpOptString(args, "title")
+	if err != nil {
+		return nil, err
+	}
 	dueV, err := mcpParseTime(due)
 	if err != nil {
 		return nil, err
@@ -542,9 +598,18 @@ func mcpReviewCreate(ctx context.Context, h *Handlers, args map[string]any) (any
 	if err != nil {
 		return nil, err
 	}
-	body := mcpOptString(args, "body")
-	commitId := mcpOptString(args, "commit-id")
-	event := mcpOptString(args, "event")
+	body, _, err := mcpOptString(args, "body")
+	if err != nil {
+		return nil, err
+	}
+	commitId, _, err := mcpOptString(args, "commit-id")
+	if err != nil {
+		return nil, err
+	}
+	event, _, err := mcpOptString(args, "event")
+	if err != nil {
+		return nil, err
+	}
 	var eventP *forgejo.ReviewStateType
 	if event != "" {
 		alias := forgejo.ReviewStateType(event)
@@ -583,8 +648,14 @@ func mcpReviewComment(ctx context.Context, h *Handlers, args map[string]any) (an
 	if err != nil {
 		return nil, err
 	}
-	newPosition := mcpOptInt(args, "new-position")
-	oldPosition := mcpOptInt(args, "old-position")
+	newPosition, _, err := mcpOptInt(args, "new-position")
+	if err != nil {
+		return nil, err
+	}
+	oldPosition, _, err := mcpOptInt(args, "old-position")
+	if err != nil {
+		return nil, err
+	}
 	path, err := mcpReqString(args, "path", "review/comment")
 	if err != nil {
 		return nil, err
@@ -647,7 +718,10 @@ func mcpReviewSubmit(ctx context.Context, h *Handlers, args map[string]any) (any
 	if err != nil {
 		return nil, err
 	}
-	body := mcpOptString(args, "body")
+	body, _, err := mcpOptString(args, "body")
+	if err != nil {
+		return nil, err
+	}
 	event, err := mcpReqString(args, "event", "review/submit")
 	if err != nil {
 		return nil, err
@@ -756,29 +830,76 @@ func mcpIssueList(ctx context.Context, h *Handlers, args map[string]any) (any, e
 	if err != nil {
 		return nil, err
 	}
-	state := mcpOptString(args, "state")
-	if state == "" {
+	state, hasState, err := mcpOptString(args, "state")
+	if err != nil {
+		return nil, err
+	}
+	if !hasState {
 		state = "open"
 	}
-	labels := mcpOptString(args, "labels")
-	q := mcpOptString(args, "q")
-	kind := mcpOptString(args, "kind")
-	milestones := mcpOptString(args, "milestones")
-	since := mcpOptString(args, "since")
+	labels, _, err := mcpOptString(args, "labels")
+	if err != nil {
+		return nil, err
+	}
+	q, _, err := mcpOptString(args, "q")
+	if err != nil {
+		return nil, err
+	}
+	kind, _, err := mcpOptString(args, "kind")
+	if err != nil {
+		return nil, err
+	}
+	milestones, _, err := mcpOptString(args, "milestones")
+	if err != nil {
+		return nil, err
+	}
+	since, _, err := mcpOptString(args, "since")
+	if err != nil {
+		return nil, err
+	}
 	sinceV, err := mcpParseTime(since)
 	if err != nil {
 		return nil, err
 	}
-	before := mcpOptString(args, "before")
+	before, _, err := mcpOptString(args, "before")
+	if err != nil {
+		return nil, err
+	}
 	beforeV, err := mcpParseTime(before)
 	if err != nil {
 		return nil, err
 	}
-	createdBy := mcpOptString(args, "created-by")
-	assignedBy := mcpOptString(args, "assigned-by")
-	mentionedBy := mcpOptString(args, "mentioned-by")
-	sort := mcpOptString(args, "sort")
-	res, _, err := h.Client.Repo.IssueListIssues(ctx, owner, repo, state, labels, q, kind, milestones, mcpTimeVal(sinceV), mcpTimeVal(beforeV), createdBy, assignedBy, mentionedBy, 1, 20, sort)
+	createdBy, _, err := mcpOptString(args, "created-by")
+	if err != nil {
+		return nil, err
+	}
+	assignedBy, _, err := mcpOptString(args, "assigned-by")
+	if err != nil {
+		return nil, err
+	}
+	mentionedBy, _, err := mcpOptString(args, "mentioned-by")
+	if err != nil {
+		return nil, err
+	}
+	sort, _, err := mcpOptString(args, "sort")
+	if err != nil {
+		return nil, err
+	}
+	limit, hasLimit, err := mcpOptInt(args, "limit")
+	if err != nil {
+		return nil, err
+	}
+	if !hasLimit {
+		limit = 20
+	}
+	page, hasPage, err := mcpOptInt(args, "page")
+	if err != nil {
+		return nil, err
+	}
+	if !hasPage {
+		page = 1
+	}
+	res, _, err := h.Client.Repo.IssueListIssues(ctx, owner, repo, state, labels, q, kind, milestones, mcpTimeVal(sinceV), mcpTimeVal(beforeV), createdBy, assignedBy, mentionedBy, int(page), int(limit), sort)
 	if err != nil {
 		return nil, err
 	}
@@ -823,12 +944,18 @@ func mcpIssueComments(ctx context.Context, h *Handlers, args map[string]any) (an
 	if err != nil {
 		return nil, err
 	}
-	since := mcpOptString(args, "since")
+	since, _, err := mcpOptString(args, "since")
+	if err != nil {
+		return nil, err
+	}
 	sinceV, err := mcpParseTime(since)
 	if err != nil {
 		return nil, err
 	}
-	before := mcpOptString(args, "before")
+	before, _, err := mcpOptString(args, "before")
+	if err != nil {
+		return nil, err
+	}
 	beforeV, err := mcpParseTime(before)
 	if err != nil {
 		return nil, err
@@ -853,7 +980,10 @@ func mcpIssueCreate(ctx context.Context, h *Handlers, args map[string]any) (any,
 	if err != nil {
 		return nil, err
 	}
-	body := mcpOptString(args, "body")
+	body, _, err := mcpOptString(args, "body")
+	if err != nil {
+		return nil, err
+	}
 	title, err := mcpReqString(args, "title", "issue/create")
 	if err != nil {
 		return nil, err
@@ -955,7 +1085,21 @@ func mcpStatusView(ctx context.Context, h *Handlers, args map[string]any) (any, 
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.RepoGetCombinedStatusByRef(ctx, owner, repo, ref, 1, 100)
+	limit, hasLimit, err := mcpOptInt(args, "limit")
+	if err != nil {
+		return nil, err
+	}
+	if !hasLimit {
+		limit = 100
+	}
+	page, hasPage, err := mcpOptInt(args, "page")
+	if err != nil {
+		return nil, err
+	}
+	if !hasPage {
+		page = 1
+	}
+	res, _, err := h.Client.Repo.RepoGetCombinedStatusByRef(ctx, owner, repo, ref, int(page), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -976,9 +1120,29 @@ func mcpStatusList(ctx context.Context, h *Handlers, args map[string]any) (any, 
 	if err != nil {
 		return nil, err
 	}
-	sort := mcpOptString(args, "sort")
-	state := mcpOptString(args, "state")
-	res, _, err := h.Client.Repo.RepoListStatuses(ctx, owner, repo, sha, sort, state, 1, 100)
+	sort, _, err := mcpOptString(args, "sort")
+	if err != nil {
+		return nil, err
+	}
+	state, _, err := mcpOptString(args, "state")
+	if err != nil {
+		return nil, err
+	}
+	limit, hasLimit, err := mcpOptInt(args, "limit")
+	if err != nil {
+		return nil, err
+	}
+	if !hasLimit {
+		limit = 100
+	}
+	page, hasPage, err := mcpOptInt(args, "page")
+	if err != nil {
+		return nil, err
+	}
+	if !hasPage {
+		page = 1
+	}
+	res, _, err := h.Client.Repo.RepoListStatuses(ctx, owner, repo, sha, sort, state, int(page), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -1007,8 +1171,32 @@ func mcpUserSearch(ctx context.Context, h *Handlers, args map[string]any) (any, 
 	if err != nil {
 		return nil, err
 	}
-	sort := mcpOptString(args, "sort")
-	res, _, err := h.Client.User.UserSearch(ctx, q, 0, sort, 1, 20)
+	sort, _, err := mcpOptString(args, "sort")
+	if err != nil {
+		return nil, err
+	}
+	limit, hasLimit, err := mcpOptInt(args, "limit")
+	if err != nil {
+		return nil, err
+	}
+	if !hasLimit {
+		limit = 20
+	}
+	page, hasPage, err := mcpOptInt(args, "page")
+	if err != nil {
+		return nil, err
+	}
+	if !hasPage {
+		page = 1
+	}
+	uid, hasUid, err := mcpOptInt(args, "uid")
+	if err != nil {
+		return nil, err
+	}
+	if !hasUid {
+		uid = 0
+	}
+	res, _, err := h.Client.User.UserSearch(ctx, q, uid, sort, int(page), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -1021,7 +1209,21 @@ func mcpUserRepos(ctx context.Context, h *Handlers, args map[string]any) (any, e
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.User.UserListRepos(ctx, username, 1, 50)
+	limit, hasLimit, err := mcpOptInt(args, "limit")
+	if err != nil {
+		return nil, err
+	}
+	if !hasLimit {
+		limit = 50
+	}
+	page, hasPage, err := mcpOptInt(args, "page")
+	if err != nil {
+		return nil, err
+	}
+	if !hasPage {
+		page = 1
+	}
+	res, _, err := h.Client.User.UserListRepos(ctx, username, int(page), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -1033,7 +1235,21 @@ func mcpUserRepos(ctx context.Context, h *Handlers, args map[string]any) (any, e
 
 // mcpOrgList calls orgGetAll and returns the API response for the MCP result.
 func mcpOrgList(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
-	res, _, err := h.Client.Org.OrgGetAll(ctx, 1, 50)
+	limit, hasLimit, err := mcpOptInt(args, "limit")
+	if err != nil {
+		return nil, err
+	}
+	if !hasLimit {
+		limit = 50
+	}
+	page, hasPage, err := mcpOptInt(args, "page")
+	if err != nil {
+		return nil, err
+	}
+	if !hasPage {
+		page = 1
+	}
+	res, _, err := h.Client.Org.OrgGetAll(ctx, int(page), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -1058,15 +1274,30 @@ func mcpOrgView(ctx context.Context, h *Handlers, args map[string]any) (any, err
 
 // mcpOrgCreate calls orgCreate and returns the API response for the MCP result.
 func mcpOrgCreate(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
-	description := mcpOptString(args, "description")
-	fullName := mcpOptString(args, "full-name")
-	location := mcpOptString(args, "location")
+	description, _, err := mcpOptString(args, "description")
+	if err != nil {
+		return nil, err
+	}
+	fullName, _, err := mcpOptString(args, "full-name")
+	if err != nil {
+		return nil, err
+	}
+	location, _, err := mcpOptString(args, "location")
+	if err != nil {
+		return nil, err
+	}
 	username, err := mcpReqString(args, "username", "org/create")
 	if err != nil {
 		return nil, err
 	}
-	visibility := mcpOptString(args, "visibility")
-	website := mcpOptString(args, "website")
+	visibility, _, err := mcpOptString(args, "visibility")
+	if err != nil {
+		return nil, err
+	}
+	website, _, err := mcpOptString(args, "website")
+	if err != nil {
+		return nil, err
+	}
 	res, _, err := h.Client.Org.OrgCreate(ctx, &forgejo.CreateOrgOption{
 		Description: description,
 		FullName:    fullName,
@@ -1095,8 +1326,14 @@ func mcpRepoCompare(ctx context.Context, h *Handlers, args map[string]any) (any,
 	if err != nil {
 		return nil, err
 	}
-	verification := mcpOptBool(args, "verification")
-	files := mcpOptBool(args, "files")
+	verification, _, err := mcpOptBool(args, "verification")
+	if err != nil {
+		return nil, err
+	}
+	files, _, err := mcpOptBool(args, "files")
+	if err != nil {
+		return nil, err
+	}
 	res, _, err := h.Client.Repo.RepoCompareDiff(ctx, owner, repo, basehead, verification, files)
 	if err != nil {
 		return nil, err
@@ -1114,20 +1351,52 @@ func mcpPrList(ctx context.Context, h *Handlers, args map[string]any) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	state := mcpOptString(args, "state")
-	if state == "" {
+	state, hasState, err := mcpOptString(args, "state")
+	if err != nil {
+		return nil, err
+	}
+	if !hasState {
 		state = "open"
 	}
-	sort := mcpOptString(args, "sort")
-	milestone := mcpOptInt(args, "milestone")
+	sort, _, err := mcpOptString(args, "sort")
+	if err != nil {
+		return nil, err
+	}
+	milestone, _, err := mcpOptInt(args, "milestone")
+	if err != nil {
+		return nil, err
+	}
 	labelsL, err := mcpStringSlice(args, "labels")
 	if err != nil {
 		return nil, err
 	}
-	poster := mcpOptString(args, "poster")
-	base := mcpOptString(args, "base")
-	head := mcpOptString(args, "head")
-	res, _, err := h.Client.Repo.RepoListPullRequests(ctx, owner, repo, state, sort, milestone, labelsL, poster, base, head, 1, 20)
+	poster, _, err := mcpOptString(args, "poster")
+	if err != nil {
+		return nil, err
+	}
+	base, _, err := mcpOptString(args, "base")
+	if err != nil {
+		return nil, err
+	}
+	head, _, err := mcpOptString(args, "head")
+	if err != nil {
+		return nil, err
+	}
+	limit, hasLimit, err := mcpOptInt(args, "limit")
+	if err != nil {
+		return nil, err
+	}
+	if !hasLimit {
+		limit = 20
+	}
+	page, hasPage, err := mcpOptInt(args, "page")
+	if err != nil {
+		return nil, err
+	}
+	if !hasPage {
+		page = 1
+	}
+	res, _, err := h.Client.Repo.RepoListPullRequests(ctx, owner, repo, state, sort, milestone, labelsL, poster, base, head, int(page), int(limit))
 	if err != nil {
 		return nil, err
 	}
@@ -1168,11 +1437,17 @@ func mcpPrCreate(ctx context.Context, h *Handlers, args map[string]any) (any, er
 	if err != nil {
 		return nil, err
 	}
-	base := mcpOptString(args, "base")
-	if base == "" {
+	base, hasBase, err := mcpOptString(args, "base")
+	if err != nil {
+		return nil, err
+	}
+	if !hasBase {
 		base = "main"
 	}
-	body := mcpOptString(args, "body")
+	body, _, err := mcpOptString(args, "body")
+	if err != nil {
+		return nil, err
+	}
 	head, err := mcpReqString(args, "head", "pr/create")
 	if err != nil {
 		return nil, err
@@ -1207,11 +1482,17 @@ func mcpPrMerge(ctx context.Context, h *Handlers, args map[string]any) (any, err
 	if err != nil {
 		return nil, err
 	}
-	style := mcpOptString(args, "style")
-	if style == "" {
+	style, hasStyle, err := mcpOptString(args, "style")
+	if err != nil {
+		return nil, err
+	}
+	if !hasStyle {
 		style = "merge"
 	}
-	deleteBranch := mcpOptBool(args, "delete-branch")
+	deleteBranch, _, err := mcpOptBool(args, "delete-branch")
+	if err != nil {
+		return nil, err
+	}
 	if _, err := h.Client.Repo.RepoMergePullRequest(ctx, owner, repo, index, &forgejo.MergePullRequestOption{
 		Do:                     style,
 		DeleteBranchAfterMerge: deleteBranch,
