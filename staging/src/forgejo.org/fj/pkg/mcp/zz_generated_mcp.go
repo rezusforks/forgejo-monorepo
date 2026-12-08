@@ -388,6 +388,35 @@ var generatedGroups = []mcpGroup{
 				},
 				Handle: mcpPrMerge,
 			},
+			{
+				Name: "close", Desc: "Close a pull request", Op: "repoEditPullRequest",
+				Mutating: true, ArrayRet: false, RepoScope: true,
+				Props: []mcpProp{
+					{Name: "index", Kind: "int64", Desc: "INDEX", Required: true},
+				},
+				Handle: mcpPrClose,
+			},
+			{
+				Name: "reopen", Desc: "Reopen a closed pull request", Op: "repoEditPullRequest",
+				Mutating: true, ArrayRet: false, RepoScope: true,
+				Props: []mcpProp{
+					{Name: "index", Kind: "int64", Desc: "INDEX", Required: true},
+				},
+				Handle: mcpPrReopen,
+			},
+			{
+				Name: "edit", Desc: "Edit a pull request", Op: "repoEditPullRequest",
+				Mutating: true, ArrayRet: false, RepoScope: true,
+				Props: []mcpProp{
+					{Name: "index", Kind: "int64", Desc: "INDEX", Required: true},
+					{Name: "base", Kind: "string", Desc: "new base branch"},
+					{Name: "body", Kind: "string", Desc: "new PR body"},
+					{Name: "milestone", Kind: "int64", Desc: "milestone ID"},
+					{Name: "state", Kind: "string", Desc: "PR state (open/closed)"},
+					{Name: "title", Kind: "string", Desc: "new PR title"},
+				},
+				Handle: mcpPrEdit,
+			},
 		},
 	},
 }
@@ -1500,4 +1529,97 @@ func mcpPrMerge(ctx context.Context, h *Handlers, args map[string]any) (any, err
 		return nil, err
 	}
 	return mcpOK(), nil
+}
+
+// mcpPrClose calls repoEditPullRequest and returns the API response for the MCP result.
+func mcpPrClose(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "pr/close")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "pr/close")
+	if err != nil {
+		return nil, err
+	}
+	index, err := mcpReqInt(args, "index", "pr/close")
+	if err != nil {
+		return nil, err
+	}
+	res, _, err := h.Client.Repo.RepoEditPullRequest(ctx, owner, repo, index, &forgejo.EditPullRequestOption{
+		State: "closed",
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// mcpPrReopen calls repoEditPullRequest and returns the API response for the MCP result.
+func mcpPrReopen(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "pr/reopen")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "pr/reopen")
+	if err != nil {
+		return nil, err
+	}
+	index, err := mcpReqInt(args, "index", "pr/reopen")
+	if err != nil {
+		return nil, err
+	}
+	res, _, err := h.Client.Repo.RepoEditPullRequest(ctx, owner, repo, index, &forgejo.EditPullRequestOption{
+		State: "open",
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// mcpPrEdit calls repoEditPullRequest and returns the API response for the MCP result.
+func mcpPrEdit(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "pr/edit")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "pr/edit")
+	if err != nil {
+		return nil, err
+	}
+	index, err := mcpReqInt(args, "index", "pr/edit")
+	if err != nil {
+		return nil, err
+	}
+	base, _, err := mcpOptString(args, "base")
+	if err != nil {
+		return nil, err
+	}
+	body, _, err := mcpOptString(args, "body")
+	if err != nil {
+		return nil, err
+	}
+	milestone, _, err := mcpOptInt(args, "milestone")
+	if err != nil {
+		return nil, err
+	}
+	state, _, err := mcpOptString(args, "state")
+	if err != nil {
+		return nil, err
+	}
+	title, _, err := mcpOptString(args, "title")
+	if err != nil {
+		return nil, err
+	}
+	res, _, err := h.Client.Repo.RepoEditPullRequest(ctx, owner, repo, index, &forgejo.EditPullRequestOption{
+		Base:      base,
+		Body:      body,
+		Milestone: milestone,
+		State:     state,
+		Title:     title,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
 }
