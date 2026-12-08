@@ -324,7 +324,7 @@ func genMCPHandler(where string, c PolishCommand, ref polishOpRef, spec *Swagger
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "// %s calls %s and returns the API response for the MCP result.\n", fname, c.Op)
-	fmt.Fprintf(&b, "func %s(h *Handlers, args map[string]any) (any, error) {\n", fname)
+	fmt.Fprintf(&b, "func %s(ctx context.Context, h *Handlers, args map[string]any) (any, error) {\n", fname)
 
 	// required/opt declarations; every declaration introduces a new variable,
 	// so := is valid on each line. The extracted vars feed the call assembly
@@ -506,6 +506,8 @@ func genMCPHandler(where string, c PolishCommand, ref polishOpRef, spec *Swagger
 					lit += fmt.Sprintf("\n\t\t%s: %sV,", goFieldName(jn), v)
 				case "stringalias":
 					lit += fmt.Sprintf("\n\t\t%s: %sP,", goFieldName(jn), v)
+				case "int":
+					lit += fmt.Sprintf("\n\t\t%s: int(%s),", goFieldName(jn), v)
 				default:
 					lit += fmt.Sprintf("\n\t\t%s: %s,", goFieldName(jn), v)
 				}
@@ -519,7 +521,7 @@ func genMCPHandler(where string, c PolishCommand, ref polishOpRef, spec *Swagger
 		}
 	}
 
-	callStr := fmt.Sprintf("h.Client.%s.%s(context.Background()", serviceField(ref.svc), pc(m.OpID))
+	callStr := fmt.Sprintf("h.Client.%s.%s(ctx", serviceField(ref.svc), pc(m.OpID))
 	if len(callArgs) > 0 {
 		callStr += ", " + strings.Join(callArgs, ", ")
 	}

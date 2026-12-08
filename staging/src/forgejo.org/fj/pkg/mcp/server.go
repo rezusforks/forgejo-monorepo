@@ -58,7 +58,7 @@ type mcpMethod struct {
 	ArrayRet       bool
 	RepoScope      bool
 	Props          []mcpProp
-	Handle         func(*Handlers, map[string]any) (any, error)
+	Handle         func(context.Context, *Handlers, map[string]any) (any, error)
 }
 
 type mcpGroup struct {
@@ -183,12 +183,15 @@ func groupDispatch(g *mcpGroup, methods []mcpMethod, h *Handlers) mcp.ToolHandle
 				return nil, fmt.Errorf("invalid arguments: %w", err)
 			}
 		}
-		name, _ := args["method"].(string)
+		name, isStr := args["method"].(string)
+		if !isStr {
+			return mcpErrorResult(fmt.Errorf("argument \"method\" must be a string naming one of the tool's methods — see the tool description")), nil
+		}
 		for i := range methods {
 			if methods[i].Name != name {
 				continue
 			}
-			res, err := methods[i].Handle(h, args)
+			res, err := methods[i].Handle(ctx, h, args)
 			if err != nil {
 				return mcpErrorResult(err), nil
 			}

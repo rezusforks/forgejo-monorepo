@@ -292,7 +292,7 @@ func runMCPCase(t *testing.T, c mcpCase) {
 		if !res.IsError {
 			t.Fatalf("expected a refusal naming %q, got success: %.200s", c.FailToken, text)
 		}
-		if !strings.Contains(text, c.FailToken) {
+		if !strings.Contains(text, "\""+c.FailToken+"\"") {
 			t.Fatalf("refusal %.200s does not name the argument %q", text, c.FailToken)
 		}
 		return
@@ -319,7 +319,9 @@ func runMCPCase(t *testing.T, c mcpCase) {
 		// the server omits an empty array field (omitempty) — absent IS empty
 		if ok {
 			var arr []json.RawMessage
-			_ = json.Unmarshal(raw, &arr)
+			if err := json.Unmarshal(raw, &arr); err != nil {
+				t.Fatalf("entries field is not an array: %.200s", text)
+			}
 			if len(arr) != 0 {
 				t.Fatalf("expected an empty %s, got %d entries", c.EmptyKind, len(arr))
 			}

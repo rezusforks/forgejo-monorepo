@@ -375,7 +375,7 @@ var generatedGroups = []mcpGroup{
 }
 
 // mcpMilestoneList calls issueGetMilestonesList and returns the API response for the MCP result.
-func mcpMilestoneList(h *Handlers, args map[string]any) (any, error) {
+func mcpMilestoneList(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "milestone/list")
 	if err != nil {
 		return nil, err
@@ -389,7 +389,7 @@ func mcpMilestoneList(h *Handlers, args map[string]any) (any, error) {
 		state = "open"
 	}
 	name := mcpOptString(args, "name")
-	res, _, err := h.Client.Repo.IssueGetMilestonesList(context.Background(), owner, repo, state, name, 1, 20)
+	res, _, err := h.Client.Repo.IssueGetMilestonesList(ctx, owner, repo, state, name, 1, 20)
 	if err != nil {
 		return nil, err
 	}
@@ -400,7 +400,7 @@ func mcpMilestoneList(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpMilestoneView calls issueGetMilestone and returns the API response for the MCP result.
-func mcpMilestoneView(h *Handlers, args map[string]any) (any, error) {
+func mcpMilestoneView(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "milestone/view")
 	if err != nil {
 		return nil, err
@@ -413,7 +413,7 @@ func mcpMilestoneView(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueGetMilestone(context.Background(), owner, repo, id)
+	res, _, err := h.Client.Repo.IssueGetMilestone(ctx, owner, repo, id)
 	if err != nil {
 		return nil, err
 	}
@@ -421,7 +421,7 @@ func mcpMilestoneView(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpMilestoneCreate calls issueCreateMilestone and returns the API response for the MCP result.
-func mcpMilestoneCreate(h *Handlers, args map[string]any) (any, error) {
+func mcpMilestoneCreate(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "milestone/create")
 	if err != nil {
 		return nil, err
@@ -440,7 +440,7 @@ func mcpMilestoneCreate(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueCreateMilestone(context.Background(), owner, repo, &forgejo.CreateMilestoneOption{
+	res, _, err := h.Client.Repo.IssueCreateMilestone(ctx, owner, repo, &forgejo.CreateMilestoneOption{
 		Description: description,
 		DueOn:       dueV,
 		Title:       title,
@@ -452,7 +452,7 @@ func mcpMilestoneCreate(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpMilestoneEdit calls issueEditMilestone and returns the API response for the MCP result.
-func mcpMilestoneEdit(h *Handlers, args map[string]any) (any, error) {
+func mcpMilestoneEdit(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "milestone/edit")
 	if err != nil {
 		return nil, err
@@ -473,7 +473,7 @@ func mcpMilestoneEdit(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueEditMilestone(context.Background(), owner, repo, id, &forgejo.EditMilestoneOption{
+	res, _, err := h.Client.Repo.IssueEditMilestone(ctx, owner, repo, id, &forgejo.EditMilestoneOption{
 		Description: description,
 		DueOn:       dueV,
 		State:       state,
@@ -486,7 +486,7 @@ func mcpMilestoneEdit(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpMilestoneClose calls issueEditMilestone and returns the API response for the MCP result.
-func mcpMilestoneClose(h *Handlers, args map[string]any) (any, error) {
+func mcpMilestoneClose(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "milestone/close")
 	if err != nil {
 		return nil, err
@@ -499,7 +499,7 @@ func mcpMilestoneClose(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueEditMilestone(context.Background(), owner, repo, id, &forgejo.EditMilestoneOption{
+	res, _, err := h.Client.Repo.IssueEditMilestone(ctx, owner, repo, id, &forgejo.EditMilestoneOption{
 		State: "closed",
 	})
 	if err != nil {
@@ -509,7 +509,7 @@ func mcpMilestoneClose(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpMilestoneDelete calls issueDeleteMilestone and returns the API response for the MCP result.
-func mcpMilestoneDelete(h *Handlers, args map[string]any) (any, error) {
+func mcpMilestoneDelete(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "milestone/delete")
 	if err != nil {
 		return nil, err
@@ -522,14 +522,14 @@ func mcpMilestoneDelete(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.Client.Repo.IssueDeleteMilestone(context.Background(), owner, repo, id); err != nil {
+	if _, err := h.Client.Repo.IssueDeleteMilestone(ctx, owner, repo, id); err != nil {
 		return nil, err
 	}
 	return mcpOK(), nil
 }
 
 // mcpReviewCreate calls repoCreatePullReview and returns the API response for the MCP result.
-func mcpReviewCreate(h *Handlers, args map[string]any) (any, error) {
+func mcpReviewCreate(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "review/create")
 	if err != nil {
 		return nil, err
@@ -550,7 +550,7 @@ func mcpReviewCreate(h *Handlers, args map[string]any) (any, error) {
 		alias := forgejo.ReviewStateType(event)
 		eventP = &alias
 	}
-	res, _, err := h.Client.Repo.RepoCreatePullReview(context.Background(), owner, repo, index, &forgejo.CreatePullReviewOptions{
+	res, _, err := h.Client.Repo.RepoCreatePullReview(ctx, owner, repo, index, &forgejo.CreatePullReviewOptions{
 		Body:     body,
 		CommitId: commitId,
 		Event:    eventP,
@@ -562,7 +562,7 @@ func mcpReviewCreate(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpReviewComment calls repoCreatePullReviewComment and returns the API response for the MCP result.
-func mcpReviewComment(h *Handlers, args map[string]any) (any, error) {
+func mcpReviewComment(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "review/comment")
 	if err != nil {
 		return nil, err
@@ -589,7 +589,7 @@ func mcpReviewComment(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.RepoCreatePullReviewComment(context.Background(), owner, repo, index, id, &forgejo.CreatePullReviewCommentOptions{
+	res, _, err := h.Client.Repo.RepoCreatePullReviewComment(ctx, owner, repo, index, id, &forgejo.CreatePullReviewCommentOptions{
 		Body:        body,
 		NewPosition: newPosition,
 		OldPosition: oldPosition,
@@ -602,7 +602,7 @@ func mcpReviewComment(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpReviewComments calls repoGetPullReviewComments and returns the API response for the MCP result.
-func mcpReviewComments(h *Handlers, args map[string]any) (any, error) {
+func mcpReviewComments(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "review/comments")
 	if err != nil {
 		return nil, err
@@ -619,7 +619,7 @@ func mcpReviewComments(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.RepoGetPullReviewComments(context.Background(), owner, repo, index, id)
+	res, _, err := h.Client.Repo.RepoGetPullReviewComments(ctx, owner, repo, index, id)
 	if err != nil {
 		return nil, err
 	}
@@ -630,7 +630,7 @@ func mcpReviewComments(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpReviewSubmit calls repoSubmitPullReview and returns the API response for the MCP result.
-func mcpReviewSubmit(h *Handlers, args map[string]any) (any, error) {
+func mcpReviewSubmit(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "review/submit")
 	if err != nil {
 		return nil, err
@@ -657,7 +657,7 @@ func mcpReviewSubmit(h *Handlers, args map[string]any) (any, error) {
 		alias := forgejo.ReviewStateType(event)
 		eventP = &alias
 	}
-	res, _, err := h.Client.Repo.RepoSubmitPullReview(context.Background(), owner, repo, index, id, &forgejo.SubmitPullReviewOptions{
+	res, _, err := h.Client.Repo.RepoSubmitPullReview(ctx, owner, repo, index, id, &forgejo.SubmitPullReviewOptions{
 		Body:  body,
 		Event: eventP,
 	})
@@ -668,7 +668,7 @@ func mcpReviewSubmit(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpReviewReply calls repoCreatePullReviewCommentReply and returns the API response for the MCP result.
-func mcpReviewReply(h *Handlers, args map[string]any) (any, error) {
+func mcpReviewReply(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "review/reply")
 	if err != nil {
 		return nil, err
@@ -689,7 +689,7 @@ func mcpReviewReply(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.RepoCreatePullReviewCommentReply(context.Background(), owner, repo, index, id, &forgejo.CreatePullReviewCommentReplyOptions{
+	res, _, err := h.Client.Repo.RepoCreatePullReviewCommentReply(ctx, owner, repo, index, id, &forgejo.CreatePullReviewCommentReplyOptions{
 		Body: body,
 	})
 	if err != nil {
@@ -699,7 +699,7 @@ func mcpReviewReply(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpReviewResolve calls repoCreatePullReviewCommentResolution and returns the API response for the MCP result.
-func mcpReviewResolve(h *Handlers, args map[string]any) (any, error) {
+func mcpReviewResolve(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "review/resolve")
 	if err != nil {
 		return nil, err
@@ -716,14 +716,14 @@ func mcpReviewResolve(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.Client.Repo.RepoCreatePullReviewCommentResolution(context.Background(), owner, repo, index, id); err != nil {
+	if _, err := h.Client.Repo.RepoCreatePullReviewCommentResolution(ctx, owner, repo, index, id); err != nil {
 		return nil, err
 	}
 	return mcpOK(), nil
 }
 
 // mcpReviewUnresolve calls repoDeletePullReviewCommentResolution and returns the API response for the MCP result.
-func mcpReviewUnresolve(h *Handlers, args map[string]any) (any, error) {
+func mcpReviewUnresolve(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "review/unresolve")
 	if err != nil {
 		return nil, err
@@ -740,14 +740,14 @@ func mcpReviewUnresolve(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.Client.Repo.RepoDeletePullReviewCommentResolution(context.Background(), owner, repo, index, id); err != nil {
+	if _, err := h.Client.Repo.RepoDeletePullReviewCommentResolution(ctx, owner, repo, index, id); err != nil {
 		return nil, err
 	}
 	return mcpOK(), nil
 }
 
 // mcpIssueList calls issueListIssues and returns the API response for the MCP result.
-func mcpIssueList(h *Handlers, args map[string]any) (any, error) {
+func mcpIssueList(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "issue/list")
 	if err != nil {
 		return nil, err
@@ -778,7 +778,7 @@ func mcpIssueList(h *Handlers, args map[string]any) (any, error) {
 	assignedBy := mcpOptString(args, "assigned-by")
 	mentionedBy := mcpOptString(args, "mentioned-by")
 	sort := mcpOptString(args, "sort")
-	res, _, err := h.Client.Repo.IssueListIssues(context.Background(), owner, repo, state, labels, q, kind, milestones, mcpTimeVal(sinceV), mcpTimeVal(beforeV), createdBy, assignedBy, mentionedBy, 1, 20, sort)
+	res, _, err := h.Client.Repo.IssueListIssues(ctx, owner, repo, state, labels, q, kind, milestones, mcpTimeVal(sinceV), mcpTimeVal(beforeV), createdBy, assignedBy, mentionedBy, 1, 20, sort)
 	if err != nil {
 		return nil, err
 	}
@@ -789,7 +789,7 @@ func mcpIssueList(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpIssueView calls issueGetIssue and returns the API response for the MCP result.
-func mcpIssueView(h *Handlers, args map[string]any) (any, error) {
+func mcpIssueView(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "issue/view")
 	if err != nil {
 		return nil, err
@@ -802,7 +802,7 @@ func mcpIssueView(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueGetIssue(context.Background(), owner, repo, index)
+	res, _, err := h.Client.Repo.IssueGetIssue(ctx, owner, repo, index)
 	if err != nil {
 		return nil, err
 	}
@@ -810,7 +810,7 @@ func mcpIssueView(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpIssueComments calls issueGetComments and returns the API response for the MCP result.
-func mcpIssueComments(h *Handlers, args map[string]any) (any, error) {
+func mcpIssueComments(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "issue/comments")
 	if err != nil {
 		return nil, err
@@ -833,7 +833,7 @@ func mcpIssueComments(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueGetComments(context.Background(), owner, repo, index, mcpTimeVal(sinceV), mcpTimeVal(beforeV))
+	res, _, err := h.Client.Repo.IssueGetComments(ctx, owner, repo, index, mcpTimeVal(sinceV), mcpTimeVal(beforeV))
 	if err != nil {
 		return nil, err
 	}
@@ -844,7 +844,7 @@ func mcpIssueComments(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpIssueCreate calls issueCreateIssue and returns the API response for the MCP result.
-func mcpIssueCreate(h *Handlers, args map[string]any) (any, error) {
+func mcpIssueCreate(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "issue/create")
 	if err != nil {
 		return nil, err
@@ -858,7 +858,7 @@ func mcpIssueCreate(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueCreateIssue(context.Background(), owner, repo, &forgejo.CreateIssueOption{
+	res, _, err := h.Client.Repo.IssueCreateIssue(ctx, owner, repo, &forgejo.CreateIssueOption{
 		Body:  body,
 		Title: title,
 	})
@@ -869,7 +869,7 @@ func mcpIssueCreate(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpIssueComment calls issueCreateComment and returns the API response for the MCP result.
-func mcpIssueComment(h *Handlers, args map[string]any) (any, error) {
+func mcpIssueComment(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "issue/comment")
 	if err != nil {
 		return nil, err
@@ -886,7 +886,7 @@ func mcpIssueComment(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueCreateComment(context.Background(), owner, repo, index, &forgejo.CreateIssueCommentOption{
+	res, _, err := h.Client.Repo.IssueCreateComment(ctx, owner, repo, index, &forgejo.CreateIssueCommentOption{
 		Body: body,
 	})
 	if err != nil {
@@ -896,7 +896,7 @@ func mcpIssueComment(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpIssueClose calls issueEditIssue and returns the API response for the MCP result.
-func mcpIssueClose(h *Handlers, args map[string]any) (any, error) {
+func mcpIssueClose(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "issue/close")
 	if err != nil {
 		return nil, err
@@ -909,7 +909,7 @@ func mcpIssueClose(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueEditIssue(context.Background(), owner, repo, index, &forgejo.EditIssueOption{
+	res, _, err := h.Client.Repo.IssueEditIssue(ctx, owner, repo, index, &forgejo.EditIssueOption{
 		State: "closed",
 	})
 	if err != nil {
@@ -919,7 +919,7 @@ func mcpIssueClose(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpIssueReopen calls issueEditIssue and returns the API response for the MCP result.
-func mcpIssueReopen(h *Handlers, args map[string]any) (any, error) {
+func mcpIssueReopen(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "issue/reopen")
 	if err != nil {
 		return nil, err
@@ -932,7 +932,7 @@ func mcpIssueReopen(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.IssueEditIssue(context.Background(), owner, repo, index, &forgejo.EditIssueOption{
+	res, _, err := h.Client.Repo.IssueEditIssue(ctx, owner, repo, index, &forgejo.EditIssueOption{
 		State: "open",
 	})
 	if err != nil {
@@ -942,7 +942,7 @@ func mcpIssueReopen(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpStatusView calls repoGetCombinedStatusByRef and returns the API response for the MCP result.
-func mcpStatusView(h *Handlers, args map[string]any) (any, error) {
+func mcpStatusView(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "status/view")
 	if err != nil {
 		return nil, err
@@ -955,7 +955,7 @@ func mcpStatusView(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.RepoGetCombinedStatusByRef(context.Background(), owner, repo, ref, 1, 100)
+	res, _, err := h.Client.Repo.RepoGetCombinedStatusByRef(ctx, owner, repo, ref, 1, 100)
 	if err != nil {
 		return nil, err
 	}
@@ -963,7 +963,7 @@ func mcpStatusView(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpStatusList calls repoListStatuses and returns the API response for the MCP result.
-func mcpStatusList(h *Handlers, args map[string]any) (any, error) {
+func mcpStatusList(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "status/list")
 	if err != nil {
 		return nil, err
@@ -978,7 +978,7 @@ func mcpStatusList(h *Handlers, args map[string]any) (any, error) {
 	}
 	sort := mcpOptString(args, "sort")
 	state := mcpOptString(args, "state")
-	res, _, err := h.Client.Repo.RepoListStatuses(context.Background(), owner, repo, sha, sort, state, 1, 100)
+	res, _, err := h.Client.Repo.RepoListStatuses(ctx, owner, repo, sha, sort, state, 1, 100)
 	if err != nil {
 		return nil, err
 	}
@@ -989,12 +989,12 @@ func mcpStatusList(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpUserView calls userGet and returns the API response for the MCP result.
-func mcpUserView(h *Handlers, args map[string]any) (any, error) {
+func mcpUserView(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	username, err := mcpReqString(args, "username", "user/view")
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.User.UserGet(context.Background(), username)
+	res, _, err := h.Client.User.UserGet(ctx, username)
 	if err != nil {
 		return nil, err
 	}
@@ -1002,13 +1002,13 @@ func mcpUserView(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpUserSearch calls userSearch and returns the API response for the MCP result.
-func mcpUserSearch(h *Handlers, args map[string]any) (any, error) {
+func mcpUserSearch(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	q, err := mcpReqString(args, "q", "user/search")
 	if err != nil {
 		return nil, err
 	}
 	sort := mcpOptString(args, "sort")
-	res, _, err := h.Client.User.UserSearch(context.Background(), q, 0, sort, 1, 20)
+	res, _, err := h.Client.User.UserSearch(ctx, q, 0, sort, 1, 20)
 	if err != nil {
 		return nil, err
 	}
@@ -1016,12 +1016,12 @@ func mcpUserSearch(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpUserRepos calls userListRepos and returns the API response for the MCP result.
-func mcpUserRepos(h *Handlers, args map[string]any) (any, error) {
+func mcpUserRepos(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	username, err := mcpReqString(args, "username", "user/repos")
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.User.UserListRepos(context.Background(), username, 1, 50)
+	res, _, err := h.Client.User.UserListRepos(ctx, username, 1, 50)
 	if err != nil {
 		return nil, err
 	}
@@ -1032,8 +1032,8 @@ func mcpUserRepos(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpOrgList calls orgGetAll and returns the API response for the MCP result.
-func mcpOrgList(h *Handlers, args map[string]any) (any, error) {
-	res, _, err := h.Client.Org.OrgGetAll(context.Background(), 1, 50)
+func mcpOrgList(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	res, _, err := h.Client.Org.OrgGetAll(ctx, 1, 50)
 	if err != nil {
 		return nil, err
 	}
@@ -1044,12 +1044,12 @@ func mcpOrgList(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpOrgView calls orgGet and returns the API response for the MCP result.
-func mcpOrgView(h *Handlers, args map[string]any) (any, error) {
+func mcpOrgView(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	org, err := mcpReqString(args, "org", "org/view")
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Org.OrgGet(context.Background(), org)
+	res, _, err := h.Client.Org.OrgGet(ctx, org)
 	if err != nil {
 		return nil, err
 	}
@@ -1057,7 +1057,7 @@ func mcpOrgView(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpOrgCreate calls orgCreate and returns the API response for the MCP result.
-func mcpOrgCreate(h *Handlers, args map[string]any) (any, error) {
+func mcpOrgCreate(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	description := mcpOptString(args, "description")
 	fullName := mcpOptString(args, "full-name")
 	location := mcpOptString(args, "location")
@@ -1067,7 +1067,7 @@ func mcpOrgCreate(h *Handlers, args map[string]any) (any, error) {
 	}
 	visibility := mcpOptString(args, "visibility")
 	website := mcpOptString(args, "website")
-	res, _, err := h.Client.Org.OrgCreate(context.Background(), &forgejo.CreateOrgOption{
+	res, _, err := h.Client.Org.OrgCreate(ctx, &forgejo.CreateOrgOption{
 		Description: description,
 		FullName:    fullName,
 		Location:    location,
@@ -1082,7 +1082,7 @@ func mcpOrgCreate(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpRepoCompare calls repoCompareDiff and returns the API response for the MCP result.
-func mcpRepoCompare(h *Handlers, args map[string]any) (any, error) {
+func mcpRepoCompare(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "repo/compare")
 	if err != nil {
 		return nil, err
@@ -1097,7 +1097,7 @@ func mcpRepoCompare(h *Handlers, args map[string]any) (any, error) {
 	}
 	verification := mcpOptBool(args, "verification")
 	files := mcpOptBool(args, "files")
-	res, _, err := h.Client.Repo.RepoCompareDiff(context.Background(), owner, repo, basehead, verification, files)
+	res, _, err := h.Client.Repo.RepoCompareDiff(ctx, owner, repo, basehead, verification, files)
 	if err != nil {
 		return nil, err
 	}
@@ -1105,7 +1105,7 @@ func mcpRepoCompare(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpPrList calls repoListPullRequests and returns the API response for the MCP result.
-func mcpPrList(h *Handlers, args map[string]any) (any, error) {
+func mcpPrList(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "pr/list")
 	if err != nil {
 		return nil, err
@@ -1127,7 +1127,7 @@ func mcpPrList(h *Handlers, args map[string]any) (any, error) {
 	poster := mcpOptString(args, "poster")
 	base := mcpOptString(args, "base")
 	head := mcpOptString(args, "head")
-	res, _, err := h.Client.Repo.RepoListPullRequests(context.Background(), owner, repo, state, sort, milestone, labelsL, poster, base, head, 1, 20)
+	res, _, err := h.Client.Repo.RepoListPullRequests(ctx, owner, repo, state, sort, milestone, labelsL, poster, base, head, 1, 20)
 	if err != nil {
 		return nil, err
 	}
@@ -1138,7 +1138,7 @@ func mcpPrList(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpPrView calls repoGetPullRequest and returns the API response for the MCP result.
-func mcpPrView(h *Handlers, args map[string]any) (any, error) {
+func mcpPrView(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "pr/view")
 	if err != nil {
 		return nil, err
@@ -1151,7 +1151,7 @@ func mcpPrView(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.RepoGetPullRequest(context.Background(), owner, repo, index)
+	res, _, err := h.Client.Repo.RepoGetPullRequest(ctx, owner, repo, index)
 	if err != nil {
 		return nil, err
 	}
@@ -1159,7 +1159,7 @@ func mcpPrView(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpPrCreate calls repoCreatePullRequest and returns the API response for the MCP result.
-func mcpPrCreate(h *Handlers, args map[string]any) (any, error) {
+func mcpPrCreate(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "pr/create")
 	if err != nil {
 		return nil, err
@@ -1181,7 +1181,7 @@ func mcpPrCreate(h *Handlers, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, _, err := h.Client.Repo.RepoCreatePullRequest(context.Background(), owner, repo, &forgejo.CreatePullRequestOption{
+	res, _, err := h.Client.Repo.RepoCreatePullRequest(ctx, owner, repo, &forgejo.CreatePullRequestOption{
 		Base:  base,
 		Body:  body,
 		Head:  head,
@@ -1194,7 +1194,7 @@ func mcpPrCreate(h *Handlers, args map[string]any) (any, error) {
 }
 
 // mcpPrMerge calls repoMergePullRequest and returns the API response for the MCP result.
-func mcpPrMerge(h *Handlers, args map[string]any) (any, error) {
+func mcpPrMerge(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "pr/merge")
 	if err != nil {
 		return nil, err
@@ -1212,7 +1212,7 @@ func mcpPrMerge(h *Handlers, args map[string]any) (any, error) {
 		style = "merge"
 	}
 	deleteBranch := mcpOptBool(args, "delete-branch")
-	if _, err := h.Client.Repo.RepoMergePullRequest(context.Background(), owner, repo, index, &forgejo.MergePullRequestOption{
+	if _, err := h.Client.Repo.RepoMergePullRequest(ctx, owner, repo, index, &forgejo.MergePullRequestOption{
 		Do:                     style,
 		DeleteBranchAfterMerge: deleteBranch,
 	}); err != nil {
