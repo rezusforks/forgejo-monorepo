@@ -44,6 +44,7 @@ features:
       - {file: services/convert/pull_review.go, sig: "codeConversationHeadID"}
     tools:
       polish: [repoCreatePullReviewCommentReply, repoCreatePullReviewCommentResolution]
+      mcp: [repoCreatePullReviewCommentReply, repoCreatePullReviewCommentResolution]
       tests: [tests/integration/api_pull_review_test.go]
 
   - id: action-run-index               # #108/#133/#136/#138 — run by index + web fallback
@@ -113,21 +114,25 @@ features:
     operations_any: [repoGetCombinedStatusByRef, repoListStatuses]
     tools:
       polish: [repoGetCombinedStatusByRef, repoListStatuses]
+      mcp: [repoGetCombinedStatusByRef, repoListStatuses]
 
   - id: fj-issue-group                 # #116/#117 — descriptor-driven issue group + reopen
     operations_any: [issueEditIssue, repoEditIssue]
     tools:
       polish: [issueEditIssue, issueCreateIssue]
+      mcp: [issueEditIssue, issueCreateIssue]
 
   - id: fj-milestone                   # #73/#76 — descriptor-driven milestone group
     operations_any: [issueGetMilestonesList]
     tools:
       polish: [issueCreateMilestone, issueEditMilestone]
+      mcp: [issueCreateMilestone, issueEditMilestone]
 
   - id: fj-org-create                  # #105/#139/#185 — org create with friendly flags (descriptor-driven)
     operations_any: [orgCreate, adminCreateOrg]
     tools:
       polish: [orgCreate]
+      mcp: [orgCreate]
       tests: [staging/src/forgejo.org/fj/tests/integration/zz_generated_command_test.go]
 
   - id: fj-labels                      # #104/#134 — name-based issue/pr label management
