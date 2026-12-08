@@ -78,7 +78,8 @@ func TestGetLoginTolerantSpelling(t *testing.T) {
 	})
 }
 
-// TestLoginKey pins the normalizer: scheme and default port stripped,
+// TestLoginKey pins the normalizer: scheme, default port and trailing
+// slashes stripped,
 // everything else survives verbatim.
 func TestLoginKey(t *testing.T) {
 	tests := []struct{ in, want string }{
@@ -89,6 +90,12 @@ func TestLoginKey(t *testing.T) {
 		{"http://example.com:80", "example.com"},
 		{"https://example.com:443", "example.com"},
 		{"https://example.com:8443", "example.com:8443"},
+		// trailing slashes: a browser-copied URL must find the same entry
+		// as the bare form (#215)
+		{"https://git.rezus.cloud/", "git.rezus.cloud"},
+		{"https://git.rezus.cloud//", "git.rezus.cloud"},
+		{"git.rezus.cloud/", "git.rezus.cloud"},
+		{"http://localhost:3000/", "localhost:3000"},
 	}
 	for _, tc := range tests {
 		if got := LoginKey(tc.in); got != tc.want {
