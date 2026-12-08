@@ -32,6 +32,8 @@ SIGNATURES=(
   "routers/api/v1/api.go|m.Post(\"/replies\", reqToken(), mustNotBeArchived(), bind(api.CreatePullReviewCommentReplyOptions{})"
   "routers/api/v1/api.go|/resolutions"
   "routers/api/v1/repo/pull_review.go|createPullReviewCommentReply"
+  "routers/api/v1/repo/action.go|LoadRunsAttributes"
+  "models/actions/run.go|func LoadRunsAttributes"
   "routers/api/v1/repo/pull_review.go|CreatePullReviewCommentResolution"
   "services/convert/pull_review.go|codeConversationHeadID"
   "services/convert/pull_review.go|LoadResolveDoers"
