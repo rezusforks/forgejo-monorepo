@@ -1,0 +1,18 @@
+{
+  "name": "@rezusforks/fj-mcp",
+  "version": "0.0.0-PLACEHOLDER",
+  "description": "fj-mcp — the fj command surface as a Model Context Protocol server (stdio). Ships the release binaries as platform packages; npx is the launch path.",
+  "license": "MIT",
+  "bin": { "fj-mcp": "bin.js" },
+  "files": ["bin.js", "README.md"],
+  "repository": { "type": "git", "url": "https://github.com/rezusforks/forgejo-monorepo" },
+  "homepage": "https://github.com/rezusforks/forgejo-monorepo#readme",
+  "keywords": ["mcp", "forgejo", "model-context-protocol", "stdio"],
+  "engines": { "node": ">=18" },
+  "optionalDependencies": {
+    "@rezusforks/fj-mcp-linux-x64": "*",
+    "@rezusforks/fj-mcp-linux-arm64": "*",
+    "@rezusforks/fj-mcp-darwin-x64": "*",
+    "@rezusforks/fj-mcp-darwin-arm64": "*"
+  }
+}

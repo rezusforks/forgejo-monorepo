@@ -1,0 +1,144 @@
+# npm distribution of fj-mcp (issue #215). Release-tag driven, and INERT until
+# a human creates the @rezusforks npm org and adds an automation token as the
+# NPM_PUBLISH_TOKEN repository secret: without that secret the gate fails the
+# run with a readable message and publishes nothing. The platform packages
+# carry the exact binary the release assets carry, so npx and the tarball
+# cannot diverge.
+name: publish-npm
+
+on:
+  release:
+    # only real release lines publish; the dev channel has no npm channel
+    tags:
+      - "v*-rezus.*"
+
+jobs:
+  publish:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    env:
+      NPM_PKG: "@rezusforks/fj-mcp"
+    strategy:
+      fail-fast: false
+      # npm's os/arch vocabulary is Node's, not Go's: amd64 publishes as x64.
+      # The release asset keeps the Go name (fj-mcp-linux-amd64.tar.gz); the
+      # package name uses the Node name (@rezusforks/fj-mcp-linux-x64), which
+      # is what bin.js and the meta package's optionalDependencies resolve.
+      matrix:
+        target: [linux-x64, linux-arm64, darwin-x64, darwin-arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - uses: actions/setup-node@4
+        with:
+          node-version: "20"
+          registry: https://registry.npmjs.org
+          always-auth: true
+
+      - name: publish gate (human prerequisite)
+        env:
+          NPM_PUBLISH_TOKEN: ${{ secrets.NPM_PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$NPM_PUBLISH_TOKEN" ]; then
+            echo "::error::NPM_PUBLISH_TOKEN secret is not set — publishing stays disabled. Create the @rezusforks npm organization, mint an automation token, add it as a repository secret (see packages/npm/README.md)."
+            exit 1
+          fi
+
+      - name: fetch the release binary for this platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          T="${{ matrix.target }}"
+          GO="${T/-x64/-amd64}"
+          ARCHIVE="fj-mcp-${GO}.tar.gz"
+          gh release download "$GITHUB_REF_NAME" --clobber --pattern "$ARCHIVE"
+          tar -xzf "$ARCHIVE"
+          test -x fj-mcp
+          mkdir -p "packages/npm/fj-mcp-$T"
+          mv fj-mcp "packages/npm/fj-mcp-$T/fj-mcp"
+
+      - name: platform package manifest
+        run: |
+          set -euo pipefail
+          T="${{ matrix.target }}"
+          V="${GITHUB_REF_NAME#v}"
+          mkdir -p "packages/npm/fj-mcp-$T"
+          cat > "packages/npm/fj-mcp-$T/package.json" <<JSON
+          {
+            "name": "@rezusforks/fj-mcp-$T",
+            "version": "$V",
+            "description": "fj-mcp binary for $T (MCP server for the fj command surface).",
+            "license": "MIT",
+            "os": ["${T%%-*}"],
+            "arch": ["${T#*-}"],
+            "bin": { "fj-mcp": "fj-mcp" }
+          }
+          JSON
+
+      - name: publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH_TOKEN }}
+        run: |
+          set -euo pipefail
+          T="${{ matrix.target }}"
+          npm publish --access public --workspaces=false \
+            --if-present "packages/npm/fj-mcp-$T"
+
+  publish-meta:
+    # the shim package + the registry listing entry, after the platform
+    # packages exist (optional deps must resolve)
+    name: meta package
+    runs-on: ubuntu-24.04
+    needs: publish
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - uses: actions/setup-node@4
+        with:
+          node-version: "20"
+          registry: https://registry.npmjs.org
+          always-auth: true
+
+      - name: stamp the meta package version
+        run: |
+          set -euo pipefail
+          V="${GITHUB_REF_NAME#v}"
+          node -e '
+            const fs = require("fs");
+            const p = "packages/npm/fj-mcp/package.json";
+            const j = JSON.parse(fs.readFileSync(p, "utf8"));
+            if (j.version === "0.0.0-PLACEHOLDER") j.version = process.env.V;
+            else if (j.version !== process.env.V) { console.error("version drift", j.version, process.env.V); process.exit(1); }
+            fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");
+          ' V="$V"
+
+      - name: registry listing entry tracks the published version
+        run: |
+          set -euo pipefail
+          V="${GITHUB_REF_NAME#v}"
+          node -e '
+            const fs = require("fs");
+            const p = "mcp-registry/fj.json";
+            const j = JSON.parse(fs.readFileSync(p, "utf8"));
+            j.version = process.env.V;
+            j.packages.forEach(pk => { pk.version = process.env.V; });
+            fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");
+          ' V="$V"
+          node -e 'JSON.parse(require("fs").readFileSync("mcp-registry/fj.json","utf8"))'
+
+      - name: publish meta package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH_TOKEN }}
+        run: npm publish --access public --workspaces=false packages/npm/fj-mcp
+
+      - name: registry listing artifact
+        # the entry is the reviewable artifact; submission to
+        # registry.modelcontextprotocol.io is an out-of-band publisher act
+        run: |
+          cp mcp-registry/fj.json /tmp/fj-mcp-registry-entry.json
+          echo "submit with the registry publisher tooling; entry at mcp-registry/fj.json"
