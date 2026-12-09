@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.rezusforks.fj-mcp",
+  "description": "The fj command surface as a Model Context Protocol server: every generated API operation of a Forgejo instance is one MCP tool, grouped by service (issue, pr, repo, review, milestone, org, user, status). Connects to any Forgejo host; credentials come from the fj key store or the FORGEJO_TOKEN environment.",
+  "repository": {
+    "url": "https://github.com/rezusforks/forgejo-monorepo.git",
+    "source": "github"
+  },
+  "version": "PLACEHOLDER-PUBLISHED-BY-CI",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@rezusforks/fj-mcp",
+      "version": "PLACEHOLDER-PUBLISHED-BY-CI",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "FJ_HOST",
+          "description": "Forgejo instance to connect to (host or URL; trailing slashes are normalized). Alternatively pass --host on the command line.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "FORGEJO_TOKEN",
+          "description": "API token for the instance. Takes precedence over the fj key store (~/.local/share/forgejo-cli/keys.json), which the fj CLI populates with `fj auth login`.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
