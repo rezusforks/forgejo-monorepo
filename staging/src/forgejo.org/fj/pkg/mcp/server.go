@@ -35,6 +35,17 @@ import (
 // ToolPrefix namespaces the tools: one exists per descriptor group.
 const ToolPrefix = "fj_"
 
+// cliVersion is stamped by the release build (-X forgejo.org/fj/pkg/mcp.cliVersion),
+// mirroring the fj CLI's versioning to the Forgejo release (issue #215). It
+// lives in the library package, not cmd/fj-mcp: the Go 1.27 linker does not
+// apply -X to main-package vars (verified by the fj control and a minimal
+// repro). The source default answers `go build` checkouts.
+var cliVersion = "0.1.0-dev"
+
+// Version reports the stamped build version — the --version answer and the
+// MCP serverInfo version the process serves.
+func Version() string { return cliVersion }
+
 // Handlers carries what every method needs: a client bound to one host.
 type Handlers struct {
 	Client   *api.Client

@@ -167,7 +167,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
-      - name: Build fj (versioned to the Forgejo release)
+      - name: Build fj + fj-mcp (versioned to the Forgejo release)
+        # fj-mcp ships with the CLI from the same tag (issue #215): the MCP
+        # surface is a canonical consumer of the API, not a build-from-source
+        # afterthought. Same stamp, same matrix, same archives convention.
         shell: bash
         env:
           GOOS: ${{ matrix.goos }}
@@ -179,21 +182,28 @@ jobs:
           mkdir -p dist out
           go build -mod=mod -trimpath -ldflags "-s -w -X 'forgejo.org/fj/pkg/cmd.cliVersion=${{ needs.prepare.outputs.version_file }}'" \
             -o "dist/fj-${{ matrix.goos }}-${{ matrix.goarch }}${EXE}" ./cmd/fj
-      - name: Verify stamped version
-        # Only verify the binary that can run on the amd64 runner; other
+          go build -mod=mod -trimpath -ldflags "-s -w -X 'forgejo.org/fj/pkg/mcp.cliVersion=${{ needs.prepare.outputs.version_file }}'" \
+            -o "dist/fj-mcp-${{ matrix.goos }}-${{ matrix.goarch }}${EXE}" ./cmd/fj-mcp
+      - name: Verify stamped versions
+        # Only verify the binaries that can run on the amd64 runner; other
         # targets are cross-compiled and cannot execute here.
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
-        run: "./dist/fj-linux-${{ matrix.goarch }} version --client"
+        run: |
+          set -euo pipefail
+          ./dist/fj-linux-${{ matrix.goarch }} version --client
+          ./dist/fj-mcp-linux-${{ matrix.goarch }} --version
       - name: Archive (tar.gz on unix, zip on windows — upstream fj convention)
         shell: bash
         run: |
           set -euo pipefail
           EXE=""; [[ "${{ matrix.goos }}" == windows ]] && EXE=".exe"
           NAME="fj-${{ matrix.goos }}-${{ matrix.goarch }}${EXE}"
+          MCP="fj-mcp-${{ matrix.goos }}-${{ matrix.goarch }}${EXE}"
           if [[ "${{ matrix.goos }}" == windows ]]; then
-            (cd dist && zip -q "../out/${NAME%.exe}.zip" "$NAME")
+            (cd dist && zip -q "../out/${NAME%.exe}.zip" "$NAME" && zip -q "../out/${MCP%.exe}.zip" "$MCP")
           else
             tar -C dist -czf "out/${NAME}.tar.gz" "$NAME"
+            tar -C dist -czf "out/${MCP}.tar.gz" "$MCP"
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -319,12 +329,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: repo-map, path: dist-rig }
       - name: CLI checksums
-        # sha256 over every fj archive (tar.gz + zip) — the release ships six
-        # binaries across three OSes; checksums make them verifiable. Both
-        # groups land in ONE merged asset: GitHub release assets are a flat
-        # namespace, so two same-named files overwrite each other — that is
-        # exactly how the runner file silently replaced the fj entries since
-        # rezus.3 (#125).
+        # sha256 over every fj and fj-mcp archive (tar.gz + zip) — the release
+        # ships six binaries per binary across three OSes; checksums make them
+        # verifiable. Both groups land in ONE merged asset: GitHub release
+        # assets are a flat namespace, so two same-named files overwrite each
+        # other — that is exactly how the runner file silently replaced the fj
+        # entries since rezus.3 (#125).
         run: cd dist-cli && sha256sum fj-* > ../checksums.txt && cat ../checksums.txt
       - name: Runner checksums (appended into the merged asset)
         run: cd dist-runner && sha256sum forgejo-runner-*.tar.gz >> ../checksums.txt && cat ../checksums.txt
@@ -336,6 +346,8 @@ jobs:
             dist/${{ needs.prepare.outputs.chart_archive }}
             dist-cli/fj-*.tar.gz
             dist-cli/fj-*.zip
+            dist-cli/fj-mcp-*.tar.gz
+            dist-cli/fj-mcp-*.zip
             checksums.txt
             dist-runner/forgejo-runner-*.tar.gz
             dist-runner/forgejo-runner-*.tar.gz.sha256
@@ -347,6 +359,7 @@ jobs:
             All artifacts share the same version:
             - server image: `${{ needs.prepare.outputs.image_repository }}:${{ needs.prepare.outputs.release_version }}` (+ `-rootless`)
             - fj CLI (Client Version matches the release): `fj-{linux,darwin}-{amd64,arm64}.tar.gz`, `fj-windows-{amd64,arm64}.zip` — all listed in `checksums.txt`
+            - fj-mcp server (the descriptor surface as MCP/stdio, issue #206): `fj-mcp-{linux,darwin}-{amd64,arm64}.tar.gz`, `fj-mcp-windows-{amd64,arm64}.zip` — also listed in `checksums.txt`
             - forgejo-runner binaries (vendored at `runner/`, stamped `${{ needs.prepare.outputs.runner_version }}`): `forgejo-runner-darwin-{amd64,arm64}.tar.gz` — also listed in `checksums.txt` (linux fleet uses the upstream OCI image)
             - OCI Helm chart: `${{ needs.prepare.outputs.chart_repository }}/forgejo:${{ needs.prepare.outputs.chart_version }}` (appVersion = release version)
             - Repository Intelligence Graph (RIG): `repo-map.json` (deterministic architecture graph for the wiki C4D2 workflow)

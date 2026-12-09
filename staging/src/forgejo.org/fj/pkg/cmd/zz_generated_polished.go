@@ -958,6 +958,9 @@ func newPolishPrCmd() *cobra.Command {
 	cmd.AddCommand(newPolishPrViewCmd())
 	cmd.AddCommand(newPolishPrCreateCmd())
 	cmd.AddCommand(newPolishPrMergeCmd())
+	cmd.AddCommand(newPolishPrCloseCmd())
+	cmd.AddCommand(newPolishPrReopenCmd())
+	cmd.AddCommand(newPolishPrEditCmd())
 	cmd.AddCommand(newPrStatusCmd())
 	cmd.AddCommand(newIssueLabelCmd())
 	return cmd
@@ -1086,6 +1089,86 @@ func newPolishPrMergeCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVarP(&style, "style", "s", "merge", "merge style (merge/rebase/squash/rebase-merge/fast-forward-only)")
 	cmd.Flags().BoolVar(&deleteBranch, "delete-branch", false, "delete the head branch after merging")
+	return cmd
+}
+
+// newPolishPrCloseCmd — Close a pull request
+func newPolishPrCloseCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "close <INDEX>",
+		Short: "Close a pull request",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			index, err := strconv.ParseInt(args[0], 10, 64)
+			if err != nil { return fmt.Errorf("invalid index: %s", args[0]) }
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			_, _, err = c.Repo.RepoEditPullRequest(context.Background(), owner, repo, index, &forgejo.EditPullRequestOption{
+				State: "closed",
+			})
+			if err != nil { return err }
+			fmt.Printf("Closed #%d\n", index)
+			return nil
+		},
+	}
+	return cmd
+}
+
+// newPolishPrReopenCmd — Reopen a closed pull request
+func newPolishPrReopenCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "reopen <INDEX>",
+		Short: "Reopen a closed pull request",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			index, err := strconv.ParseInt(args[0], 10, 64)
+			if err != nil { return fmt.Errorf("invalid index: %s", args[0]) }
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			_, _, err = c.Repo.RepoEditPullRequest(context.Background(), owner, repo, index, &forgejo.EditPullRequestOption{
+				State: "open",
+			})
+			if err != nil { return err }
+			fmt.Printf("Reopened #%d\n", index)
+			return nil
+		},
+	}
+	return cmd
+}
+
+// newPolishPrEditCmd — Edit a pull request
+func newPolishPrEditCmd() *cobra.Command {
+	var base string
+	var body string
+	var milestone int64
+	var state string
+	var title string
+	cmd := &cobra.Command{
+		Use:   "edit <INDEX>",
+		Short: "Edit a pull request",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			index, err := strconv.ParseInt(args[0], 10, 64)
+			if err != nil { return fmt.Errorf("invalid index: %s", args[0]) }
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			res, _, err := c.Repo.RepoEditPullRequest(context.Background(), owner, repo, index, &forgejo.EditPullRequestOption{
+				Base: base,
+				Body: body,
+				Milestone: milestone,
+				State: state,
+				Title: title,
+			})
+			if err != nil { return err }
+			fmt.Printf("Updated #%d: %s\n", index, res.Title)
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&base, "base", "", "new base branch")
+	cmd.Flags().StringVarP(&body, "body", "b", "", "new PR body")
+	cmd.Flags().Int64Var(&milestone, "milestone", 0, "milestone ID")
+	cmd.Flags().StringVar(&state, "state", "", "PR state (open/closed)")
+	cmd.Flags().StringVarP(&title, "title", "t", "", "new PR title")
 	return cmd
 }
 
