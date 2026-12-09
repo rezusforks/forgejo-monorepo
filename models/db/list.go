@@ -185,6 +185,9 @@ func Count[T any](ctx context.Context, opts FindOptions) (int64, error) {
 // FindAndCount represents a common findandcount function which accept an options interface
 func FindAndCount[T any](ctx context.Context, opts FindOptions) ([]*T, int64, error) {
 	sess := GetEngine(ctx).Where(opts.ToConds())
+	// RZ(#164): an absent page must paginate like Find, not fetch the whole
+	// matched set — a 33k-run listing otherwise answers ~66 MB and OOMs the
+	// app pod. Do not let a sync merge revert this to a `page >= 1` condition.
 	page, pageSize := opts.GetPage(), opts.GetPageSize()
 	if !opts.IsListAll() && pageSize > 0 {
 		if page == 0 {

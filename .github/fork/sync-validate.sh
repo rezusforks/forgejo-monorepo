@@ -34,6 +34,14 @@ SIGNATURES=(
   "routers/api/v1/repo/pull_review.go|createPullReviewCommentReply"
   "routers/api/v1/repo/action.go|LoadRunsAttributes"
   "models/actions/run.go|func LoadRunsAttributes"
+  # unbounded-listing guard (#164): FindAndCount must paginate an absent page,
+  # like Find. Upstream's `page >= 1` condition drops the LIMIT for requests that
+  # omit `page` — the shape GetListOptions produces — so a 33k-run listing answers
+  # ~66 MB and OOMs the app pod (live: restart #1, confirmed by port-forward).
+  # Needle is the marker inside the FindAndCount guard: `if page == 0` also
+  # appears in Find, so a plain needle cannot tell the two functions apart.
+  # Second line of defense: models/db/list_test.go TestFindAndCountPaginatesWithoutPage.
+  "models/db/list.go|RZ(#164): an absent page must paginate like Find"
   "routers/api/v1/repo/pull_review.go|CreatePullReviewCommentResolution"
   "services/convert/pull_review.go|codeConversationHeadID"
   "services/convert/pull_review.go|LoadResolveDoers"
