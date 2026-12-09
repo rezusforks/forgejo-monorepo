@@ -22,7 +22,7 @@ func main() {
 	flag.Parse()
 
 	if *version {
-		fmt.Println("fj-mcp 0.1.0")
+		fmt.Println("fj-mcp " + mcp.Version())
 		os.Exit(0)
 	}
 
@@ -33,7 +33,7 @@ func main() {
 	h := &mcp.Handlers{Client: cli, ReadOnly: *readOnly}
 	// stdio: logs must stay on stderr — the protocol owns stdout.
 	log.SetOutput(os.Stderr)
-	if err := mcp.RunStdio(h, "0.1.0"); err != nil {
+	if err := mcp.RunStdio(h, mcp.Version()); err != nil {
 		log.Fatalf("fj-mcp: %v", err)
 	}
 }

@@ -15,15 +15,15 @@ import (
 
 // KeyInfo is the top-level auth store, persisted as keys.json.
 type KeyInfo struct {
-	Hosts    map[string]*LoginInfo `json:"hosts"`
-	Aliases  map[string]string     `json:"aliases,omitempty"`
+	Hosts   map[string]*LoginInfo `json:"hosts"`
+	Aliases map[string]string     `json:"aliases,omitempty"`
 }
 
 // LoginInfo holds credentials for one host.
 // Application = a personal access token.
 // OAuth = an OAuth2 token with refresh (from fj auth login browser flow).
 type LoginInfo struct {
-	Type         string `json:"type"`          // "Application" or "OAuth"
+	Type         string `json:"type"` // "Application" or "OAuth"
 	Token        string `json:"token"`
 	RefreshToken string `json:"refresh_token,omitempty"` // OAuth only
 	// ExpiresAt is the OAuth token expiry. The Rust CLI writes this as a unix
@@ -152,16 +152,18 @@ func (ki *KeyInfo) GetLogin(host string) *LoginInfo {
 	return nil
 }
 
-// LoginKey normalizes a host spelling to the login-lookup key: scheme and
-// default port stripped — "http://localhost:3000" and "localhost:3000" are
-// the same host, as are "https://git.rezus.cloud" and "git.rezus.cloud". A
-// non-default port survives (it changes the host), and a bare host is
-// returned as-is.
+// LoginKey normalizes a host spelling to the login-lookup key: scheme,
+// default port and trailing slashes stripped — "http://localhost:3000",
+// "https://git.rezus.cloud/" and "git.rezus.cloud" are all the same host
+// (a browser-copied URL with a trailing slash must find the same entry as
+// the bare form, issue #215). A non-default port survives (it changes the
+// host), and a bare host is returned as-is.
 func LoginKey(host string) string {
-	h := host
+	h := strings.TrimRight(host, "/")
 	if i := strings.Index(h, "://"); i >= 0 {
 		h = h[i+3:]
 	}
+	h = strings.TrimRight(h, "/")
 	if hp, port, err := net.SplitHostPort(h); err == nil && (port == "80" || port == "443") {
 		h = hp
 	}

@@ -23,6 +23,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestLoadRunsAttributes(t *testing.T) {
+	assert.NoError(t, unittest.PrepareTestDatabase())
+
+	// the bulk loader must populate repo, owner, primary language and the
+	// trigger user — the same end state the per-run LoadAttributes produced,
+	// in one query per table. A trigger user that does not exist exercises
+	// the ghost fallback.
+	run791, err := GetRunByIndex(db.DefaultContext, 4, 187)
+	require.NoError(t, err)
+	runGhost := &ActionRun{ID: 791, RepoID: 4, TriggerUserID: 9999999}
+
+	runs := []*ActionRun{run791, runGhost}
+	require.NoError(t, LoadRunsAttributes(db.DefaultContext, runs))
+	for _, run := range runs {
+		assert.NotNil(t, run.Repo)
+		assert.NotNil(t, run.Repo.Owner)
+		assert.NotNil(t, run.TriggerUser)
+	}
+	assert.Equal(t, run791.Repo.ID, runGhost.Repo.ID)
+	assert.Equal(t, "Ghost", runGhost.TriggerUser.Name)
+
+	// a run whose repo does not exist is an error, as LoadRepo produced
+	runMissing := &ActionRun{RepoID: 999999, TriggerUserID: 1}
+	assert.Error(t, LoadRunsAttributes(db.DefaultContext, []*ActionRun{runMissing}))
+}
+
 func TestSetConcurrencyGroup(t *testing.T) {
 	run := ActionRun{}
 	run.SetConcurrencyGroup("abc123")

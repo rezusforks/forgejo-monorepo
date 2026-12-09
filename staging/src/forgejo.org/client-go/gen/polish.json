@@ -1610,6 +1610,127 @@
               "contains": "\"merged\":true"
             }
           }
+        },
+        {
+          "name": "close",
+          "short": "Close a pull request",
+          "use": "close <INDEX>",
+          "op": "repoEditPullRequest",
+          "args": [
+            {
+              "name": "index",
+              "use": "<INDEX>"
+            }
+          ],
+          "bodyConst": {
+            "state": "closed"
+          },
+          "lines": [
+            {
+              "format": "Closed #%d\n",
+              "columns": [
+                "index"
+              ]
+            }
+          ],
+          "test": {
+            "expect": [
+              "Closed #{PullIndex}"
+            ],
+            "after": {
+              "op": "repoGetPullRequest",
+              "contains": "\"state\":\"closed\""
+            }
+          }
+        },
+        {
+          "name": "reopen",
+          "short": "Reopen a closed pull request",
+          "use": "reopen <INDEX>",
+          "op": "repoEditPullRequest",
+          "args": [
+            {
+              "name": "index",
+              "use": "<INDEX>"
+            }
+          ],
+          "bodyConst": {
+            "state": "open"
+          },
+          "lines": [
+            {
+              "format": "Reopened #%d\n",
+              "columns": [
+                "index"
+              ]
+            }
+          ],
+          "test": {
+            "expect": [
+              "Reopened #{PullIndex}"
+            ],
+            "after": {
+              "op": "repoGetPullRequest",
+              "contains": "\"state\":\"open\""
+            }
+          }
+        },
+        {
+          "name": "edit",
+          "short": "Edit a pull request",
+          "use": "edit <INDEX>",
+          "op": "repoEditPullRequest",
+          "args": [
+            {
+              "name": "index",
+              "use": "<INDEX>"
+            }
+          ],
+          "body": {
+            "title": {
+              "flag": "title",
+              "short": "t",
+              "help": "new PR title"
+            },
+            "body": {
+              "flag": "body",
+              "short": "b",
+              "help": "new PR body"
+            },
+            "base": {
+              "flag": "base",
+              "help": "new base branch"
+            },
+            "milestone": {
+              "flag": "milestone",
+              "help": "milestone ID"
+            },
+            "state": {
+              "flag": "state",
+              "help": "PR state (open/closed)"
+            }
+          },
+          "lines": [
+            {
+              "format": "Updated #%d: %s\n",
+              "columns": [
+                "index",
+                "Title"
+              ]
+            }
+          ],
+          "test": {
+            "flags": {
+              "title": "fx-test retitled"
+            },
+            "expect": [
+              "Updated #{PullIndex}: fx-test retitled"
+            ],
+            "after": {
+              "op": "repoGetPullRequest",
+              "contains": "\"title\":\"fx-test retitled\""
+            }
+          }
         }
       ],
       "extra": [
