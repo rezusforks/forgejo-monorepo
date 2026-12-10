@@ -363,6 +363,16 @@ func CreateCodeCommentKnownReviewID(ctx context.Context, doer *user_model.User, 
 			log.Warn("CreateCodeComment: storing comment without diff context: %v", err)
 			patch = ""
 		}
+		// RZ(#220): the diff producer must finish before this function returns.
+		// CutDiffAroundLine stops at its window and leaves the producer writing
+		// into the pipe; the producer runs `git cat-file --batch-check` on the
+		// Repository opened on this API context, and the caller's closer closes
+		// that Repository when we return — v17's Close() panics while a batch
+		// check is in progress, which corrupts the response (JSON body +
+		// error page). Draining to EOF blocks until the producer's writer
+		// closes, so the join is complete and cannot deadlock; cost is one
+		// file's diff read twice at most.
+		_, _ = io.Copy(io.Discard, reader)
 	}
 	return issues_model.CreateComment(ctx, &issues_model.CreateCommentOptions{
 		Type:            issues_model.CommentTypeCode,
