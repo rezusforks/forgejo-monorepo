@@ -1,0 +1,10 @@
+name: runner-probe
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/runner-probe.yml"
+jobs:
+  probe-name-label:
+    runs-on: rezusforks-org-amd64
+    steps:
+      - run: echo "probe on scale-set-name label: $(hostname)"
