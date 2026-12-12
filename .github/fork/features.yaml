@@ -13,6 +13,13 @@
 #   fork endpoint and rename its operationId, e.g. RerunActionJob →
 #   repoRerunActionJob on v17) and `code` signatures (same grep -qF
 #   semantics as sync-validate.sh's SIGNATURES).
+# A row may declare `lines:` (e.g. [v18]) — a GENERATION-scoped obligation.
+#   Upstream absorbs fork endpoints and renames them (RerunActionJob →
+#   repoRerunActionJob on v17; review resolutions → resolve/unresolve on
+#   v18), so a feature's fork-generation code/tools exist only on the lines
+#   that still carry it. check-features.sh skips rows whose declared
+#   generation excludes this tree (branch-derived; on the trunk/PR checkouts
+#   the row checks only when the tree's spec carries one of its ops).
 # Pass 2 — TOOL COVERAGE (red on loss): each declared surface must exist
 #   in THIS line's tree:
 #     polish   — an entry in client-go gen/polish.json (the descriptor
