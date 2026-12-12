@@ -22,13 +22,17 @@ func ToNotificationThread(ctx context.Context, n *activities_model.Notification)
 		URL:       n.APIURL(),
 	}
 
-	// since user only get notifications when he has access to use minimal access mode
+	// since users only get notifications when they have at least minimal access
 	if n.Repository != nil {
 		result.Repository = ToRepo(ctx, n.Repository, access_model.Permission{AccessMode: perm.AccessModeRead})
 
 		// This permission is not correct and we should not be reporting it
 		for repository := result.Repository; repository != nil; repository = repository.Parent {
 			repository.Permissions = nil
+		}
+
+		if n.Release != nil {
+			result.Release = ToAPIRelease(ctx, n.Repository, n.Release, false)
 		}
 	}
 
@@ -73,6 +77,13 @@ func ToNotificationThread(ctx context.Context, n *activities_model.Notification)
 			// FIXME: this is a relative URL, rather useless and inconsistent, but keeping for backwards compat
 			URL:     n.Repository.Link(),
 			HTMLURL: n.Repository.HTMLURL(),
+		}
+	case activities_model.NotificationSourceRelease:
+		result.Subject = &api.NotificationSubject{Type: api.NotifySubjectRelease}
+		if n.Release != nil {
+			result.Subject.Title = n.Release.Title
+			result.Subject.URL = n.Release.APIURL()
+			result.Subject.HTMLURL = n.Release.HTMLURL()
 		}
 	}
 

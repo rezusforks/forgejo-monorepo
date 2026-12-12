@@ -178,8 +178,26 @@ forgejo.org/modules/queue/lqinternal
 
 forgejo.org/modules/setting
 	NewConfigProviderFromData
+	NewVolatileConfigProvider
+	volatileConfig.WriteTo
+	volatileConfig.String
+	volatileConfig.Save
+	volatileConfig.SaveTo
+	volatileConfig.GetFile
+	volatileConfig.DisableSaving
+	volatileConfig.PrepareSaving
+	volatileConfig.Section
+	volatileConfig.Sections
+	volatileConfig.NewSection
+	volatileConfig.GetSection
 	GitConfigType.GetOption
 	InitLoggersForTest
+	checkSigningOnlySymmetric
+	checkValidationOnlySymmetric
+	onlySymmetric
+	checkSigningOnlyHS256
+	checkValidationOnlyHS256
+	onlyHS256
 
 forgejo.org/modules/sync
 	StatusTable.Start
@@ -209,9 +227,6 @@ forgejo.org/modules/util
 
 forgejo.org/modules/util/filebuffer
 	CreateFromReader
-
-forgejo.org/modules/validation
-	IsErrNotValid
 
 forgejo.org/modules/web
 	RouteMock
@@ -273,6 +288,9 @@ forgejo.org/routers/api/v1/permissions/testhelpers
 forgejo.org/routers/web/org
 	MustEnableProjects
 
+forgejo.org/routers/web/repo
+	RawCommitURL
+
 forgejo.org/services/auth
 	RegisterInternalIssuerForTesting
 
@@ -281,6 +299,9 @@ forgejo.org/services/context
 
 forgejo.org/services/notify
 	UnregisterNotifier
+
+forgejo.org/services/project
+	RemoveIssueFromProject
 
 forgejo.org/services/repository
 	IsErrForkAlreadyExist

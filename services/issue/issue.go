@@ -154,7 +154,7 @@ func UpdateAssignees(ctx context.Context, issue *issues_model.Issue, oneAssignee
 
 	// Add all new assignees
 	// Update the assignee. The function will check if the user exists, is already
-	// assigned (which he shouldn't as we deleted all assignees before) and
+	// assigned (which they shouldn't as we deleted all assignees before) and
 	// has access to the repo.
 	for _, assignee := range allNewAssignees {
 		// Extra method to prevent double adding (which would result in removing)
@@ -184,8 +184,25 @@ func DeleteIssue(ctx context.Context, doer *user_model.User, gitRepo *git.Reposi
 
 	// delete pull request related git data
 	if issue.IsPull && gitRepo != nil {
-		if err := gitRepo.RemoveReference(fmt.Sprintf("%s%d/head", git.PullPrefix, issue.PullRequest.Index)); err != nil {
-			return err
+		// Delete refs/pull/N/* refs:
+		refs, err := gitRepo.GetRefsFiltered(fmt.Sprintf("%s%d/", git.PullPrefix, issue.PullRequest.Index))
+		if err != nil {
+			return fmt.Errorf("failed to list references: %w", err)
+		}
+		for _, ref := range refs {
+			if err := gitRepo.RemoveReference(ref.Name); err != nil {
+				return fmt.Errorf("failed to remove reference %s: %w", ref.Name, err)
+			}
+		}
+		// Delete refs/pr-force-push/N/comment/M/T references:
+		refs, err = gitRepo.GetRefsFiltered(fmt.Sprintf("%s%d/", git.PullRequestForcePush, issue.PullRequest.Index))
+		if err != nil {
+			return fmt.Errorf("failed to list references: %w", err)
+		}
+		for _, ref := range refs {
+			if err := gitRepo.RemoveReference(ref.Name); err != nil {
+				return fmt.Errorf("failed to remove reference %s: %w", ref.Name, err)
+			}
 		}
 	}
 
@@ -201,7 +218,7 @@ func DeleteIssue(ctx context.Context, doer *user_model.User, gitRepo *git.Reposi
 	return nil
 }
 
-// AddAssigneeIfNotAssigned adds an assignee only if he isn't already assigned to the issue.
+// AddAssigneeIfNotAssigned adds an assignee only if they are not already assigned to the issue.
 // Also checks for access of assigned user
 func AddAssigneeIfNotAssigned(ctx context.Context, issue *issues_model.Issue, doer *user_model.User, assigneeID int64, notify bool) (comment *issues_model.Comment, err error) {
 	assignee, err := user_model.GetUserByID(ctx, assigneeID)

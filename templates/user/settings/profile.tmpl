@@ -37,6 +37,7 @@
 								<option value="{{.}}"></option>
 							{{end}}
 						</datalist>
+						<span class="help">{{ctx.Locale.Tr "settings.profile.pronouns.hint" (AppDocsURL "user/collaboration/profile/")}}</span>
 					</label>
 
 					<label {{if .Err_Biography}}class="field error"{{end}}>
@@ -103,6 +104,12 @@
 						<input name="keep_pronouns_private" type="checkbox" {{if .SignedUser.KeepPronounsPrivate}}checked{{end}}>
 						{{ctx.Locale.Tr "settings.keep_pronouns_private"}}
 						<span class="help">{{ctx.Locale.Tr "settings.keep_pronouns_private.description"}}</span>
+					</label>
+
+					<label>
+						<input name="is_bot" type="checkbox" {{if .SignedUser.IsBot}}checked{{end}}>
+						{{ctx.Locale.Tr "settings.is_bot"}}
+						<span class="help tw-block">{{ctx.Locale.Tr "settings.is_bot.description"}}</span>
 					</label>
 				</fieldset>
 

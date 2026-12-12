@@ -41,7 +41,7 @@ import (
 	"forgejo.org/modules/gitrepo"
 	"forgejo.org/modules/highlight"
 	code_indexer "forgejo.org/modules/indexer/code"
-	"forgejo.org/modules/lfs"
+	lfs_reader "forgejo.org/modules/lfs/reader"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/markup"
 	repo_module "forgejo.org/modules/repository"
@@ -49,7 +49,6 @@ import (
 	"forgejo.org/modules/structs"
 	"forgejo.org/modules/svg"
 	"forgejo.org/modules/translation"
-	"forgejo.org/modules/typesniffer"
 	"forgejo.org/modules/util"
 	"forgejo.org/modules/util/donotpanic"
 	"forgejo.org/routers/web/feed"
@@ -213,63 +212,6 @@ func localizedExtensions(ext, languageCode string) (localizedExts []string) {
 	return []string{lowerLangCode + ext, ext}
 }
 
-type fileInfo struct {
-	isTextFile bool
-	isLFSFile  bool
-	fileSize   int64
-	lfsMeta    *lfs.Pointer
-	st         typesniffer.SniffedType
-}
-
-func getFileReader(ctx gocontext.Context, repoID int64, blob *git.Blob) ([]byte, io.ReadCloser, *fileInfo, error) {
-	dataRc, err := blob.DataAsync()
-	if err != nil {
-		return nil, nil, nil, err
-	}
-
-	buf := make([]byte, 1024)
-	n, _ := util.ReadAtMost(dataRc, buf)
-	buf = buf[:n]
-
-	st := typesniffer.DetectContentType(buf, blob.Name())
-	isTextFile := st.IsText()
-
-	// FIXME: what happens when README file is an image?
-	if !isTextFile || !setting.LFS.StartServer {
-		return buf, dataRc, &fileInfo{isTextFile, false, blob.Size(), nil, st}, nil
-	}
-
-	pointer, _ := lfs.ReadPointerFromBuffer(buf)
-	if !pointer.IsValid() { // fallback to plain file
-		return buf, dataRc, &fileInfo{isTextFile, false, blob.Size(), nil, st}, nil
-	}
-
-	meta, err := git_model.GetLFSMetaObjectByOid(ctx, repoID, pointer.Oid)
-	if err != nil { // fallback to plain file
-		log.Warn("Unable to access LFS pointer %s in repo %d: %v", pointer.Oid, repoID, err)
-		return buf, dataRc, &fileInfo{isTextFile, false, blob.Size(), nil, st}, nil
-	}
-
-	dataRc.Close()
-
-	dataRc, err = lfs.ReadMetaObject(pointer)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-
-	buf = make([]byte, 1024)
-	n, err = util.ReadAtMost(dataRc, buf)
-	if err != nil {
-		dataRc.Close()
-		return nil, nil, nil, err
-	}
-	buf = buf[:n]
-
-	st = typesniffer.DetectContentType(buf, blob.Name())
-
-	return buf, dataRc, &fileInfo{st.IsText(), true, meta.Size, &meta.Pointer, st}, nil
-}
-
 func renderReadmeFile(ctx *context.Context, subfolder string, readmeFile *git.TreeEntry) {
 	target := readmeFile
 	if readmeFile != nil && readmeFile.IsLink() {
@@ -281,40 +223,41 @@ func renderReadmeFile(ctx *context.Context, subfolder string, readmeFile *git.Tr
 		return
 	}
 
-	ctx.Data["RawFileLink"] = ""
+	ctx.Data["TargetFileLink"] = ""
 	ctx.Data["ReadmeInList"] = true
 	ctx.Data["ReadmeExist"] = true
 	ctx.Data["FileIsSymlink"] = readmeFile.IsLink()
 
-	buf, dataRc, fInfo, err := getFileReader(ctx, ctx.Repo.Repository.ID, target.Blob())
+	dataRc, fInfo, err := lfs_reader.OpenReaderFromMaybeLFSBlob(ctx, ctx.Repo.Repository.ID, target.Blob())
 	if err != nil {
-		ctx.ServerError("getFileReader", err)
+		ctx.ServerError("OpenReaderFromMaybeLFSBlob", err)
 		return
 	}
 	defer dataRc.Close()
 
-	ctx.Data["FileIsText"] = fInfo.isTextFile
+	ctx.Data["FileIsText"] = fInfo.SniffedType.IsText()
 	ctx.Data["FileName"] = path.Join(subfolder, readmeFile.Name())
-	ctx.Data["IsLFSFile"] = fInfo.isLFSFile
+	ctx.Data["IsLFSFile"] = fInfo.IsLFSFile
 
-	if fInfo.isLFSFile {
+	if fInfo.IsLFSFile {
 		filenameBase64 := base64.RawURLEncoding.EncodeToString([]byte(readmeFile.Name()))
-		ctx.Data["RawFileLink"] = fmt.Sprintf("%s.git/info/lfs/objects/%s/%s", ctx.Repo.Repository.Link(), url.PathEscape(fInfo.lfsMeta.Oid), url.PathEscape(filenameBase64))
+		ctx.Data["RawFileLink"] = ctx.Repo.RepoLink + "/raw/" + ctx.Repo.BranchNameSubURL() + "/" + util.PathEscapeSegments(ctx.Repo.TreePath)
+		ctx.Data["TargetFileLink"] = fmt.Sprintf("%s.git/info/lfs/objects/%s/%s", ctx.Repo.Repository.Link(), url.PathEscape(fInfo.LfsMeta.Oid), url.PathEscape(filenameBase64))
 	}
 
-	if !fInfo.isTextFile {
+	if !fInfo.SniffedType.IsText() {
 		return
 	}
 
-	if fInfo.fileSize >= setting.UI.MaxDisplayFileSize {
+	if fInfo.FileSize >= setting.UI.MaxDisplayFileSize {
 		// Pretend that this is a normal text file to display 'This file is too large to be shown'
 		ctx.Data["IsFileTooLarge"] = true
 		ctx.Data["IsTextFile"] = true
-		ctx.Data["FileSize"] = fInfo.fileSize
+		ctx.Data["FileSize"] = fInfo.FileSize
 		return
 	}
 
-	rd := charset.ToUTF8WithFallbackReader(io.MultiReader(bytes.NewReader(buf), dataRc), charset.ConvertOpts{})
+	rd := charset.ToUTF8WithFallbackReader(dataRc, charset.ConvertOpts{})
 
 	if markupType := markup.Type(readmeFile.Name()); markupType != "" {
 		ctx.Data["IsMarkup"] = true
@@ -347,7 +290,7 @@ func renderReadmeFile(ctx *context.Context, subfolder string, readmeFile *git.Tr
 		ctx.Data["EscapeStatus"], ctx.Data["FileContent"] = charset.EscapeControlHTML(template.HTML(contentEscaped), ctx.Locale, charset.FileviewContext)
 	}
 
-	if !fInfo.isLFSFile && ctx.Repo.CanEnableEditor(ctx, ctx.Doer) {
+	if !fInfo.IsLFSFile && ctx.Repo.CanEnableEditor(ctx, ctx.Doer) {
 		ctx.Data["CanEditReadmeFile"] = true
 	}
 }
@@ -384,9 +327,9 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 	ctx.Data["IsViewFile"] = true
 	ctx.Data["HideRepoInfo"] = true
 	blob := entry.Blob()
-	buf, dataRc, fInfo, err := getFileReader(ctx, ctx.Repo.Repository.ID, blob)
+	dataRc, fInfo, err := lfs_reader.OpenReaderFromMaybeLFSBlob(ctx, ctx.Repo.Repository.ID, blob)
 	if err != nil {
-		ctx.ServerError("getFileReader", err)
+		ctx.ServerError("OpenReaderFromMaybeLFSBlob", err)
 		return
 	}
 	defer dataRc.Close()
@@ -394,7 +337,7 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 	ctx.Data["Title"] = ctx.Tr("repo.file.title", ctx.Repo.Repository.Name+"/"+ctx.Repo.TreePath, ctx.Repo.RefName)
 	ctx.Data["FileIsSymlink"] = entry.IsLink()
 	ctx.Data["FileName"] = blob.Name()
-	ctx.Data["RawFileLink"] = ctx.Repo.RepoLink + "/raw/" + ctx.Repo.BranchNameSubURL() + "/" + util.PathEscapeSegments(ctx.Repo.TreePath)
+	ctx.Data["TargetFileLink"] = ctx.Repo.RepoLink + "/raw/" + ctx.Repo.BranchNameSubURL() + "/" + util.PathEscapeSegments(ctx.Repo.TreePath)
 
 	ctx.Data["OpenGraphTitle"] = ctx.Data["Title"]
 	ctx.Data["OpenGraphURL"] = fmt.Sprintf("%s%s", setting.AppURL, ctx.Data["Link"])
@@ -452,7 +395,7 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 			}
 		}
 	} else if ctx.Repo.TreePath == ".gitmodules" {
-		if fInfo.fileSize > git.MaxGitmodulesFileSize {
+		if fInfo.FileSize > git.MaxGitmodulesFileSize {
 			ctx.Data["FileWarning"] = ctx.Locale.Tr("repo.view.gitmodules_too_large")
 		}
 	} else if funding_service.CouldBeFundingConfig(ctx.Repo.TreePath) {
@@ -467,25 +410,29 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 	isDisplayingSource := ctx.FormString("display") == "source"
 	isDisplayingRendered := !isDisplayingSource
 
-	if fInfo.isLFSFile {
-		ctx.Data["RawFileLink"] = ctx.Repo.RepoLink + "/media/" + ctx.Repo.BranchNameSubURL() + "/" + util.PathEscapeSegments(ctx.Repo.TreePath)
+	// We override the link that uses the "/raw" endpoint; which just shows the
+	// contents of the pointer and not the contents of the Git LFS file that the
+	// pointer points at.
+	if fInfo.IsLFSFile && setting.LFS.StartServer {
+		ctx.Data["RawFileLink"] = ctx.Repo.RepoLink + "/raw/" + ctx.Repo.BranchNameSubURL() + "/" + util.PathEscapeSegments(ctx.Repo.TreePath)
+		ctx.Data["TargetFileLink"] = ctx.Repo.RepoLink + "/media/" + ctx.Repo.BranchNameSubURL() + "/" + util.PathEscapeSegments(ctx.Repo.TreePath)
 	}
 
-	isRepresentableAsText := fInfo.st.IsRepresentableAsText()
+	isRepresentableAsText := fInfo.SniffedType.IsRepresentableAsText()
 	if !isRepresentableAsText {
 		// If we can't show plain text, always try to render.
 		isDisplayingSource = false
 		isDisplayingRendered = true
 	}
-	ctx.Data["IsLFSFile"] = fInfo.isLFSFile
-	ctx.Data["FileSize"] = fInfo.fileSize
-	ctx.Data["IsTextFile"] = fInfo.isTextFile
+	ctx.Data["IsLFSFile"] = fInfo.IsLFSFile
+	ctx.Data["FileSize"] = fInfo.FileSize
+	ctx.Data["IsTextFile"] = fInfo.SniffedType.IsText()
 	ctx.Data["IsRepresentableAsText"] = isRepresentableAsText
 	ctx.Data["IsDisplayingSource"] = isDisplayingSource
 	ctx.Data["IsDisplayingRendered"] = isDisplayingRendered
 	ctx.Data["IsExecutable"] = entry.IsExecutable()
 
-	isTextSource := fInfo.isTextFile || isDisplayingSource
+	isTextSource := fInfo.IsTextFile || isDisplayingSource
 	ctx.Data["IsTextSource"] = isTextSource
 	if isTextSource {
 		ctx.Data["CanCopyContent"] = true
@@ -510,7 +457,7 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 	}
 
 	// Assume file is not editable first.
-	if fInfo.isLFSFile {
+	if fInfo.IsLFSFile {
 		ctx.Data["EditFileTooltip"] = ctx.Tr("repo.editor.cannot_edit_lfs_files")
 	} else if !isRepresentableAsText {
 		ctx.Data["EditFileTooltip"] = ctx.Tr("repo.editor.cannot_edit_non_text_files")
@@ -518,18 +465,18 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 
 	switch {
 	case isRepresentableAsText:
-		if fInfo.st.IsSvgImage() {
+		if fInfo.SniffedType.IsSvgImage() {
 			ctx.Data["IsImageFile"] = true
 			ctx.Data["CanCopyContent"] = true
 			ctx.Data["HasSourceRenderedToggle"] = true
 		}
 
-		if fInfo.fileSize >= setting.UI.MaxDisplayFileSize {
+		if fInfo.FileSize >= setting.UI.MaxDisplayFileSize {
 			ctx.Data["IsFileTooLarge"] = true
 			break
 		}
 
-		rd := charset.ToUTF8WithFallbackReader(io.MultiReader(bytes.NewReader(buf), dataRc), charset.ConvertOpts{})
+		rd := charset.ToUTF8WithFallbackReader(dataRc, charset.ConvertOpts{})
 
 		shouldRenderSource := ctx.FormString("display") == "source"
 		readmeExist := util.IsReadmeFileName(blob.Name())
@@ -541,7 +488,7 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 		detected := false
 		if markupType == "" {
 			detected = true
-			markupType = markup.DetectRendererType(blob.Name(), bytes.NewReader(buf))
+			markupType = markup.DetectRendererType(blob.Name(), dataRc)
 		}
 		if markupType != "" {
 			ctx.Data["HasSourceRenderedToggle"] = true
@@ -620,7 +567,7 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 			ctx.Data["LineEscapeStatus"] = statuses
 			ctx.Data["IsCitationFile"] = base.IsCitationFile(entry)
 		}
-		if !fInfo.isLFSFile {
+		if !fInfo.IsLFSFile {
 			if ctx.Repo.CanEnableEditor(ctx, ctx.Doer) {
 				if lfsLock != nil && lfsLock.OwnerID != ctx.Doer.ID {
 					ctx.Data["CanEditFile"] = false
@@ -636,37 +583,40 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 			}
 		}
 
-	case fInfo.st.IsPDF():
+	case fInfo.SniffedType.IsPDF():
 		ctx.Data["IsPDFFile"] = true
-	case fInfo.st.IsVideo():
+	case fInfo.SniffedType.IsVideo():
 		ctx.Data["IsVideoFile"] = true
-	case fInfo.st.IsAudio():
+	case fInfo.SniffedType.IsAudio():
 		ctx.Data["IsAudioFile"] = true
-	case fInfo.st.Is3DModel():
+	case fInfo.SniffedType.Is3DModel():
 		ctx.Data["Is3DModelFile"] = true
 		switch {
-		case fInfo.st.IsGLB():
+		case fInfo.SniffedType.IsGLB():
 			ctx.Data["IsGLBFile"] = true
-		case fInfo.st.IsSTL():
+		case fInfo.SniffedType.IsSTL():
 			ctx.Data["IsSTLFile"] = true
-		case fInfo.st.IsGLTF():
+		case fInfo.SniffedType.IsGLTF():
 			ctx.Data["IsGLTFFile"] = true
-		case fInfo.st.IsOBJ():
+		case fInfo.SniffedType.IsOBJ():
 			ctx.Data["IsOBJFile"] = true
-		case fInfo.st.Is3MF():
+		case fInfo.SniffedType.Is3MF():
 			ctx.Data["Is3MFFile"] = true
 		}
-	case fInfo.st.IsImage() && (setting.UI.SVG.Enabled || !fInfo.st.IsSvgImage()):
+	case fInfo.SniffedType.IsFont() && setting.UI.FontPreviewEnabled:
+		ctx.Data["IsFontFile"] = true
+		ctx.Data["FontPreviewPangram"] = setting.UI.FontPreviewPangram
+		ctx.Data["FontPreviewSizes"] = []int{12, 18, 24, 36}
+	case fInfo.SniffedType.IsImage() && (setting.UI.SVG.Enabled || !fInfo.SniffedType.IsSvgImage()):
 		ctx.Data["IsImageFile"] = true
 		ctx.Data["CanCopyContent"] = true
 	default:
-		if fInfo.fileSize >= setting.UI.MaxDisplayFileSize {
+		if fInfo.FileSize >= setting.UI.MaxDisplayFileSize {
 			ctx.Data["IsFileTooLarge"] = true
 			break
 		}
 
 		if markupType := markup.Type(blob.Name()); markupType != "" {
-			rd := io.MultiReader(bytes.NewReader(buf), dataRc)
 			ctx.Data["IsMarkup"] = true
 			ctx.Data["MarkupType"] = markupType
 			ctx.Data["EscapeStatus"], ctx.Data["FileContent"], err = markupRender(ctx, &markup.RenderContext{
@@ -679,7 +629,7 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 				},
 				Metas:   ctx.Repo.Repository.ComposeDocumentMetas(ctx),
 				GitRepo: ctx.Repo.GitRepo,
-			}, rd)
+			}, dataRc)
 			if err != nil {
 				ctx.ServerError("Render", err)
 				return
@@ -697,8 +647,8 @@ func renderFile(ctx *context.Context, entry *git.TreeEntry) {
 		}
 	}
 
-	if fInfo.st.IsImage() && !fInfo.st.IsSvgImage() {
-		img, _, err := image.DecodeConfig(bytes.NewReader(buf))
+	if fInfo.SniffedType.IsImage() && !fInfo.SniffedType.IsSvgImage() {
+		img, _, err := image.DecodeConfig(dataRc)
 		if err == nil {
 			// There are Image formats go can't decode
 			// Instead of throwing an error in that case, we show the size only when we can decode
@@ -997,22 +947,6 @@ func renderLanguageStats(ctx *context.Context) {
 	ctx.Data["LanguageStats"] = langs
 }
 
-func renderRepoTopics(ctx *context.Context) {
-	topics, _, err := repo_model.FindTopics(ctx, &repo_model.FindTopicOptions{
-		RepoID: ctx.Repo.Repository.ID,
-	})
-	if err != nil {
-		ctx.ServerError("models.FindTopics", err)
-		return
-	}
-
-	topicNames := make([]string, 0, len(topics))
-	for _, t := range topics {
-		topicNames = append(topicNames, t.Name)
-	}
-	ctx.Data["Topics"] = topicNames
-}
-
 func prepareOpenWithEditorApps(ctx *context.Context) {
 	var tmplApps []map[string]any
 	apps := setting.Config().Repository.OpenWithEditorApps.Value(ctx)
@@ -1078,8 +1012,23 @@ func renderHomeCode(ctx *context.Context) {
 		link := ctx.Link
 		if ctx.Req.URL.RawQuery != "" {
 			link += "?" + ctx.Req.URL.RawQuery
+			ctx.Redirect(link)
+			return
 		}
-		ctx.Redirect(link)
+
+		var tags []*git.Tag
+		var totalTags int
+		if tags, totalTags, err = ctx.Repo.GitRepo.GetTagInfos(0, 1); err != nil {
+			ctx.ServerError("GetTagInfos", err)
+			return
+		}
+		if totalTags == 0 {
+			ctx.NotFound("GetTagInfos: no tags in the repository", err)
+			return
+		}
+
+		log.Trace("Tag with latest commit: \"%s\" - redirecting", tags[0].Name)
+		ctx.Redirect(ctx.Link + "/src/tag/" + tags[0].Name)
 		return
 	}
 
@@ -1089,11 +1038,7 @@ func renderHomeCode(ctx *context.Context) {
 	}
 	ctx.Data["Title"] = title
 
-	// Get Topics of this repo
-	renderRepoTopics(ctx)
-	if ctx.Written() {
-		return
-	}
+	ctx.Data["Topics"] = ctx.Repo.Repository.Topics
 
 	// Get current entry user currently looking at.
 	entry, err := ctx.Repo.Commit.GetTreeEntryByPath(ctx.Repo.TreePath)
@@ -1349,9 +1294,13 @@ func Forks(ctx *context.Context) {
 	pager := context.NewPagination(int(total), setting.MaxForksPerPage, page, 5)
 	ctx.Data["Page"] = pager
 
+	if err := repo_model.RepositoryList(forks).LoadAttributes(ctx); err != nil {
+		ctx.ServerError("LoadAttributes", err)
+		return
+	}
 	for _, fork := range forks {
-		if err = fork.LoadOwner(ctx); err != nil {
-			ctx.ServerError("LoadOwner", err)
+		if fork.Owner == nil {
+			ctx.ServerError("LoadAttributes", user_model.ErrUserNotExist{UID: fork.OwnerID})
 			return
 		}
 	}

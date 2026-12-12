@@ -1,4 +1,4 @@
-import {isDarkTheme} from '../utils.js';
+import {isDarkTheme} from '../utils.ts';
 import {languages} from './codemirror-lang.ts';
 import type {LanguageDescription} from '@codemirror/language';
 import type {Compartment} from '@codemirror/state';
@@ -54,7 +54,7 @@ export async function createCodemirror(
   const onContentChange = editorOpts.onContentChange || ((update) => {
     if (update.docChanged) {
       textarea.value = update.state.doc.toString();
-        // Make jquery-are-you-sure happy.
+        // Make leave-confirm happy.
       textarea.dispatchEvent(new Event('change'));
     }
   });

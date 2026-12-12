@@ -85,9 +85,9 @@ func TeamsAction(ctx *context.Context) {
 			ctx.Error(http.StatusNotFound)
 			return
 		}
-		err = models.AddTeamMember(ctx, ctx.Org.Team, ctx.Doer.ID)
+		err = org_service.AddTeamMemberByCooptation(ctx, ctx.Org.Team, ctx.Doer, ctx.Doer)
 	case "leave":
-		err = models.RemoveTeamMember(ctx, ctx.Org.Team, ctx.Doer.ID)
+		err = org_service.RemoveTeamMember(ctx, ctx.Org.Team, ctx.Doer, ctx.Doer)
 		if err != nil {
 			if org_model.IsErrLastOrgOwner(err) {
 				ctx.Flash.Error(ctx.Tr("form.last_org_owner"))
@@ -114,7 +114,12 @@ func TeamsAction(ctx *context.Context) {
 			return
 		}
 
-		err = models.RemoveTeamMember(ctx, ctx.Org.Team, uid)
+		u, err := user_model.GetUserByID(ctx, uid)
+		if err != nil {
+			ctx.Error(http.StatusNotAcceptable)
+			return
+		}
+		err = org_service.RemoveTeamMember(ctx, ctx.Org.Team, u, ctx.Doer)
 		if err != nil {
 			if org_model.IsErrLastOrgOwner(err) {
 				ctx.Flash.Error(ctx.Tr("form.last_org_owner"))
@@ -268,7 +273,7 @@ func TeamsRepoAction(ctx *context.Context) {
 	case "addall":
 		err = models.AddAllRepositories(ctx, ctx.Org.Team)
 	case "removeall":
-		err = models.RemoveAllRepositories(ctx, ctx.Org.Team)
+		err = org_service.RemoveAllRepositories(ctx, ctx.Org.Team)
 	}
 
 	if err != nil {
@@ -400,10 +405,15 @@ func TeamMembers(ctx *context.Context) {
 	opts.Page = page
 	opts.PageSize = setting.UI.MembersPagingNum
 
-	if err := ctx.Org.Team.LoadPaginatedMembers(ctx, opts); err != nil {
-		ctx.ServerError("GetMembers", err)
+	memberships, err := org_model.GetTeamMemberships(ctx, &org_model.SearchMembersOptions{
+		ListOptions: opts,
+		TeamID:      ctx.Org.Team.ID,
+	})
+	if err != nil {
+		ctx.ServerError("GetTeamMemberships", err)
 		return
 	}
+	ctx.Data["Memberships"] = memberships
 	ctx.Data["Page"] = pager
 	ctx.Data["Units"] = unit_model.Units
 
@@ -592,7 +602,7 @@ func EditTeamPost(ctx *context.Context) {
 
 // DeleteTeam response for the delete team request
 func DeleteTeam(ctx *context.Context) {
-	if err := models.DeleteTeam(ctx, ctx.Org.Team); err != nil {
+	if err := org_service.DeleteTeam(ctx, ctx.Org.Team); err != nil {
 		ctx.Flash.Error("DeleteTeam: " + err.Error())
 	} else {
 		ctx.Flash.Success(ctx.Tr("org.teams.delete_team_success"))
@@ -647,29 +657,18 @@ func TeamInvitePost(ctx *context.Context) {
 		}
 		return
 	}
+	hideMembership := ctx.FormBool("hide_membership")
+
+	if err := org_service.AcceptInvite(ctx, team, invite, ctx.Doer, hideMembership); err != nil {
+		if org_model.IsErrTeamInviteNotFound(err) || org_model.IsErrTeamInviteExpired(err) {
+			ctx.NotFound("ErrTeamInviteNotFound", err)
+		} else {
+			ctx.ServerError("AcceptInvite", err)
+		}
+		return
+	}
 
 	linkedToUser, invitedUserID := invite.InvitedID.Get()
-	if linkedToUser && invitedUserID != ctx.Doer.ID {
-		ctx.NotFound("ErrTeamInviteNotFound", nil)
-		return
-	}
-
-	if err := models.AddTeamMember(ctx, team, ctx.Doer.ID); err != nil {
-		ctx.ServerError("AddTeamMember", err)
-		return
-	}
-
-	hideMembership := ctx.FormBool("hide_membership")
-	err = org_model.ChangeOrgUserStatus(ctx, org.ID, ctx.Doer.ID, !hideMembership)
-	if err != nil {
-		ctx.ServerError("ChangeOrgUserStatus", err)
-		return
-	}
-
-	if err := org_model.RemoveInviteByID(ctx, invite.ID, team.ID); err != nil {
-		log.Error("RemoveInviteByID: %v", err)
-	}
-
 	// if there is another invite in the same org for the same user, redirect them to that
 	if linkedToUser {
 		nextInvite, err := org_model.GetInviteByOrgAndUser(ctx, org.ID, invitedUserID)

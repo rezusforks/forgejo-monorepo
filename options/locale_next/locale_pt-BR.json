@@ -1,4 +1,8 @@
 {
+	"mde.buttons.switch_to_legacy.tooltip": "Em vez disso, usar o editor legado",
+	"mde.buttons.new_table.tooltip": "Adicionar tabela",
+	"mde.buttons.unindent.tooltip": "Desaninhar items em um nível",
+	"mde.buttons.indent.tooltip": "Aninhar items em um nível",
 	"sync_fork.sync.button": "Sincronizar",
 	"sync_fork.branch_behind": {
 		"one": "Esta branch está %[1]d commit atrás de %[2]s",
@@ -121,10 +125,6 @@
 	"user.visibility.limited.title": "Limitada",
 	"user.visibility.public.tooltip": "Visível para todos",
 	"user.visibility.public.title": "Pública",
-	"mde.buttons.new_table.tooltip": "Adicionar tabela",
-	"mde.buttons.unindent.tooltip": "Desaninhar items em um nível",
-	"mde.buttons.indent.tooltip": "Aninhar items em um nível",
-	"mde.buttons.switch_to_legacy.tooltip": "Em vez disso, usar o editor legado",
 	"mde.buttons.ref.tooltip": "Referenciar um issue ou um pull request",
 	"mde.buttons.mention.tooltip": "Mencionar um usuário ou equipe",
 	"mde.buttons.list.task.tooltip": "Adicionar uma lista de tarefas",
@@ -224,7 +224,6 @@
 	"admin.dashboard.cleanup_hook_task_table": "Limpar tabela hook_task",
 	"admin.dashboard.sync_external_users": "Sincronizar dados de usuário externo",
 	"admin.dashboard.reinit_missing_repos": "Reinicializar todos os repositórios Git perdidos cujos registros existem",
-	"admin.dashboard.resync_all_hooks": "Ressincronizar hooks Git de todos os repositórios (pre-receive, update, post-receive, proc-receive, …)",
 	"admin.dashboard.resync_all_sshprincipals": "Atualizar o arquivo \".ssh/authorized_principals\" com os principals SSH do Forgejo.",
 	"admin.dashboard.resync_all_sshkeys": "Atualizar o arquivo \".ssh/authorized_keys\" com as chaves SSH do Forgejo.",
 	"admin.dashboard.git_gc_repos": "Coleta de lixo em todos os repositórios",

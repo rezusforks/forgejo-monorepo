@@ -1,0 +1,57 @@
+{{$isNew:=.PageIsSettingsHooksNew}}
+{{$ownerSettingsType:=.Repository.Owner.IsOrganization}}
+{{$ownerVisibility:=.Repository.Owner.Visibility}}
+
+{{if .Repository.IsPrivate}}
+<div class="ui warning message flash-message flash-warning">
+<span>{{ctx.Locale.Tr "webhooks.git_pages.private_repository"}}</span>
+<a href="{{if $isNew}}../{{end}}../#:~:text={{ctx.Locale.Tr "repo.visibility"}}">{{ctx.Locale.Tr "webhooks.git_pages.private_settings_link" (ctx.Locale.Tr "repository")}}</a>
+</div>
+{{else if not (eq $ownerVisibility 0)}}
+<div class="ui warning message flash-message flash-warning">
+{{if eq $ownerVisibility 1}}{{$ownerVisibility = ctx.Locale.Tr "org.settings.visibility.limited_shortname"}}{{else}}{{$ownerVisibility = ctx.Locale.Tr "org.settings.visibility.private_shortname"}}{{end}}
+<span>{{ctx.Locale.Tr "webhooks.git_pages.private_repository"}} {{ctx.Locale.Tr "webhooks.git_pages.private_owner" $ownerVisibility}}</span>
+{{if or .IsAdmin (or (eq .SignedUserID .Repository.Owner.ID) (and .Repository.Owner.IsOrganization .IsRepositoryOwner))}}
+{{if $ownerSettingsType}}{{$ownerSettingsType = ctx.Locale.Tr "concept_user_organization"}}{{else}}{{$ownerSettingsType = ctx.Locale.Tr "your_profile"}}{{end}}
+<a href="{{if .Repository.Owner.IsOrganization}}/org/{{.Repository.Owner.Name}}/settings#:~:text={{ctx.Locale.Tr "org.settings.visibility"}}{{else if eq .SignedUserID .Repository.Owner.ID}}/user/settings#:~:text={{ctx.Locale.Tr "user.visibility.label"}}{{else if .IsAdmin}}/admin/users/{{.Repository.Owner.ID}}/edit#:~:text={{ctx.Locale.Tr "user.visibility.label"}}{{end}}">{{ctx.Locale.Tr "webhooks.git_pages.private_settings_link" $ownerSettingsType}}</a>
+{{else}}{{ctx.Locale.Tr "webhooks.git_pages.private_unprivileged"}}{{end}}
+</div>
+{{end}}
+
+<p>{{ctx.Locale.Tr "webhooks.git_pages.description" ("<a target=\"_blank\" rel=\"noopener\" href=\"https://git-pages.org\">git-pages</a>"|TrustHTML) (AppDocsURL "user/repository/git-pages-webhook/")}}</p>
+<form class="ui form" action="{{.BaseLink}}/{{if $isNew}}git_pages/new{{else}}{{.Webhook.ID}}{{end}}" method="post">
+	{{template "base/disable_form_autofill"}}
+	<div class="required field {{if .Err_SiteURL}}error{{end}}">
+		<label for="site_url">{{ctx.Locale.Tr "webhooks.git_pages.site_url.label"}}</label>
+		<input id="site_url" name="site_url" type="url" value="{{if .Webhook.URL}}{{.Webhook.URL}}{{else if .WebhookHandler.SettingGitPagesWebhook.WildcardDomain}}https://{{.Owner.LowerName}}.{{.WebhookHandler.SettingGitPagesWebhook.WildcardDomain}}/{{if ne .Repository.Name .WebhookHandler.SettingGitPagesWebhook.WildcardIndexRepo}}{{.Repository.Name}}/{{end}}{{end}}" placeholder="https://example.org/" required {{if and $isNew (not .Err_Server)}}autofocus onfocus="this.select()"{{end}}>
+		<span class="help">{{ctx.Locale.Tr "webhooks.git_pages.site_url.helper"}}</span>
+	</div>
+	<div class="field {{if .Err_Server}}error{{end}}">
+		<label for="server">{{ctx.Locale.Tr "webhooks.git_pages.server.label"}}</label>
+		<input id="server" name="server" inputmode="url" pattern="(?!.{254,})(?:(?!-)(?:xn--[A-Za-z0-9_\-]{1,59}|(?!xn--)[A-Za-z0-9_\-]{1,63})(?&lt;!-)\.)*(?:xn--[A-Za-z0-9_\-]{1,59}|[A-Za-z]{2,63})(?::[0-9]{1,5})?" title="{{ctx.Locale.Tr "webhooks.git_pages.server.validation"}}" value="{{if .HookMetadata.Server}}{{.HookMetadata.Server}}{{else}}{{.WebhookHandler.SettingGitPagesWebhook.DefaultServer}}{{end}}" {{if .Err_Server}}autofocus{{end}}>
+		<span class="help">{{ctx.Locale.Tr "webhooks.git_pages.server.helper"}}</span>
+	</div>
+	<div class="field {{if .Err_Password}}error{{end}}">
+		<label for="password">{{ctx.Locale.Tr "webhooks.git_pages.password.label"}}</label>
+		<input id="password" name="password" type="password" value="{{.Webhook.HeaderAuthorizationTrimPrefix "Pages "}}" autocomplete="off">
+		<span class="help">{{ctx.Locale.Tr "webhooks.git_pages.password.helper"}}</span>
+	</div>
+
+	<div class="divider"></div>
+
+	<fieldset>
+		<label>
+			<input name="active" type="checkbox" {{if or $isNew .Webhook.IsActive}}checked{{end}}>
+			{{ctx.Locale.Tr "repo.settings.active"}}
+			<span class="help">{{ctx.Locale.Tr "webhooks.git_pages.active.helper" ("<code>pages</code>"|TrustHTML)}}</span>
+		</label>
+		{{if $isNew}}
+			<button class="ui primary button">{{ctx.Locale.Tr "repo.settings.add_webhook"}}</button>
+		{{else}}
+			<button class="ui primary button">{{ctx.Locale.Tr "repo.settings.update_webhook"}}</button>
+			<a class="ui red delete-button button" data-url="{{.BaseLink}}/delete" data-id="{{.Webhook.ID}}" data-modal-id="delete-webhook">{{ctx.Locale.Tr "repo.settings.delete_webhook"}}</a>
+		{{end}}
+	</fieldset>
+
+	{{template "repo/settings/webhook/delete_modal" .}}
+</form>

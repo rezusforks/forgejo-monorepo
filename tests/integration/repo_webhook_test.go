@@ -4,15 +4,21 @@
 package integration
 
 import (
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"testing"
 
+	user_model "forgejo.org/models/user"
+	"forgejo.org/modules/structs"
+	"forgejo.org/modules/translation"
+	webhook_module "forgejo.org/modules/webhook"
 	app_context "forgejo.org/services/context"
 	"forgejo.org/services/webhook"
 	"forgejo.org/tests"
+	"forgejo.org/tests/forgery"
 
 	"github.com/PuerkitoBio/goquery"
 	"github.com/stretchr/testify/assert"
@@ -22,7 +28,10 @@ func TestNewWebHookLink(t *testing.T) {
 	defer tests.PrepareTestEnv(t)()
 	session := loginUser(t, "user2")
 
-	webhooksLen := len(webhook.List())
+	webhooksLenSystem := len(webhook.List(webhook_module.ScopeSystem))
+	webhooksLenUser := len(webhook.List(webhook_module.ScopeUser))
+	webhooksLenRepo := len(webhook.List(webhook_module.ScopeRepo))
+
 	baseurl := "/user2/repo1/settings/hooks"
 	tests := []string{
 		// webhook list page
@@ -37,7 +46,7 @@ func TestNewWebHookLink(t *testing.T) {
 		resp := session.MakeRequest(t, NewRequest(t, "GET", url), http.StatusOK)
 		htmlDoc := NewHTMLParser(t, resp.Body)
 		assert.Equal(t,
-			webhooksLen,
+			webhooksLenRepo,
 			htmlDoc.Find(`a[href^="`+baseurl+`/"][href$="/new"]`).Length(),
 			"not all webhooks are listed in the 'new' dropdown")
 	}
@@ -46,14 +55,14 @@ func TestNewWebHookLink(t *testing.T) {
 	resp := session.MakeRequest(t, NewRequestWithValues(t, "POST", baseurl+"/gitea/new", map[string]string{}), http.StatusUnprocessableEntity)
 	htmlDoc := NewHTMLParser(t, resp.Body)
 	assert.Equal(t,
-		webhooksLen,
+		webhooksLenRepo,
 		htmlDoc.Find(`a[href^="`+baseurl+`/"][href$="/new"]`).Length(),
 		"not all webhooks are listed in the 'new' dropdown on failure")
 
 	resp = session.MakeRequest(t, NewRequestWithValues(t, "POST", baseurl+"/1", map[string]string{}), http.StatusUnprocessableEntity)
 	htmlDoc = NewHTMLParser(t, resp.Body)
 	assert.Equal(t,
-		webhooksLen,
+		webhooksLenRepo,
 		htmlDoc.Find(`a[href^="`+baseurl+`/"][href$="/new"]`).Length(),
 		"not all webhooks are listed in the 'new' dropdown on failure")
 
@@ -63,7 +72,7 @@ func TestNewWebHookLink(t *testing.T) {
 		resp := adminSession.MakeRequest(t, NewRequest(t, "GET", baseurl), http.StatusOK)
 		htmlDoc := NewHTMLParser(t, resp.Body)
 		assert.Equal(t,
-			webhooksLen,
+			webhooksLenUser,
 			htmlDoc.Find(`a[href^="`+baseurl+`/"][href$="/new"]`).Length(),
 			"not all webhooks are listed in the 'new' dropdown")
 	})
@@ -72,11 +81,11 @@ func TestNewWebHookLink(t *testing.T) {
 		resp := adminSession.MakeRequest(t, NewRequest(t, "GET", baseurl), http.StatusOK)
 		htmlDoc := NewHTMLParser(t, resp.Body)
 		assert.Equal(t,
-			webhooksLen,
+			webhooksLenSystem,
 			htmlDoc.Find(`a[href^="/admin/default-hooks/"][href$="/new"]`).Length(),
 			"not all webhooks are listed in the 'new' dropdown for default-hooks")
 		assert.Equal(t,
-			webhooksLen,
+			webhooksLenSystem,
 			htmlDoc.Find(`a[href^="/admin/system-hooks/"][href$="/new"]`).Length(),
 			"not all webhooks are listed in the 'new' dropdown for system-hooks")
 	})
@@ -290,6 +299,69 @@ func TestWebhookForms(t *testing.T) {
 
 		"branch_filter": "srht/*",
 	}))
+
+	t.Run("git_pages/required", func(t *testing.T) {
+		testWebhookFormsShared(t, "/user2/repo1/settings/hooks", "git_pages", session, map[string]string{
+			"site_url": "https://username.example.org/",
+		})
+	})
+	t.Run("git_pages/optional", func(t *testing.T) {
+		testWebhookFormsShared(t, "/user2/repo1/settings/hooks", "git_pages", session, map[string]string{
+			"site_url": "https://username.example.org/",
+			"server":   "example.org",
+			"password": "123456",
+		}, map[string]string{
+			"site_url": "",
+		}, map[string]string{
+			"site_url": "INVALID",
+		})
+	})
+	t.Run("git_pages/public-repo", func(t *testing.T) {
+		resp := session.MakeRequest(t, NewRequest(t, "GET", "/user2/repo1/settings/hooks/git_pages/new"), http.StatusOK)
+		htmlForm := NewHTMLParser(t, resp.Body)
+		htmlForm.AssertElement(t, ".repo-setting-content div.ui.warning.message", false)
+	})
+
+	// git-pages visibility tests require user and locale
+	owner := forgery.CreateUser(t, nil)
+	ownSession := loginUser(t, owner.Name)
+	locale := translation.NewLocale("en-US")
+	t.Run("git_pages/private-repo", func(t *testing.T) {
+		privRepo := forgery.CreateRepository(t, owner, &forgery.CreateRepositoryOptions{
+			IsPrivate: true,
+		})
+		resp := ownSession.MakeRequest(t, NewRequest(t, "GET", privRepo.Link()+"/settings/hooks/git_pages/new"), http.StatusOK)
+		htmlForm := NewHTMLParser(t, resp.Body)
+		htmlForm.AssertElement(t, ".repo-setting-content div.ui.warning.message", true)
+		htmlForm.AssertSelection(t, htmlForm.FindByText(".repo-setting-content div.ui.warning.message span", locale.TrString("webhooks.git_pages.private_repository")), true)
+		htmlForm.AssertSelection(t, htmlForm.FindByText(fmt.Sprintf(".repo-setting-content div.ui.warning.message a[href='../../#:~:text=%s']", locale.TrString("repo.visibility")), locale.TrString("webhooks.git_pages.private_settings_link", locale.TrString("repository"))), true)
+	})
+	t.Run("git_pages/limited-owner", func(t *testing.T) {
+		ltdOrg := forgery.CreateOrganisation(t, owner, &forgery.CreateOrganisationOptions{
+			Visibility: structs.VisibleTypeLimited,
+		})
+		ltdRepo := forgery.CreateRepository(t, (*user_model.User)(ltdOrg), &forgery.CreateRepositoryOptions{
+			IsPrivate: false,
+		})
+		resp := ownSession.MakeRequest(t, NewRequest(t, "GET", ltdRepo.Link()+"/settings/hooks/git_pages/new"), http.StatusOK)
+		htmlForm := NewHTMLParser(t, resp.Body)
+		htmlForm.AssertElement(t, ".repo-setting-content div.ui.warning.message", true)
+		htmlForm.AssertSelection(t, htmlForm.FindByText(".repo-setting-content div.ui.warning.message span", fmt.Sprintf("%s %s", locale.TrString("webhooks.git_pages.private_repository"), locale.TrString("webhooks.git_pages.private_owner", locale.TrString("org.settings.visibility.limited_shortname")))), true)
+		htmlForm.AssertSelection(t, htmlForm.FindByText(fmt.Sprintf(".repo-setting-content div.ui.warning.message a[href='/org/%s/settings#:~:text=%s']", ltdOrg.Name, locale.TrString("org.settings.visibility")), locale.TrString("webhooks.git_pages.private_settings_link", locale.TrString("concept_user_organization"))), true)
+	})
+	t.Run("git_pages/private-owner", func(t *testing.T) {
+		privOrg := forgery.CreateOrganisation(t, owner, &forgery.CreateOrganisationOptions{
+			Visibility: structs.VisibleTypePrivate,
+		})
+		privOwnRepo := forgery.CreateRepository(t, (*user_model.User)(privOrg), &forgery.CreateRepositoryOptions{
+			IsPrivate: false,
+		})
+		resp := ownSession.MakeRequest(t, NewRequest(t, "GET", privOwnRepo.Link()+"/settings/hooks/git_pages/new"), http.StatusOK)
+		htmlForm := NewHTMLParser(t, resp.Body)
+		htmlForm.AssertElement(t, ".repo-setting-content div.ui.warning.message", true)
+		htmlForm.AssertSelection(t, htmlForm.FindByText(".repo-setting-content div.ui.warning.message span", fmt.Sprintf("%s %s", locale.TrString("webhooks.git_pages.private_repository"), locale.TrString("webhooks.git_pages.private_owner", locale.TrString("org.settings.visibility.private_shortname")))), true)
+		htmlForm.AssertSelection(t, htmlForm.FindByText(fmt.Sprintf(".repo-setting-content div.ui.warning.message a[href='/org/%s/settings#:~:text=%s']", privOrg.Name, locale.TrString("org.settings.visibility")), locale.TrString("webhooks.git_pages.private_settings_link", locale.TrString("concept_user_organization"))), true)
+	})
 }
 
 func assertInput(t testing.TB, form *goquery.Selection, name string) string {
@@ -335,12 +407,13 @@ func testWebhookFormsShared(t *testing.T, endpoint, name string, session *TestSe
 	resp := session.MakeRequest(t, NewRequest(t, "GET", endpoint+"/"+name+"/new"), http.StatusOK)
 	htmlForm := NewHTMLParser(t, resp.Body).Find(`form[action^="` + endpoint + `/"]`)
 
-	testWebhookFormsSharedChooseEvents(t, htmlForm)
+	payload := map[string]string{}
+	if name != "git_pages" {
+		testWebhookFormsSharedChooseEvents(t, htmlForm)
+		payload["events"] = "send_everything"
+	}
 
 	// fill the form
-	payload := map[string]string{
-		"events": "send_everything",
-	}
 	for k, v := range validFields {
 		assertInput(t, htmlForm, k)
 		payload[k] = v
@@ -421,6 +494,7 @@ func testWebhookFormsShared(t *testing.T, endpoint, name string, session *TestSe
 				resp := session.MakeRequest(t, NewRequestWithValues(t, "POST", endpoint+"/"+name+"/new", payload), http.StatusUnprocessableEntity)
 				// check that the invalid form is pre-filled
 				htmlForm = NewHTMLParser(t, resp.Body).Find(`form[action^="` + endpoint + `/"]`)
+				assert.Equal(t, endpoint+"/"+name+"/new", htmlForm.AttrOr("action", "<missing>"))
 				for k, v := range payload {
 					if k == "events" || v == "" {
 						// the 'events' is a radio input, which is buggy below

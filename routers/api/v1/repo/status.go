@@ -68,8 +68,7 @@ func NewCommitStatus(ctx *context.APIContext) {
 	}
 	if err := commitstatus_service.CreateCommitStatus(ctx, ctx.Repo().Repository, ctx.Doer(), sha, status); err != nil {
 		// TODO: replace with git.IsErrNotExist(err) once #12583 is resolved
-		var errNotExist git.ErrNotExist
-		if errors.As(err, &errNotExist) {
+		if _, ok := errors.AsType[git.ErrNotExist](err); ok {
 			ctx.NotFound("sha", sha)
 		} else {
 			ctx.Error(http.StatusInternalServerError, "CreateCommitStatus", err)
@@ -285,14 +284,18 @@ func GetCombinedCommitStatusByRef(ctx *context.APIContext) {
 
 	repo := ctx.Repo().Repository
 
-	statuses, count, err := git_model.GetLatestCommitStatus(ctx, repo.ID, sha, utils.GetListOptions(ctx))
+	statuses, count, err := git_model.GetLatestCommitStatus(ctx, repo.ID, sha, db.ListOptionsAll)
 	if err != nil {
 		ctx.Error(http.StatusInternalServerError, "GetLatestCommitStatus", fmt.Errorf("GetLatestCommitStatus[%s, %s]: %w", repo.FullName(), sha, err))
 		return
 	}
 
-	if len(statuses) == 0 {
-		ctx.JSON(http.StatusOK, &api.CombinedStatus{})
+	if count == 0 {
+		ctx.SetTotalCountHeader(0)
+		ctx.JSON(http.StatusOK, &api.CombinedStatus{
+			State:    api.CommitStatusPending,
+			Statuses: []*api.CommitStatus{},
+		})
 		return
 	}
 
@@ -301,6 +304,14 @@ func GetCombinedCommitStatusByRef(ctx *context.APIContext) {
 		ctx.Error(http.StatusInternalServerError, "GetCombinedCommitStatus", err)
 		return
 	}
+
+	// reduce statuses for paging
+	length := len(combiStatus.Statuses)
+	listOpts := utils.GetListOptions(ctx)
+	skip, take := listOpts.GetSkipTake()
+	start := min(skip, length)
+	end := min(start+take, length)
+	combiStatus.Statuses = combiStatus.Statuses[start:end]
 
 	ctx.SetTotalCountHeader(count)
 	ctx.JSON(http.StatusOK, combiStatus)

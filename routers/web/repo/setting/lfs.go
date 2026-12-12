@@ -5,6 +5,7 @@ package setting
 
 import (
 	"bytes"
+	"encoding/base64"
 	"fmt"
 	gotemplate "html/template"
 	"io"
@@ -85,7 +86,7 @@ func LFSLocks(ctx *context.Context) {
 	pager := context.NewPagination(int(total), setting.UI.ExplorePagingNum, page, 5)
 	ctx.Data["Title"] = ctx.Tr("repo.settings.lfs_locks")
 	ctx.Data["PageIsSettingsLFS"] = true
-	lfsLocks, err := git_model.GetLFSLockByRepoID(ctx, ctx.Repo.Repository.ID, pager.Paginater.Current(), setting.UI.ExplorePagingNum)
+	lfsLocks, err := git_model.GetLFSLockListByRepoID(ctx, ctx.Repo.Repository.ID, pager.Paginater.Current(), setting.UI.ExplorePagingNum)
 	if err != nil {
 		ctx.ServerError("LFSLocks", err)
 		return
@@ -249,8 +250,8 @@ func LFSFileGet(ctx *context.Context) {
 	oid := ctx.Params("oid")
 
 	p := lfs.Pointer{Oid: oid}
-	if !p.IsValid() {
-		ctx.NotFound("LFSFileGet", nil)
+	if !p.IsOIDValid() {
+		ctx.NotFound("LFSFileGet", lfs.ErrInvalidOIDFormat)
 		return
 	}
 
@@ -258,8 +259,8 @@ func LFSFileGet(ctx *context.Context) {
 	ctx.Data["PageIsSettingsLFS"] = true
 	meta, err := git_model.GetLFSMetaObjectByOid(ctx, ctx.Repo.Repository.ID, oid)
 	if err != nil {
-		if err == git_model.ErrLFSObjectNotExist {
-			ctx.NotFound("LFSFileGet", nil)
+		if err == git_model.ErrLFSObjectNotExist || err == lfs.ErrInvalidOIDFormat {
+			ctx.NotFound("LFSFileGet", err)
 			return
 		}
 		ctx.ServerError("LFSFileGet", err)
@@ -286,7 +287,14 @@ func LFSFileGet(ctx *context.Context) {
 
 	fileSize := meta.Size
 	ctx.Data["FileSize"] = meta.Size
-	ctx.Data["RawFileLink"] = fmt.Sprintf("%s%s/%s.git/info/lfs/objects/%s/%s", setting.AppURL, url.PathEscape(ctx.Repo.Repository.OwnerName), url.PathEscape(ctx.Repo.Repository.Name), url.PathEscape(meta.Oid), "direct")
+	ctx.Data["TargetFileLink"] = fmt.Sprintf(
+		"%s%s/%s.git/info/lfs/objects/%s/%s",
+		setting.AppURL,
+		url.PathEscape(ctx.Repo.Repository.OwnerName),
+		url.PathEscape(ctx.Repo.Repository.Name),
+		url.PathEscape(meta.Oid),
+		base64.RawURLEncoding.EncodeToString([]byte("direct")),
+	)
 	switch {
 	case isRepresentableAsText:
 		if st.IsSvgImage() {
@@ -357,26 +365,40 @@ func LFSDelete(ctx *context.Context) {
 		ctx.NotFound("LFSDelete", nil)
 		return
 	}
-	oid := ctx.Params("oid")
-	p := lfs.Pointer{Oid: oid}
-	if !p.IsValid() {
-		ctx.NotFound("LFSDelete", nil)
-		return
+
+	oids := ctx.FormStrings("oid")
+
+	// For backwards compatibility, also support receiving one oid via path (/delete/oid-here)
+	pathOid := ctx.Params("oid")
+	if pathOid != "" {
+		oids = append(oids, pathOid)
 	}
 
-	count, err := git_model.RemoveLFSMetaObjectByOid(ctx, ctx.Repo.Repository.ID, oid)
-	if err != nil {
-		ctx.ServerError("LFSDelete", err)
-		return
+	for _, oid := range oids {
+		// First, validate that all oids are found before starting the removal
+
+		p := lfs.Pointer{Oid: oid}
+		if !p.IsOIDValid() {
+			ctx.NotFound("LFSDelete", lfs.ErrInvalidOIDFormat)
+			return
+		}
 	}
-	// FIXME: Warning: the LFS store is not locked - and can't be locked - there could be a race condition here
-	// Please note a similar condition happens in models/repo.go DeleteRepository
-	if count == 0 {
-		oidPath := path.Join(oid[0:2], oid[2:4], oid[4:])
-		err = storage.LFS.Delete(oidPath)
+
+	for _, oid := range oids {
+		count, err := git_model.RemoveLFSMetaObjectByOid(ctx, ctx.Repo.Repository.ID, oid)
 		if err != nil {
 			ctx.ServerError("LFSDelete", err)
 			return
+		}
+		// FIXME: Warning: the LFS store is not locked - and can't be locked - there could be a race condition here
+		// Please note a similar condition happens in models/repo.go DeleteRepository
+		if count == 0 {
+			oidPath := path.Join(oid[0:2], oid[2:4], oid[4:])
+			err = storage.LFS.Delete(oidPath)
+			if err != nil {
+				ctx.ServerError("LFSDelete", err)
+				return
+			}
 		}
 	}
 	ctx.Redirect(ctx.Repo.RepoLink + "/settings/lfs")
@@ -388,27 +410,26 @@ func LFSFileFind(ctx *context.Context) {
 		ctx.NotFound("LFSFileFind", nil)
 		return
 	}
-	oid := ctx.FormString("oid")
 	size := ctx.FormInt64("size")
-	if len(oid) == 0 || size == 0 {
-		ctx.NotFound("LFSFileFind", nil)
+	pointer := lfs.Pointer{Oid: ctx.FormString("oid"), Size: size}
+	if err := pointer.Validate(); err != nil {
+		ctx.NotFound("LFSFileFind", err)
 		return
 	}
 	sha := ctx.FormString("sha")
-	ctx.Data["Title"] = oid
+	ctx.Data["Title"] = pointer.Oid
 	ctx.Data["PageIsSettingsLFS"] = true
 	objectFormat := ctx.Repo.GetObjectFormat()
 	var objectID git.ObjectID
 	if len(sha) == 0 {
-		pointer := lfs.Pointer{Oid: oid, Size: size}
 		objectID = git.ComputeBlobHash(objectFormat, []byte(pointer.StringContent()))
 		sha = objectID.String()
 	} else {
 		objectID = git.MustIDFromString(sha)
 	}
 	ctx.Data["LFSFilesLink"] = ctx.Repo.RepoLink + "/settings/lfs"
-	ctx.Data["Oid"] = oid
-	ctx.Data["Size"] = size
+	ctx.Data["Oid"] = pointer.Oid
+	ctx.Data["Size"] = pointer.Size
 	ctx.Data["SHA"] = sha
 
 	results, err := pipeline.FindLFSFile(ctx.Repo.GitRepo, objectID)
@@ -470,7 +491,7 @@ func LFSPointerFiles(ctx *context.Context) {
 			}
 
 			if _, err := git_model.GetLFSMetaObjectByOid(ctx, repo.ID, pointerBlob.Oid); err != nil {
-				if err != git_model.ErrLFSObjectNotExist {
+				if !(err == git_model.ErrLFSObjectNotExist || err == lfs.ErrInvalidOIDFormat) {
 					return err
 				}
 			} else {

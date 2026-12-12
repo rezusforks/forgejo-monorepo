@@ -31,6 +31,7 @@ import (
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/storage"
+	api "forgejo.org/modules/structs"
 	"forgejo.org/services/context"
 )
 
@@ -193,10 +194,10 @@ func BatchHandler(ctx *context.Context) {
 	var responseObjects []*lfs_module.ObjectResponse
 
 	for _, p := range br.Objects {
-		if !p.IsValid() {
+		if err := p.Validate(); err != nil {
 			responseObjects = append(responseObjects, buildObjectResponse(rc, p, false, false, &lfs_module.ObjectError{
 				Code:    http.StatusUnprocessableEntity,
-				Message: "Oid or size are invalid",
+				Message: fmt.Sprintf("Oid or size are invalid (oid: %s, size: %d)", p.Oid, p.Size),
 			}))
 			continue
 		}
@@ -209,7 +210,7 @@ func BatchHandler(ctx *context.Context) {
 		}
 
 		meta, err := git_model.GetLFSMetaObjectByOid(ctx, repository.ID, p.Oid)
-		if err != nil && err != git_model.ErrLFSObjectNotExist {
+		if err != nil && !(err == git_model.ErrLFSObjectNotExist || err == lfs_module.ErrInvalidOIDFormat) {
 			log.Error("Unable to get LFS MetaObject [%s] for %s/%s. Error: %v", p.Oid, rc.User, rc.Repo, err)
 			writeStatus(ctx, http.StatusInternalServerError)
 			return
@@ -287,9 +288,9 @@ func UploadHandler(ctx *context.Context) {
 		writeStatusMessage(ctx, http.StatusUnprocessableEntity, err.Error())
 	}
 
-	if !p.IsValid() {
+	if err = p.Validate(); err != nil {
 		log.Trace("Attempt to access invalid LFS OID[%s] in %s/%s", p.Oid, rc.User, rc.Repo)
-		writeStatus(ctx, http.StatusUnprocessableEntity)
+		writeStatusMessage(ctx, http.StatusUnprocessableEntity, "Oid or size are invalid")
 		return
 	}
 
@@ -379,12 +380,17 @@ func VerifyHandler(ctx *context.Context) {
 
 	rc := getRequestContext(ctx)
 
+	// Only catches invalid OIDs, but the size case is covered later.
 	meta := getAuthenticatedMeta(ctx, rc, p, true)
 	if meta == nil {
 		return
 	}
 
 	contentStore := lfs_module.NewContentStore()
+	// Implicitly catches pointers with invalid sizes (i.e. negative size, as the
+	// size of a file in the content store should never be equal to zero). Unlike
+	// in other functions, we don't care about reporting back whether the error
+	// was caused by a malformed oid or a wrong size; it's only "not found".
 	ok, err := contentStore.Verify(meta.Pointer)
 
 	status := http.StatusOK
@@ -413,9 +419,10 @@ func getRequestContext(ctx *context.Context) *requestContext {
 }
 
 func getAuthenticatedMeta(ctx *context.Context, rc *requestContext, p lfs_module.Pointer, requireWrite bool) *git_model.LFSMetaObject {
-	if !p.IsValid() {
+	// NOTE: p.Size is not necessarily valid, as the passed pointer object can simply contain the OID.
+	if !p.IsOIDValid() {
 		log.Info("Attempt to access invalid LFS OID[%s] in %s/%s", p.Oid, rc.User, rc.Repo)
-		writeStatusMessage(ctx, http.StatusUnprocessableEntity, "Oid or size are invalid")
+		writeStatusMessage(ctx, http.StatusUnprocessableEntity, lfs_module.ErrInvalidOIDFormat.Error())
 		return nil
 	}
 
@@ -426,7 +433,7 @@ func getAuthenticatedMeta(ctx *context.Context, rc *requestContext, p lfs_module
 
 	meta, err := git_model.GetLFSMetaObjectByOid(ctx, repository.ID, p.Oid)
 	if err != nil {
-		log.Error("Unable to get LFS OID[%s] Error: %v", p.Oid, err)
+		log.Error("Unable to get LFS OID[%s] in %s/%s. Error: %v", p.Oid, rc.User, rc.Repo, err)
 		writeStatus(ctx, http.StatusNotFound)
 		return nil
 	}
@@ -437,13 +444,13 @@ func getAuthenticatedMeta(ctx *context.Context, rc *requestContext, p lfs_module
 func getAuthenticatedRepository(ctx *context.Context, rc *requestContext, requireWrite bool) *repo_model.Repository {
 	repository, err := repo_model.GetRepositoryByOwnerAndName(ctx, rc.User, rc.Repo)
 	if err != nil {
-		log.Error("Unable to get repository: %s/%s Error: %v", rc.User, rc.Repo, err)
+		log.Error("Unable to get repository: %s/%s. Error: %v", rc.User, rc.Repo, err)
 		writeStatus(ctx, http.StatusNotFound)
 		return nil
 	}
 
 	if !authenticate(ctx, repository, false, requireWrite) {
-		requireAuth(ctx)
+		writeStatus(ctx, http.StatusUnauthorized)
 		return nil
 	}
 
@@ -505,23 +512,48 @@ func buildObjectResponse(rc *requestContext, pointer lfs_module.Pointer, downloa
 	return rep
 }
 
-func writeStatus(ctx *context.Context, status int) {
-	writeStatusMessage(ctx, status, http.StatusText(status))
+func writeStatusMessageUsingJSON[
+	JSON *api.LFSLockList |
+		*api.LFSLockError |
+		*api.LFSLockResponse |
+		*api.LFSLockListVerify |
+		*lfs_module.ErrorResponse](ctx *context.Context, statusCode int, input JSON) {
+	// See: https://github.com/git-lfs/git-lfs/blob/0043a645047926f4bd7f7091299095528253d575/docs/api/batch.md?plain=1#L256-L259
+	if statusCode == http.StatusUnauthorized {
+		ctx.Resp.Header().Set("LFS-Authenticate", "Basic realm=forgejo-lfs")
+	}
+
+	if statusCode != http.StatusOK {
+		const documentationURL = "https://codeberg.org/forgejo/forgejo/issues"
+		if errorResponse, ok := any(input).(*lfs_module.ErrorResponse); ok {
+			errorResponse.DocumentationURL = documentationURL
+		} else if lockError, ok := any(input).(*api.LFSLockError); ok {
+			lockError.DocumentationURL = documentationURL
+		}
+	}
+
+	ctx.JSONWithContentType(statusCode, lfs_module.MediaType, input)
 }
 
-func writeStatusMessage(ctx *context.Context, status int, message string) {
-	ctx.Resp.Header().Set("Content-Type", lfs_module.MediaType)
-	ctx.Resp.WriteHeader(status)
-
-	er := lfs_module.ErrorResponse{
-		Message:          message,
-		DocumentationURL: "https://codeberg.org/forgejo/forgejo/issues",
+// Creates an [lfs_module.ErrorResponse] from the status and the message.
+// The resulting message always starts with http.StatusText(status); if the
+// message is an empty string, then the final JSON should only contain the
+// http.StatusText(status) (e.g. "Unauthorized"). Otherwise, the string's
+// structure should look something like "Unauthorized: Contents of message var".
+func writeStatusMessage(ctx *context.Context, statusCode int, message string) {
+	var messageForErrorResponse string
+	if len(message) == 0 {
+		messageForErrorResponse = http.StatusText(statusCode)
+	} else {
+		messageForErrorResponse = fmt.Sprintf("%s: %s", http.StatusText(statusCode), message)
 	}
+	inputJSON := lfs_module.ErrorResponse{Message: messageForErrorResponse}
 
-	enc := json.NewEncoder(ctx.Resp)
-	if err := enc.Encode(er); err != nil {
-		log.Error("Failed to encode error response as json. Error: %v", err)
-	}
+	writeStatusMessageUsingJSON(ctx, statusCode, &inputJSON)
+}
+
+func writeStatus(ctx *context.Context, statusCode int) {
+	writeStatusMessage(ctx, statusCode, "")
 }
 
 // authenticate uses the authorization string to determine whether
@@ -563,9 +595,4 @@ func authenticate(ctx *context.Context, repository *repo_model.Repository, requi
 	}
 
 	return false
-}
-
-func requireAuth(ctx *context.Context) {
-	ctx.Resp.Header().Set("WWW-Authenticate", "Basic realm=gitea-lfs")
-	writeStatus(ctx, http.StatusUnauthorized)
 }

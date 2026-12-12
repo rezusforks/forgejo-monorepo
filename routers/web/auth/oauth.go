@@ -1217,7 +1217,7 @@ func syncGroupsToTeams(ctx *context.Context, authSource *auth.Source, gothUser *
 		groups := getClaimedGroups(source, gothUser)
 
 		if err := source_service.SyncGroupsToTeams(ctx,
-			u, groups, groupTeamMapping, source.GroupTeamMapRemoval,
+			u, authSource.ID, groups, groupTeamMapping, source.GroupTeamMapRemoval,
 			dynGroupMaps, source.DynGroupMapsRemoval,
 		); err != nil {
 			return err
@@ -1402,7 +1402,8 @@ func handleOAuth2SignIn(ctx *context.Context, source *auth.Source, u *user_model
 		if err := updateSession(ctx,
 			[]string{"oauth_signin_silent"},
 			map[string]any{
-				"uid": u.ID,
+				"uid":               u.ID,
+				"sessionGeneration": u.SessionGeneration,
 			}); err != nil {
 			ctx.ServerError("updateSession", err)
 			return
@@ -1420,7 +1421,7 @@ func handleOAuth2SignIn(ctx *context.Context, source *auth.Source, u *user_model
 		if oauth2Source.GroupTeamMap != "" || oauth2Source.GroupTeamMapRemoval ||
 			oauth2Source.DynGroupMaps != "" || oauth2Source.DynGroupMapsRemoval {
 			if err := source_service.SyncGroupsToTeams(ctx,
-				u, groups, groupTeamMapping, oauth2Source.GroupTeamMapRemoval,
+				u, source.ID, groups, groupTeamMapping, oauth2Source.GroupTeamMapRemoval,
 				dynGroupMaps, oauth2Source.DynGroupMapsRemoval,
 			); err != nil {
 				ctx.ServerError("SyncGroupsToTeams", err)
@@ -1469,7 +1470,7 @@ func handleOAuth2SignIn(ctx *context.Context, source *auth.Source, u *user_model
 	if oauth2Source.GroupTeamMap != "" || oauth2Source.GroupTeamMapRemoval ||
 		oauth2Source.DynGroupMaps != "" || oauth2Source.DynGroupMapsRemoval {
 		if err := source_service.SyncGroupsToTeams(ctx,
-			u, groups, groupTeamMapping, oauth2Source.GroupTeamMapRemoval,
+			u, source.ID, groups, groupTeamMapping, oauth2Source.GroupTeamMapRemoval,
 			dynGroupMaps, oauth2Source.DynGroupMapsRemoval,
 		); err != nil {
 			ctx.ServerError("SyncGroupsToTeams", err)

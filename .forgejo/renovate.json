@@ -9,12 +9,14 @@
   "baseBranchPatterns": [
     "$default",
     "/^v15\\.\\d+/forgejo$/",
-    "/^v16\\.\\d+/forgejo$/"
+    "/^v17\\.\\d+/forgejo$/"
   ],
   "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths", "npmDedupe"],
   "prConcurrentLimit": 10,
-  "dependencyDashboardReportAbandonment": false,
-  "dependencyDashboardHeader": "This issue lists Renovate updates and detected dependencies. Read the [Dependency Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) docs to learn more.\n- [ ] <!-- manual job -->Check this box to trigger a request for Renovate to run again on this repository\n",
+  "dependencyDashboard": {
+    "reportAbandonment": false,
+    "header": "This issue lists Renovate updates and detected dependencies. Read the [Dependency Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) docs to learn more.\n- [ ] <!-- manual job -->Check this box to trigger a request for Renovate to run again on this repository\n"
+  },
   "automergeStrategy": "squash",
   "labels": ["dependency-upgrade", "test/not-needed"],
   "packageRules": [
@@ -102,7 +104,11 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["data.forgejo.org/renovate/renovate"],
       "reviewers": ["viceice"],
-      "addLabels": ["forgejo/ci"]
+      "addLabels": ["forgejo/ci"],
+      "prBodyNotes": [
+        "> [!NOTE]\n> Updates the Renovate version used by `make lint-renovate`. This does **not** affect Renovate itself running on this repository."
+      ],
+      "extends": ["schedule:quarterly"]
     },
     {
       "description": "Disable renovate self-updates for release branches",

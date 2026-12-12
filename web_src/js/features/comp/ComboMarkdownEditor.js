@@ -2,15 +2,16 @@ import '@github/markdown-toolbar-element';
 import '@github/text-expander-element';
 import $ from 'jquery';
 import {attachTribute} from '../tribute.js';
-import {autosize, hideElem, isElemVisible, replaceTextareaSelection, showElem} from '../../utils/dom.js';
+import {autosize, hideElem, isElemVisible, replaceTextareaSelection, showElem} from '../../utils/dom.ts';
 import {initEasyMDEPaste, initTextareaPaste} from './Paste.js';
 import {handleGlobalEnterQuickSubmit} from './QuickSubmit.js';
 import {renderPreviewPanelContent} from '../repo-editor.js';
 import {easyMDEToolbarActions} from './EasyMDEToolbarActions.js';
 import {initTextExpander} from './TextExpander.js';
-import {showErrorToast, showHintToast} from '../../modules/toast.js';
-import {POST} from '../../modules/fetch.js';
+import {showErrorToast, showHintToast} from '../../modules/toast.ts';
+import {POST} from '../../modules/fetch.ts';
 import {initTab} from '../../modules/tab.ts';
+import {isApple} from '../../utils.ts';
 
 /**
  * validate if the given textarea is non-empty.
@@ -156,7 +157,7 @@ class ComboMarkdownEditor {
         if (!this.breakLine()) return; // Nothing changed, let the default handler work.
         this.options?.onContentChanged?.(this, e);
         e.preventDefault();
-      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      } else if ((isApple() ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey) {
         const normalizedShortcutKey = e.key.charCodeAt(0) <= 127 ?
           // if ascii, e.key is preferred as it is agnostic to keyboard layouts (QWERTY/Dvorak)...
           e.key.toLowerCase() :

@@ -58,7 +58,7 @@ func (comments CommentList) loadLabels(ctx context.Context) error {
 	}
 
 	for _, comment := range comments {
-		comment.Label = commentLabels[comment.ID]
+		comment.Label = commentLabels[comment.LabelID]
 	}
 	return nil
 }
@@ -223,28 +223,6 @@ func (comments CommentList) getAttachmentCommentIDs() []int64 {
 	return container.FilterSlice(comments, func(comment *Comment) (int64, bool) {
 		return comment.ID, comment.Type.HasAttachmentSupport()
 	})
-}
-
-// LoadAttachmentsByIssue loads attachments by issue id
-func (comments CommentList) LoadAttachmentsByIssue(ctx context.Context) error {
-	if len(comments) == 0 {
-		return nil
-	}
-
-	attachments := make([]*repo_model.Attachment, 0, len(comments)/2)
-	if err := db.GetEngine(ctx).Where("issue_id=? AND comment_id>0", comments[0].IssueID).Find(&attachments); err != nil {
-		return err
-	}
-
-	commentAttachmentsMap := make(map[int64][]*repo_model.Attachment, len(comments))
-	for _, attach := range attachments {
-		commentAttachmentsMap[attach.CommentID] = append(commentAttachmentsMap[attach.CommentID], attach)
-	}
-
-	for _, comment := range comments {
-		comment.Attachments = commentAttachmentsMap[comment.ID]
-	}
-	return nil
 }
 
 // LoadAttachments loads attachments

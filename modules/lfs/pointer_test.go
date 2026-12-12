@@ -27,69 +27,78 @@ func TestRelativePath(t *testing.T) {
 	assert.Equal(t, "4d7a", p2.RelativePath())
 }
 
-func TestIsValid(t *testing.T) {
+func TestIsPointerValid(t *testing.T) {
 	p := Pointer{}
-	assert.False(t, p.IsValid())
+	assert.Equal(t, ErrInvalidOIDFormat, p.Validate())
 
 	p = Pointer{Oid: "123"}
-	assert.False(t, p.IsValid())
+	assert.False(t, p.IsOIDValid())
+	assert.Equal(t, ErrInvalidOIDFormat, p.Validate())
 
 	p = Pointer{Oid: "z4cb57646c54a297c9807697e80a30946f79a4b82cb079d2606847825b1812cc"}
-	assert.False(t, p.IsValid())
+	assert.False(t, p.IsOIDValid())
+	assert.Equal(t, ErrInvalidOIDFormat, p.Validate())
 
-	p = Pointer{Oid: "94cb57646c54a297c9807697e80a30946f79a4b82cb079d2606847825b1812cc"}
-	assert.True(t, p.IsValid())
+	p = Pointer{Oid: "94cb57646c54a297c9807697e80a30946f79a4b82cb079d2606847825b1812cc", Size: 1}
+	assert.True(t, p.IsOIDValid())
+	require.NoError(t, p.Validate())
 
 	p = Pointer{Oid: "94cb57646c54a297c9807697e80a30946f79a4b82cb079d2606847825b1812cc", Size: -1}
-	assert.False(t, p.IsValid())
+	assert.True(t, p.IsOIDValid())
+	assert.Equal(t, ErrInvalidPointerTargetSize, p.Validate())
+
+	p = Pointer{Oid: "94cb57646c54a297c9807697e80a30946f79a4b82cb079d2606847825b1812cc", Size: 0}
+	assert.True(t, p.IsOIDValid())
+	assert.Equal(t, ErrEmptyPointer, p.Validate())
+
+	p = Pointer{Oid: "αυτή η πρόταση παραβιάζει τους περιορισμούς του regex", Size: 1}
+	assert.False(t, p.IsOIDValid())
+	assert.Equal(t, ErrInvalidOIDFormat, p.Validate())
 }
 
 func TestGeneratePointer(t *testing.T) {
-	p, err := GeneratePointer(strings.NewReader("Gitea"))
+	p, err := GeneratePointer(strings.NewReader("Forgejo"))
 	require.NoError(t, err)
-	assert.True(t, p.IsValid())
-	assert.Equal(t, "94cb57646c54a297c9807697e80a30946f79a4b82cb079d2606847825b1812cc", p.Oid)
-	assert.Equal(t, int64(5), p.Size)
+	require.NoError(t, p.Validate())
+	assert.Equal(t, "f4e62146dfbeb0b41240f464a02a9d1ec232eeab631a998365ac04b99f1884e6", p.Oid)
+	assert.Equal(t, int64(7), p.Size)
 }
 
 func TestReadPointerFromBuffer(t *testing.T) {
-	p, err := ReadPointerFromBuffer([]byte{})
-	require.ErrorIs(t, err, ErrMissingPrefix)
-	assert.False(t, p.IsValid())
+	// expectedErr == nil -> any error
+	simpleTestBufferAndStringReadError := func(testString string, expectedErr error) {
+		_, err := ReadPointerFromString(testString)
+		if expectedErr != nil {
+			require.ErrorIs(t, err, expectedErr)
+		} else {
+			require.Error(t, err)
+		}
+		_, err = ReadPointerFromBuffer([]byte(testString))
+		if expectedErr != nil {
+			require.ErrorIs(t, err, expectedErr)
+		} else {
+			require.Error(t, err)
+		}
+	}
 
-	p, err = ReadPointerFromBuffer([]byte("test"))
-	require.ErrorIs(t, err, ErrMissingPrefix)
-	assert.False(t, p.IsValid())
+	simpleTestBufferAndStringReadError("", ErrEmptyPointer)
+	simpleTestBufferAndStringReadError("test", ErrMissingPrefix)
+	simpleTestBufferAndStringReadError("version https://git-lfs.github.com/spec/v1\n", ErrInvalidStructure)
+	simpleTestBufferAndStringReadError("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a\nsize 1234\n", ErrInvalidOIDFormat)
+	simpleTestBufferAndStringReadError("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a2146z4ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 1234\n", ErrInvalidOIDFormat)
+	simpleTestBufferAndStringReadError("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize -1\n", ErrInvalidPointerTargetSize)
+	simpleTestBufferAndStringReadError("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\ntest 1234\n", nil)
+	simpleTestBufferAndStringReadError("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize test\n", nil)
 
-	p, err = ReadPointerFromBuffer([]byte("version https://git-lfs.github.com/spec/v1\n"))
-	require.ErrorIs(t, err, ErrInvalidStructure)
-	assert.False(t, p.IsValid())
-
-	p, err = ReadPointerFromBuffer([]byte("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a\nsize 1234\n"))
-	require.ErrorIs(t, err, ErrInvalidOIDFormat)
-	assert.False(t, p.IsValid())
-
-	p, err = ReadPointerFromBuffer([]byte("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a2146z4ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 1234\n"))
-	require.ErrorIs(t, err, ErrInvalidOIDFormat)
-	assert.False(t, p.IsValid())
-
-	p, err = ReadPointerFromBuffer([]byte("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\ntest 1234\n"))
-	require.Error(t, err)
-	assert.False(t, p.IsValid())
-
-	p, err = ReadPointerFromBuffer([]byte("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize test\n"))
-	require.Error(t, err)
-	assert.False(t, p.IsValid())
-
-	p, err = ReadPointerFromBuffer([]byte("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 1234\n"))
+	p, err := ReadPointerFromBuffer([]byte("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 1234\ntest"))
 	require.NoError(t, err)
-	assert.True(t, p.IsValid())
+	assert.NoError(t, p.Validate())
 	assert.Equal(t, "4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393", p.Oid)
 	assert.Equal(t, int64(1234), p.Size)
 
-	p, err = ReadPointerFromBuffer([]byte("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 1234\ntest"))
+	p, err = ReadPointerFromString("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 1234\ntest")
 	require.NoError(t, err)
-	assert.True(t, p.IsValid())
+	assert.NoError(t, p.Validate())
 	assert.Equal(t, "4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393", p.Oid)
 	assert.Equal(t, int64(1234), p.Size)
 }
@@ -97,7 +106,7 @@ func TestReadPointerFromBuffer(t *testing.T) {
 func TestReadPointer(t *testing.T) {
 	p, err := ReadPointer(strings.NewReader("version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 1234\n"))
 	require.NoError(t, err)
-	assert.True(t, p.IsValid())
+	assert.NoError(t, p.Validate())
 	assert.Equal(t, "4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393", p.Oid)
 	assert.Equal(t, int64(1234), p.Size)
 }

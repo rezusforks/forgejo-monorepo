@@ -108,10 +108,11 @@ func createLFSMetaObjectsFromCatFileBatch(ctx context.Context, catFileBatchReade
 		}
 		pointerBuf = pointerBuf[:size]
 		// Now we need to check if the pointerBuf is an LFS pointer
-		pointer, _ := lfs.ReadPointerFromBuffer(pointerBuf)
-		if !pointer.IsValid() {
+		pointerPtr, err := lfs.ReadPointerFromBuffer(pointerBuf)
+		if pointerPtr == nil || err != nil {
 			continue
 		}
+		pointer := *pointerPtr
 
 		exist, _ := contentStore.Exists(pointer)
 		if !exist {
@@ -120,7 +121,7 @@ func createLFSMetaObjectsFromCatFileBatch(ctx context.Context, catFileBatchReade
 
 		// Then we need to check that this pointer is in the db
 		if _, err := git_model.GetLFSMetaObjectByOid(ctx, pr.HeadRepoID, pointer.Oid); err != nil {
-			if err == git_model.ErrLFSObjectNotExist {
+			if err == git_model.ErrLFSObjectNotExist || err == lfs.ErrInvalidOIDFormat {
 				log.Warn("During merge of: %d in %-v, there is a pointer to LFS Oid: %s which although present in the LFS store is not associated with the head repo %-v", pr.Index, pr.BaseRepo, pointer.Oid, pr.HeadRepo)
 				continue
 			}

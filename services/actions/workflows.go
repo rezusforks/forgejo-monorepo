@@ -127,7 +127,7 @@ func (entry *Workflow) Dispatch(ctx context.Context, inputGetter InputValueGette
 	jobNames := util.KeysOfMap(wf.Jobs)
 
 	payload := &structs.WorkflowDispatchPayload{
-		Inputs:     inputs,
+		Inputs:     inputsAny,
 		Ref:        entry.Ref,
 		Repository: convert.ToRepo(ctx, repo, access.Permission{AccessMode: perm.AccessModeNone}),
 		Sender:     convert.ToUser(ctx, doer, nil),
@@ -212,9 +212,7 @@ func (entry *Workflow) Dispatch(ctx context.Context, inputGetter InputValueGette
 func GetWorkflowFromCommit(gitRepo *git.Repository, ref, workflowID string) (*Workflow, error) {
 	ref, err := gitRepo.ExpandRef(ref)
 	if err != nil {
-		// #114: an unexpandable ref is a not-exist condition — the API layer
-		// maps util.ErrNotExist to 404; a bare error surfaced as a 500 there.
-		return nil, util.NewNotExistErrorf("ref %q not found", ref)
+		return nil, err
 	}
 
 	commit, err := gitRepo.GetCommit(ref)
@@ -238,7 +236,7 @@ func GetWorkflowFromCommit(gitRepo *git.Repository, ref, workflowID string) (*Wo
 		}
 	}
 	if workflowEntry == nil {
-		return nil, util.NewNotExistErrorf("workflow %q not found", workflowID)
+		return nil, util.NewNotExistErrorf("workflow not found")
 	}
 
 	return &Workflow{

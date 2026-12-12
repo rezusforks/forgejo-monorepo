@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: https://data.forgejo.org/actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: https://data.forgejo.org/actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
 
@@ -158,7 +158,7 @@ jobs:
         env:
           USE_REPO_TEST_DIR: 1
           CHANGED_FILES: ${{steps.changed-files.outputs.all_changed_files}}
-          RUN_ALL: ${{steps.run-all.all}}
+          RUN_ALL: ${{steps.run-all.outputs.all}}
       - name: Upload test artifacts on failure
         if: failure()
         # upload-artifact must not be updated to a commit that doesn't have Forgejo's hack (for lack of GHES support in
@@ -343,7 +343,7 @@ jobs:
           make coverage-show-percentage
       - if: forgejo.event_name == 'pull_request' && (steps.coverage-unit.outputs.cache-hit && steps.coverage-e2e.outputs.cache-hit && steps.coverage-sqlite.outputs.cache-hit)
         name: create or update the coverage report in a pull request comment
-        uses: https://codeberg.org/clouds666/unkai@acf8731a519aa51cdc1770d2a09d7c20008f218e # v0.2.15
+        uses: https://codeberg.org/clouds666/unkai@38c76b3c8e2c2ef6d3fbacc8b4b29dee0ef578f1 # v0.2.18
         with:
           token: ${{ forgejo.TOKEN }}
       - if: forgejo.event_name != 'pull_request' && (steps.coverage-unit.outputs.cache-hit && steps.coverage-e2e.outputs.cache-hit && steps.coverage-sqlite.outputs.cache-hit)
