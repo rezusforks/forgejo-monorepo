@@ -49,6 +49,10 @@ type APRemoteFollowOption struct {
 	Target string `json:"target,omitempty"`
 }
 
+type AcceptTeamInviteOptions struct {
+	HideMembership bool `json:"hide_membership,omitempty"`
+}
+
 type AccessToken struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	Id int64 `json:"id,omitempty"`
@@ -532,6 +536,14 @@ type CreateOAuth2ApplicationOptions struct {
 	RedirectUris []string `json:"redirect_uris,omitempty"`
 }
 
+type CreateOrUpdateProjectOptions struct {
+	CardType string `json:"card_type,omitempty"`
+	Description string `json:"description,omitempty"`
+	Status string `json:"status,omitempty"`
+	TemplateType string `json:"template_type,omitempty"`
+	Title string `json:"title,omitempty"`
+}
+
 type CreateOrUpdateSecretOption struct {
 	Data string `json:"data,omitempty"`
 }
@@ -545,6 +557,10 @@ type CreateOrgOption struct {
 	Username string `json:"username,omitempty"`
 	Visibility string `json:"visibility,omitempty"`
 	Website string `json:"website,omitempty"`
+}
+
+type CreateProjectIssueOptions struct {
+	IssueId int64 `json:"issue_id,omitempty"`
 }
 
 type CreatePullRequestOption struct {
@@ -570,7 +586,6 @@ type CreatePullReviewComment struct {
 type CreatePullReviewCommentOptions struct {
 	Body string `json:"body,omitempty"`
 	ExtraLinesCount int64 `json:"extra_lines_count,omitempty"`
-	InReplyTo int64 `json:"in_reply_to,omitempty"`
 	NewPosition int64 `json:"new_position,omitempty"`
 	OldPosition int64 `json:"old_position,omitempty"`
 	Path string `json:"path,omitempty"`
@@ -931,6 +946,7 @@ type EditUserOption struct {
 	Email string `json:"email,omitempty"`
 	FullName string `json:"full_name,omitempty"`
 	HideEmail bool `json:"hide_email,omitempty"`
+	IsBot bool `json:"is_bot,omitempty"`
 	Location string `json:"location,omitempty"`
 	LoginName string `json:"login_name,omitempty"`
 	MaxRepoCreation int64 `json:"max_repo_creation,omitempty"`
@@ -1200,6 +1216,10 @@ type IssueFormFieldType string
 
 type IssueFormFieldVisible string
 
+type IssueHeader struct {
+	Id int64 `json:"id,omitempty"`
+}
+
 type IssueLabelsOption struct {
 	Labels []interface{} `json:"labels,omitempty"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
@@ -1397,6 +1417,7 @@ type NotificationSubject struct {
 type NotificationThread struct {
 	Id int64 `json:"id,omitempty"`
 	Pinned bool `json:"pinned,omitempty"`
+	Release *Release `json:"release,omitempty"`
 	Repository *Repository `json:"repository,omitempty"`
 	Subject *NotificationSubject `json:"subject,omitempty"`
 	Unread bool `json:"unread,omitempty"`
@@ -1502,6 +1523,26 @@ type Permission struct {
 	Push bool `json:"push,omitempty"`
 }
 
+type Project struct {
+	CardType string `json:"card_type,omitempty"`
+	Description string `json:"description,omitempty"`
+	Id int64 `json:"id,omitempty"`
+	OwnerName string `json:"owner_name,omitempty"`
+	OwnerType string `json:"owner_type,omitempty"`
+	RepoName string `json:"repo_name,omitempty"`
+	Status string `json:"status,omitempty"`
+	TemplateType string `json:"template_type,omitempty"`
+	Title string `json:"title,omitempty"`
+}
+
+type ProjectIssue struct {
+	Id int64 `json:"id,omitempty"`
+	Issue *IssueHeader `json:"issue,omitempty"`
+	ProjectColumnId int64 `json:"project_column_id,omitempty"`
+	ProjectId int64 `json:"project_id,omitempty"`
+	Sorting int64 `json:"sorting,omitempty"`
+}
+
 type PublicKey struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	Fingerprint string `json:"fingerprint,omitempty"`
@@ -1589,14 +1630,12 @@ type PullReviewComment struct {
 	ExtraLinesCount int64 `json:"extra_lines_count,omitempty"`
 	HtmlUrl string `json:"html_url,omitempty"`
 	Id int64 `json:"id,omitempty"`
-	InReplyTo int64 `json:"in_reply_to,omitempty"`
 	OriginalCommitId string `json:"original_commit_id,omitempty"`
 	OriginalPosition int `json:"original_position,omitempty"`
 	Path string `json:"path,omitempty"`
 	Position int `json:"position,omitempty"`
 	PullRequestReviewId int64 `json:"pull_request_review_id,omitempty"`
 	PullRequestUrl string `json:"pull_request_url,omitempty"`
-	Resolved bool `json:"resolved,omitempty"`
 	Resolver *User `json:"resolver,omitempty"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 	User *User `json:"user,omitempty"`
@@ -1946,6 +1985,19 @@ type Team struct {
 	UnitsMap map[string]string `json:"units_map,omitempty"`
 }
 
+type TeamInvite struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	Email string `json:"email,omitempty"`
+	ExpiresAt []time.Time `json:"expires_at,omitempty"`
+	Id int64 `json:"id,omitempty"`
+	Invited *User `json:"invited,omitempty"`
+	Inviter *User `json:"inviter,omitempty"`
+	IsExpired bool `json:"is_expired,omitempty"`
+	OrgId int64 `json:"org_id,omitempty"`
+	TeamId int64 `json:"team_id,omitempty"`
+	Token string `json:"token,omitempty"`
+}
+
 type TeamSearchResults struct {
 	Data []*Team `json:"data,omitempty"`
 	Ok bool `json:"ok,omitempty"`
@@ -2059,6 +2111,7 @@ type User struct {
 	HtmlUrl string `json:"html_url,omitempty"`
 	Id int64 `json:"id,omitempty"`
 	IsAdmin bool `json:"is_admin,omitempty"`
+	IsBot bool `json:"is_bot,omitempty"`
 	Language string `json:"language,omitempty"`
 	LastLogin *time.Time `json:"last_login,omitempty"`
 	Location string `json:"location,omitempty"`
@@ -2091,6 +2144,7 @@ type UserSettings struct {
 	HideActivity bool `json:"hide_activity,omitempty"`
 	HideEmail bool `json:"hide_email,omitempty"`
 	HidePronouns bool `json:"hide_pronouns,omitempty"`
+	IsBot bool `json:"is_bot,omitempty"`
 	Language string `json:"language,omitempty"`
 	Location string `json:"location,omitempty"`
 	Pronouns string `json:"pronouns,omitempty"`
@@ -2106,6 +2160,7 @@ type UserSettingsOptions struct {
 	HideActivity bool `json:"hide_activity,omitempty"`
 	HideEmail bool `json:"hide_email,omitempty"`
 	HidePronouns bool `json:"hide_pronouns,omitempty"`
+	IsBot bool `json:"is_bot,omitempty"`
 	Language string `json:"language,omitempty"`
 	Location string `json:"location,omitempty"`
 	Pronouns string `json:"pronouns,omitempty"`

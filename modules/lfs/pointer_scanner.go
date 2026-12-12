@@ -84,6 +84,9 @@ loop:
 			_ = catFileBatchReader.CloseWithError(err)
 			break
 		}
+		if size == 0 || size >= BlobSizeCutoff {
+			continue
+		}
 		pointerBuf := buf[:size+1]
 		if _, err := io.ReadFull(bufferedReader, pointerBuf); err != nil {
 			_ = catFileBatchReader.CloseWithError(err)
@@ -91,11 +94,11 @@ loop:
 		}
 		pointerBuf = pointerBuf[:size]
 		// Now we need to check if the pointerBuf is an LFS pointer
-		pointer, _ := ReadPointerFromBuffer(pointerBuf)
-		if !pointer.IsValid() {
+		pointer, err := ReadPointerFromBuffer(pointerBuf)
+		if err != nil {
 			continue
 		}
 
-		pointerChan <- PointerBlob{Hash: sha, Pointer: pointer}
+		pointerChan <- PointerBlob{Hash: sha, Pointer: *pointer}
 	}
 }

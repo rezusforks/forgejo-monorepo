@@ -18,8 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.org/models/db"
-	git_model "forgejo.org/models/git"
 	issues_model "forgejo.org/models/issues"
 	pull_model "forgejo.org/models/pull"
 	user_model "forgejo.org/models/user"
@@ -392,6 +390,18 @@ func (diffFile *DiffFile) GetType() int {
 	return int(diffFile.Type)
 }
 
+// GetEscapeStatus reports whether the diff contains characters that need escaping.
+func (diffFile *DiffFile) GetEscapeStatus(locale translation.Locale) *charset.EscapeStatus {
+	status := &charset.EscapeStatus{}
+	for _, section := range diffFile.Sections {
+		for _, line := range section.Lines {
+			lineStatus, _ := charset.EscapeControlHTML(template.HTML(html.EscapeString(line.Content)), locale, charset.DiffContext)
+			status.Or(lineStatus)
+		}
+	}
+	return status
+}
+
 // GetTailSection creates a fake DiffLineSection if the last section is not the end of the file
 func (diffFile *DiffFile) GetTailSection(gitRepo *git.Repository, leftCommit, rightCommit *git.Commit) *DiffSection {
 	if len(diffFile.Sections) == 0 || diffFile.Type != DiffFileChange || diffFile.IsBin || diffFile.IsLFSFile {
@@ -698,7 +708,7 @@ parsingLoop:
 					curFile.IsAmbiguous = false
 				}
 				// Otherwise do nothing with this line, but now switch to parsing hunks
-				lineBytes, isFragment, err := parseHunks(ctx, curFile, maxLines, maxLineCharacters, input)
+				lineBytes, isFragment, err := parseHunks(curFile, maxLines, maxLineCharacters, input)
 				diff.TotalAddition += curFile.Addition
 				diff.TotalDeletion += curFile.Deletion
 				if err != nil {
@@ -776,13 +786,12 @@ parsingLoop:
 	return diff, nil
 }
 
-func parseHunks(ctx context.Context, curFile *DiffFile, maxLines, maxLineCharacters int, input *bufio.Reader) (lineBytes []byte, isFragment bool, err error) {
+func parseHunks(curFile *DiffFile, maxLines, maxLineCharacters int, input *bufio.Reader) (lineBytes []byte, isFragment bool, err error) {
 	sb := strings.Builder{}
 
 	var (
 		curSection        *DiffSection
 		curFileLinesCount int
-		curFileLFSPrefix  bool
 	)
 
 	lastLeftIdx := -1
@@ -945,24 +954,6 @@ func parseHunks(ctx context.Context, curFile *DiffFile, maxLines, maxLineCharact
 			line = line[:maxLineCharacters]
 		}
 		curSection.Lines[len(curSection.Lines)-1].Content = line
-
-		// handle LFS
-		if line[1:] == lfs.MetaFileIdentifier {
-			curFileLFSPrefix = true
-		} else if curFileLFSPrefix && strings.HasPrefix(line[1:], lfs.MetaFileOidPrefix) {
-			oid := strings.TrimPrefix(line[1:], lfs.MetaFileOidPrefix)
-			if len(oid) == 64 {
-				m := &git_model.LFSMetaObject{Pointer: lfs.Pointer{Oid: oid}}
-				count, err := db.CountByBean(ctx, m)
-
-				if err == nil && count > 0 {
-					curFile.IsBin = true
-					curFile.IsLFSFile = true
-					curSection.Lines = nil
-					lastLeftIdx = -1
-				}
-			}
-		}
 	}
 }
 
@@ -1329,6 +1320,18 @@ func GetDiffSimple(ctx context.Context, gitRepo *git.Repository, opts *DiffOptio
 	})
 
 	diff, err = ParsePatch(cmdCtx, opts.MaxLines, opts.MaxLineCharacters, reader)
+
+	// Find and mark any LFS files
+	for _, file := range diff.Files {
+		fileContentFromAfterCommit, err := afterCommit.GetFileContent(file.Name, lfs.BlobSizeCutoff)
+		if err == nil {
+			_, err := lfs.ReadPointerFromString(fileContentFromAfterCommit)
+			if err == nil {
+				file.IsLFSFile = true
+			}
+		}
+	}
+
 	// Ensure the git process is killed if it didn't exit already
 	cmdCancel()
 	if err != nil {
@@ -1363,6 +1366,7 @@ func GetDiffFull(ctx context.Context, gitRepo *git.Repository, opts *DiffOptions
 	for _, diffFile := range diff.Files {
 		gotVendor := false
 		gotGenerated := false
+		gotGitLFS := false
 
 		attrs, err := checker.CheckPath(diffFile.Name)
 		if err != nil {
@@ -1387,6 +1391,14 @@ func GetDiffFull(ctx context.Context, gitRepo *git.Repository, opts *DiffOptions
 		}
 		if !gotGenerated {
 			diffFile.IsGenerated = analyze.IsGenerated(diffFile.Name)
+		}
+		if !gotGitLFS {
+			fileContentFromAfterCommit, err := afterCommit.GetFileContent(diffFile.Name, lfs.BlobSizeCutoff)
+			if err == nil {
+				if _, err := lfs.ReadPointerFromString(fileContentFromAfterCommit); err == nil {
+					diffFile.IsLFSFile = true
+				}
+			}
 		}
 
 		tailSection := diffFile.GetTailSection(gitRepo, beforeCommit, afterCommit)

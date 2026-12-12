@@ -66,6 +66,48 @@ func (s *UserService) UserCheckFollowing(ctx context.Context, username string, t
 	return &Response{Response: resp}, nil
 }
 
+// UserCreateProject — Create a project for a user
+// POST /users/{username}/projects
+func (s *UserService) UserCreateProject(ctx context.Context, username string, project *CreateOrUpdateProjectOptions) (*Project, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/users/%s/projects", username))
+	bodyBytes, err := json.Marshal(project)
+	if err != nil { return nil, nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result Project
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
+// UserCreateProjectIssue — Add an issue to the project default column
+// POST /users/{username}/projects/{project_id}/issues
+func (s *UserService) UserCreateProjectIssue(ctx context.Context, username string, projectId string, projectIssue *CreateProjectIssueOptions) (*ProjectIssue, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/users/%s/projects/%s/issues", username, projectId))
+	bodyBytes, err := json.Marshal(projectIssue)
+	if err != nil { return nil, nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result ProjectIssue
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
 // UserCreateToken — Generate an access token for the specified user
 // POST /users/{username}/tokens
 func (s *UserService) UserCreateToken(ctx context.Context, username string, body *CreateAccessTokenOption) (*Response, error) {
@@ -89,6 +131,22 @@ func (s *UserService) UserCreateToken(ctx context.Context, username string, body
 // DELETE /users/{username}/tokens/{token}
 func (s *UserService) UserDeleteAccessToken(ctx context.Context, username string, token string) (*Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/users/%s/tokens/%s", username, token))
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
+}
+
+// UserDeleteProject — Delete a project
+// DELETE /users/{username}/projects/{project_id}
+func (s *UserService) UserDeleteProject(ctx context.Context, username string, projectId string) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/users/%s/projects/%s", username, projectId))
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
 	if err != nil { return nil, fmt.Errorf("request: %w", err) }
 
@@ -135,6 +193,24 @@ func (s *UserService) UserGetHeatmapData(ctx context.Context, username string) (
 	var result []UserHeatmapData
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
 	return result, &Response{Response: resp}, nil
+}
+
+// UserGetProject — Get a project
+// GET /users/{username}/projects/{project_id}
+func (s *UserService) UserGetProject(ctx context.Context, username string, projectId string) (*Project, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/users/%s/projects/%s", username, projectId))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result Project
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
 }
 
 // UserGetTokens — List the specified user's access tokens
@@ -272,6 +348,42 @@ func (s *UserService) UserListKeys(ctx context.Context, username string, fingerp
 	return result, &Response{Response: resp}, nil
 }
 
+// UserListProjectIssues — List issues of the project
+// GET /users/{username}/projects/{project_id}/issues
+func (s *UserService) UserListProjectIssues(ctx context.Context, username string, projectId string) ([]ProjectIssue, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/users/%s/projects/%s/issues", username, projectId))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result []ProjectIssue
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
+	return result, &Response{Response: resp}, nil
+}
+
+// UserListProjects — Get a list of projects
+// GET /users/{username}/projects
+func (s *UserService) UserListProjects(ctx context.Context, username string) ([]Project, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/users/%s/projects", username))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result []Project
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
+	return result, &Response{Response: resp}, nil
+}
+
 // UserListRepos — List the repos owned by the given user
 // GET /users/{username}/repos
 func (s *UserService) UserListRepos(ctx context.Context, username string, page int, limit int) ([]Repository, *Response, error) {
@@ -361,5 +473,24 @@ func (s *UserService) UserSearch(ctx context.Context, q string, uid int64, sort 
 	var result UserSearchResults
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
 	return &result, &Response{Response: resp}, nil
+}
+
+// UserUpdateProject — Update a project
+// PATCH /users/{username}/projects/{project_id}
+func (s *UserService) UserUpdateProject(ctx context.Context, username string, projectId string, project *CreateOrUpdateProjectOptions) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/users/%s/projects/%s", username, projectId))
+	bodyBytes, err := json.Marshal(project)
+	if err != nil { return nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
 }
 

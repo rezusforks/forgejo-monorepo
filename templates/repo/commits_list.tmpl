@@ -16,13 +16,23 @@
 						<td class="author">
 							<div class="tw-flex">
 								{{$userName := .Author.Name}}
+								{{$coAuthors := .CoAuthors}}
 								{{if .User}}
 									{{if and .User.FullName DefaultShowFullName}}
 										{{$userName = .User.FullName}}
 									{{end}}
-									{{ctx.AvatarUtils.Avatar .User 28 "tw-mr-2"}}<a class="muted author-wrapper" href="{{.User.HomeLink}}">{{$userName}}</a>
+									<a href="{{.User.HomeLink}}">{{ctx.AvatarUtils.Avatar .User 28 "tw-mr-2"}}</a>
 								{{else}}
 									{{ctx.AvatarUtils.AvatarByEmail .Author.Email .Author.Name 28 "tw-mr-2"}}
+								{{end}}
+								{{if $coAuthors}}
+									<span class="author-wrapper" data-tooltip-content="{{$userName}}{{range $coAuthors}}, {{.Name}}{{end}}">
+										{{$count := Eval (len $coAuthors) "+" 1}}
+										{{ctx.Locale.TrPluralString $count "repo.commits.n_authors" $count}}
+									</span>
+								{{else if .User}}
+									<a class="muted author-wrapper" href="{{.User.HomeLink}}">{{$userName}}</a>
+								{{else}}
 									<span class="author-wrapper">{{$userName}}</span>
 								{{end}}
 							</div>
@@ -56,7 +66,7 @@
 							{{end}}
 							</span>
 							{{if IsMultilineCommitMessage .Message}}
-							<button class="ui button js-toggle-commit-body ellipsis-button" aria-expanded="false">...</button>
+							<button class="ui button js-toggle-commit-body ellipsis-button" aria-expanded="false" aria-label="{{ctx.Locale.Tr "repo.toggle_full_commit_message"}}" data-tooltip-from-label>...</button>
 							{{end}}
 							{{template "repo/commit_statuses" dict "Status" .Status "Statuses" .Statuses}}
 							{{if $.CommitTagsMap}}

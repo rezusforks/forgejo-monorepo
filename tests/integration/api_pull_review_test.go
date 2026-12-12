@@ -4,6 +4,7 @@
 package integration
 
 import (
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -152,6 +153,96 @@ func TestAPIPullReviewCreateDeleteComment(t *testing.T) {
 	}
 }
 
+func TestAPIPullReviewCommentReply(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	pullIssue := unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{ID: 3})
+	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: pullIssue.RepoID})
+	pullURL := fmt.Sprintf("/api/v1/repos/%s/pulls/%d", repo.FullName(), pullIssue.Index)
+
+	session := loginUser(t, "user2")
+	token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository, auth_model.AccessTokenScopeWriteIssue)
+
+	createReview := func(t *testing.T, event api.ReviewStateType) (api.PullReview, *api.PullReviewComment) {
+		t.Helper()
+		var review api.PullReview
+		options := &api.CreatePullReviewOptions{
+			Body:     "review",
+			Event:    event,
+			Comments: []api.CreatePullReviewComment{{Path: "README.md", Body: "parent review comment", NewLineNum: 1}},
+		}
+		req := NewRequestWithJSON(t, http.MethodPost, pullURL+"/reviews", options).AddTokenAuth(token)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &review)
+
+		var comments []*api.PullReviewComment
+		req = NewRequestf(t, http.MethodGet, "%s/reviews/%d/comments", pullURL, review.ID).AddTokenAuth(token)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &comments)
+		require.Len(t, comments, 1)
+		return review, comments[0]
+	}
+	replyRequest := func(t *testing.T, url string, commentID int64, body string) *RequestWrapper {
+		t.Helper()
+		options := &api.CreatePullReviewCommentReplyOptions{Body: body}
+		return NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("%s/comments/%d/replies", url, commentID), options)
+	}
+
+	review, parentComment := createReview(t, api.ReviewStateComment)
+
+	t.Run("Reply joins the conversation", func(t *testing.T) {
+		replyBody := "reply to parent review comment"
+		var reply api.PullReviewComment
+		req := replyRequest(t, pullURL, parentComment.ID, replyBody).AddTokenAuth(token)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusCreated), &reply)
+		assert.Equal(t, replyBody, reply.Body)
+		assert.Equal(t, parentComment.ReviewID, reply.ReviewID)
+		assert.Equal(t, parentComment.Path, reply.Path)
+		assert.Equal(t, parentComment.LineNum, reply.LineNum)
+		assert.Equal(t, parentComment.OldLineNum, reply.OldLineNum)
+		assert.Equal(t, parentComment.ExtraLinesCount, reply.ExtraLinesCount)
+
+		var reviewComments []*api.PullReviewComment
+		req = NewRequestf(t, http.MethodGet, "%s/reviews/%d/comments", pullURL, review.ID).AddTokenAuth(token)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &reviewComments)
+		assert.Len(t, reviewComments, 2)
+	})
+
+	t.Run("Comment of another pull request", func(t *testing.T) {
+		otherPullURL := fmt.Sprintf("/api/v1/repos/%s/pulls/%d", repo.FullName(), pullIssue.Index+1)
+		req := replyRequest(t, otherPullURL, parentComment.ID, "reply").AddTokenAuth(token)
+		MakeRequest(t, req, http.StatusNotFound)
+	})
+
+	t.Run("Not a review comment", func(t *testing.T) {
+		var plainComment api.Comment
+		options := &api.CreateIssueCommentOption{Body: "plain pull conversation comment"}
+		issueCommentsURL := fmt.Sprintf("/api/v1/repos/%s/issues/%d/comments", repo.FullName(), pullIssue.Index)
+		req := NewRequestWithJSON(t, http.MethodPost, issueCommentsURL, options).AddTokenAuth(token)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusCreated), &plainComment)
+
+		req = replyRequest(t, pullURL, plainComment.ID, "reply").AddTokenAuth(token)
+		MakeRequest(t, req, http.StatusBadRequest)
+	})
+
+	t.Run("Empty body", func(t *testing.T) {
+		req := replyRequest(t, pullURL, parentComment.ID, "").AddTokenAuth(token)
+		MakeRequest(t, req, http.StatusUnprocessableEntity)
+	})
+
+	t.Run("Pending review", func(t *testing.T) {
+		_, pendingComment := createReview(t, api.ReviewStatePending)
+
+		t.Run("Reviewer can reply", func(t *testing.T) {
+			req := replyRequest(t, pullURL, pendingComment.ID, "note to self").AddTokenAuth(token)
+			MakeRequest(t, req, http.StatusCreated)
+		})
+
+		t.Run("Site admin cannot reply", func(t *testing.T) {
+			adminToken := getTokenForLoggedInUser(t, loginUser(t, "user1"), auth_model.AccessTokenScopeWriteRepository)
+			req := replyRequest(t, pullURL, pendingComment.ID, "reply").AddTokenAuth(adminToken)
+			MakeRequest(t, req, http.StatusNotFound)
+		})
+	})
+}
+
 func TestAPIPullReviewMultiLineComment(t *testing.T) {
 	defer tests.PrepareTestEnv(t)()
 	pullIssue := unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{ID: 3})
@@ -253,6 +344,62 @@ func TestAPIPullReviewMultiLineComment(t *testing.T) {
 	req = NewRequestf(t, http.MethodDelete, "/api/v1/repos/%s/%s/pulls/%d/reviews/%d", repo.OwnerName, repo.Name, pullIssue.Index, review2.ID).
 		AddTokenAuth(token)
 	MakeRequest(t, req, http.StatusNoContent)
+}
+
+func TestAPIPullReviewList(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	pullIssue := unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{ID: 3})
+	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: pullIssue.RepoID})
+	reviewsURL := fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews", repo.FullName(), pullIssue.Index)
+
+	// Review 6 belongs to user2 and is pending. It sorts between reviews 5 and 7.
+	allReviews := []int64{5, 6, 7, 8, 9, 10, 21, 22}
+	visibleReviews := []int64{5, 7, 8, 9, 10, 21, 22}
+	checkReviews := func(t *testing.T, req *RequestWrapper, total int, wantIDs []int64) {
+		t.Helper()
+		resp := MakeRequest(t, req, http.StatusOK)
+		assert.Equal(t, fmt.Sprint(total), resp.Header().Get("X-Total-Count"))
+
+		var reviews []api.PullReview
+		DecodeJSON(t, resp, &reviews)
+		ids := make([]int64, 0, len(reviews))
+		for _, review := range reviews {
+			ids = append(ids, review.ID)
+			if review.ID == 6 {
+				assert.Equal(t, api.ReviewStatePending, review.State)
+			}
+		}
+		assert.Equal(t, wantIDs, ids)
+	}
+
+	for _, test := range []struct {
+		name     string
+		username string
+		wantIDs  []int64
+	}{
+		{"Reviewer", "user2", allReviews},
+		{"Administrator", "user1", allReviews},
+		{"Other user", "user4", visibleReviews},
+		{"Anonymous", "", visibleReviews},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+			req := NewRequest(t, http.MethodGet, reviewsURL)
+			if test.username != "" {
+				token := getTokenForLoggedInUser(t, loginUser(t, test.username), auth_model.AccessTokenScopeReadRepository)
+				req.AddTokenAuth(token)
+			}
+			checkReviews(t, req, len(test.wantIDs), test.wantIDs)
+		})
+	}
+
+	t.Run("Pagination", func(t *testing.T) {
+		token := getTokenForLoggedInUser(t, loginUser(t, "user4"), auth_model.AccessTokenScopeReadRepository)
+		for page, wantIDs := range [][]int64{{5, 7, 8}, {9, 10, 21}, {22}, {}} {
+			req := NewRequestf(t, http.MethodGet, "%s?page=%d&limit=3", reviewsURL, page+1).AddTokenAuth(token)
+			checkReviews(t, req, len(visibleReviews), wantIDs)
+		}
+	})
 }
 
 func TestAPIPullReview(t *testing.T) {
@@ -811,253 +958,217 @@ func reviewsCountCheck(t *testing.T, name string, issueID, reviewerID int64, exp
 	})
 }
 
-func TestAPIPullReviewCommentReplyResolve(t *testing.T) {
-	defer tests.PrepareTestEnv(t)()
+type reviewConversation struct {
+	repo       *repo_model.Repository
+	otherRepo  *repo_model.Repository
+	pullIndex  int64
+	token      string
+	root       api.PullReviewComment
+	reply      api.PullReviewComment
+	getComment func(commentID int64) api.PullReviewComment
+}
+
+func prepareReviewConversation(t *testing.T) reviewConversation {
+	t.Helper()
 	pullIssue := unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{ID: 3})
-	require.NoError(t, pullIssue.LoadAttributes(db.DefaultContext))
+	otherRepo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{OwnerName: "user2", LowerName: "repo20"})
 	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: pullIssue.RepoID})
 
-	// user2 owns repo1 → write access (may resolve); poster is user1.
-	// Scope "all": the 422 case also posts a plain issue comment (write:issue).
-	session := loginUser(t, "user2")
-	token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeAll)
+	token := getTokenForLoggedInUser(t, loginUser(t, "user2"), auth_model.AccessTokenScopeWriteRepository)
 
 	var review api.PullReview
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews", repo.FullName(), pullIssue.Index), &api.CreatePullReviewOptions{
-			Body:  "adversarial pass",
-			Event: api.ReviewStateComment,
-		}).AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusOK)
-		DecodeJSON(t, resp, &review)
-	}
+	req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews", repo.FullName(), pullIssue.Index), &api.CreatePullReviewOptions{
+		Event:    api.ReviewStateComment,
+		Comments: []api.CreatePullReviewComment{{Path: "README.md", Body: "root", NewLineNum: 1}},
+	}).AddTokenAuth(token)
+	DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &review)
 
-	var rootComment api.PullReviewComment
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID), &api.CreatePullReviewCommentOptions{
-			Path:       "README.md",
-			Body:       "finding: loosen the coupling",
-			OldLineNum: 1,
-		}).AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusOK)
-		DecodeJSON(t, resp, &rootComment)
-		assert.False(t, rootComment.Resolved)
-		assert.Nil(t, rootComment.Resolver)
-	}
+	var rootComments []*api.PullReviewComment
+	req = NewRequestf(t, http.MethodGet, "/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID).AddTokenAuth(token)
+	DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &rootComments)
+	require.Len(t, rootComments, 1)
 
-	// reply lands in the same thread and inherits the anchor (#115)
 	var reply api.PullReviewComment
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/comments/%d/replies", repo.FullName(), pullIssue.Index, rootComment.ID), &api.CreatePullReviewCommentReplyOptions{
-			Body: "fix: decoupled in abc123",
-		}).AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusCreated)
-		DecodeJSON(t, resp, &reply)
-		assert.Equal(t, rootComment.ReviewID, reply.ReviewID)
-		assert.Equal(t, rootComment.Path, reply.Path)
-		assert.EqualValues(t, rootComment.LineNum, reply.LineNum)
-		assert.EqualValues(t, rootComment.OldLineNum, reply.OldLineNum)
-	}
+	req = NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID), &api.CreatePullReviewCommentOptions{
+		Path:       "README.md",
+		Body:       "reply",
+		NewLineNum: 1,
+	}).AddTokenAuth(token)
+	DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &reply)
 
-	// in_reply_to is derived from the thread: the head reports 0, replies
-	// point at the head (#119)
-	assert.Zero(t, rootComment.InReplyTo)
-	assert.Equal(t, rootComment.ID, reply.InReplyTo)
-
-	// the review thread now holds both comments, linked via in_reply_to (#119)
-	{
-		req := NewRequestf(t, http.MethodGet, "/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID).
-			AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusOK)
-		var comments []*api.PullReviewComment
-		DecodeJSON(t, resp, &comments)
-		require.Len(t, comments, 2)
-		byID := map[int64]*api.PullReviewComment{comments[0].ID: comments[0], comments[1].ID: comments[1]}
-		assert.Zero(t, byID[rootComment.ID].InReplyTo)
-		assert.Equal(t, rootComment.ID, byID[reply.ID].InReplyTo)
-	}
-
-	// resolve → read back resolver + resolved; idempotent (#115)
-	{
-		req := NewRequestf(t, http.MethodPut, "/api/v1/repos/%s/pulls/%d/comments/%d/resolutions", repo.FullName(), pullIssue.Index, rootComment.ID).
-			AddTokenAuth(token)
-		MakeRequest(t, req, http.StatusNoContent)
-		MakeRequest(t, req, http.StatusNoContent) // idempotent
-	}
-	{
-		req := NewRequestf(t, http.MethodGet, "/api/v1/repos/%s/pulls/%d/reviews/%d/comments/%d", repo.FullName(), pullIssue.Index, review.ID, rootComment.ID).
-			AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusOK)
-		var comment api.PullReviewComment
-		DecodeJSON(t, resp, &comment)
-		assert.True(t, comment.Resolved)
-		require.NotNil(t, comment.Resolver)
-		assert.Equal(t, "user2", comment.Resolver.UserName)
-	}
-
-	// unresolve → cleared (#115)
-	{
-		req := NewRequestf(t, http.MethodDelete, "/api/v1/repos/%s/pulls/%d/comments/%d/resolutions", repo.FullName(), pullIssue.Index, rootComment.ID).
-			AddTokenAuth(token)
-		MakeRequest(t, req, http.StatusNoContent)
-	}
-	{
-		req := NewRequestf(t, http.MethodGet, "/api/v1/repos/%s/pulls/%d/reviews/%d/comments/%d", repo.FullName(), pullIssue.Index, review.ID, rootComment.ID).
-			AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusOK)
-		var comment api.PullReviewComment
-		DecodeJSON(t, resp, &comment)
-		assert.False(t, comment.Resolved)
-		assert.Nil(t, comment.Resolver)
-	}
-
-	// a read-only user may not resolve (CanMarkConversation: poster/write/official)
-	{
-		readOnlySession := loginUser(t, "user8")
-		readOnlyToken := getTokenForLoggedInUser(t, readOnlySession, auth_model.AccessTokenScopeWriteRepository)
-		req := NewRequestf(t, http.MethodPut, "/api/v1/repos/%s/pulls/%d/comments/%d/resolutions", repo.FullName(), pullIssue.Index, rootComment.ID).
-			AddTokenAuth(readOnlyToken)
-		MakeRequest(t, req, http.StatusForbidden)
-	}
-
-	// a plain (non-review) PR comment is not a reply target → 422
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/issues/%d/comments", repo.FullName(), pullIssue.Index), &api.CreateIssueCommentOption{
-			Body: "plain comment",
-		}).AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusCreated)
-		var plain api.Comment
-		DecodeJSON(t, resp, &plain)
-
-		req = NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/comments/%d/replies", repo.FullName(), pullIssue.Index, plain.ID), &api.CreatePullReviewCommentReplyOptions{
-			Body: "should fail",
-		}).AddTokenAuth(token)
-		MakeRequest(t, req, http.StatusUnprocessableEntity)
-	}
-
-	// comment from another PR → 404 (no cross-PR hijack)
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/comments/%d/replies", repo.FullName(), pullIssue.Index+1000, rootComment.ID), &api.CreatePullReviewCommentReplyOptions{
-			Body: "should fail",
-		}).AddTokenAuth(token)
-		MakeRequest(t, req, http.StatusNotFound)
+	return reviewConversation{
+		repo:      repo,
+		otherRepo: otherRepo,
+		pullIndex: pullIssue.Index,
+		token:     token,
+		root:      *rootComments[0],
+		reply:     reply,
+		getComment: func(commentID int64) api.PullReviewComment {
+			var comment api.PullReviewComment
+			req := NewRequestf(t, http.MethodGet, "/api/v1/repos/%s/pulls/%d/reviews/%d/comments/%d", repo.FullName(), pullIssue.Index, review.ID, commentID).AddTokenAuth(token)
+			DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &comment)
+			return comment
+		},
 	}
 }
 
-func TestAPIPullReviewCommentInReplyToBinding(t *testing.T) {
+func resolveConversationURL(repo *repo_model.Repository, commentID int64) string {
+	return fmt.Sprintf("/api/v1/repos/%s/pulls/comments/%d/resolve", repo.FullName(), commentID)
+}
+
+func unresolveConversationURL(repo *repo_model.Repository, commentID int64) string {
+	return fmt.Sprintf("/api/v1/repos/%s/pulls/comments/%d/unresolve", repo.FullName(), commentID)
+}
+
+func TestAPIPullReviewResolveConversation(t *testing.T) {
 	defer tests.PrepareTestEnv(t)()
-	pullIssue := unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{ID: 3})
-	require.NoError(t, pullIssue.LoadAttributes(db.DefaultContext))
-	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: pullIssue.RepoID})
+	c := prepareReviewConversation(t)
 
-	// user2 owns repo1 → write access. Scope "all": the 422 cases also touch
-	// plain issue comments (write:issue).
-	session := loginUser(t, "user2")
-	token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeAll)
+	t.Run("Without write access", func(t *testing.T) {
+		otherToken := getTokenForLoggedInUser(t, loginUser(t, "user4"), auth_model.AccessTokenScopeWriteRepository)
+		req := NewRequest(t, http.MethodPost, resolveConversationURL(c.repo, c.root.ID)).AddTokenAuth(otherToken)
+		MakeRequest(t, req, http.StatusForbidden)
+		assert.Nil(t, c.getComment(c.root.ID).Resolver)
+	})
 
-	var review api.PullReview
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews", repo.FullName(), pullIssue.Index), &api.CreatePullReviewOptions{
-			Body:  "in_reply_to binding",
-			Event: api.ReviewStateComment,
-		}).AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusOK)
-		DecodeJSON(t, resp, &review)
-	}
+	t.Run("Read-only token", func(t *testing.T) {
+		// A read token is not supposed to change anything, even if it's owned by the repository owner.
+		readToken := getTokenForLoggedInUser(t, loginUser(t, "user2"), auth_model.AccessTokenScopeReadRepository)
+		req := NewRequest(t, http.MethodPost, resolveConversationURL(c.repo, c.root.ID)).AddTokenAuth(readToken)
+		MakeRequest(t, req, http.StatusForbidden)
+		assert.Nil(t, c.getComment(c.root.ID).Resolver)
+	})
 
-	var rootComment api.PullReviewComment
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID), &api.CreatePullReviewCommentOptions{
-			Path:       "README.md",
-			Body:       "finding: anchored root of the thread",
-			OldLineNum: 2,
-		}).AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusOK)
-		DecodeJSON(t, resp, &rootComment)
-	}
+	t.Run("Without token", func(t *testing.T) {
+		req := NewRequest(t, http.MethodPost, resolveConversationURL(c.repo, c.root.ID))
+		MakeRequest(t, req, http.StatusUnauthorized)
+		assert.Nil(t, c.getComment(c.root.ID).Resolver)
+	})
 
-	// GitHub-shaped reply: in_reply_to threads instead of forking (#119);
-	// replies answer with 201 Created like the /replies endpoint
-	var reply api.PullReviewComment
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID), &api.CreatePullReviewCommentOptions{
-			Body:      "reply via in_reply_to",
-			InReplyTo: rootComment.ID,
-		}).AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusCreated)
-		DecodeJSON(t, resp, &reply)
-		assert.Equal(t, rootComment.ReviewID, reply.ReviewID)
-		assert.Equal(t, rootComment.Path, reply.Path)
-		assert.EqualValues(t, rootComment.LineNum, reply.LineNum)
-		assert.EqualValues(t, rootComment.OldLineNum, reply.OldLineNum)
-		assert.Equal(t, rootComment.ID, reply.InReplyTo)
-	}
-
-	// a second (pending) review in the path does not hijack the thread: the
-	// reply lands on the parent's review
-	var pendingReview api.PullReview
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews", repo.FullName(), pullIssue.Index), &api.CreatePullReviewOptions{Body: "pending draft"}).
-			AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusOK)
-		DecodeJSON(t, resp, &pendingReview)
-	}
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, pendingReview.ID), &api.CreatePullReviewCommentOptions{
-			Body:      "reply from another review context",
-			InReplyTo: rootComment.ID,
-		}).AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusCreated)
-		var reply2 api.PullReviewComment
-		DecodeJSON(t, resp, &reply2)
-		assert.Equal(t, rootComment.ReviewID, reply2.ReviewID)
-		assert.Equal(t, rootComment.ID, reply2.InReplyTo)
-	}
-
-	// in_reply_to combined with anchor fields → 422
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID), &api.CreatePullReviewCommentOptions{
-			Path:      "README.md",
-			Body:      "ambiguous",
-			InReplyTo: rootComment.ID,
-		}).AddTokenAuth(token)
-		MakeRequest(t, req, http.StatusUnprocessableEntity)
-	}
-
-	// in_reply_to with empty body → 422
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID), &api.CreatePullReviewCommentOptions{
-			InReplyTo: rootComment.ID,
-		}).AddTokenAuth(token)
-		MakeRequest(t, req, http.StatusUnprocessableEntity)
-	}
-
-	// nonexistent in_reply_to → 404
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID), &api.CreatePullReviewCommentOptions{
-			Body:      "dangling parent",
-			InReplyTo: rootComment.ID + 100000,
-		}).AddTokenAuth(token)
+	t.Run("Comment of another repository", func(t *testing.T) {
+		req := NewRequest(t, http.MethodPost, resolveConversationURL(c.otherRepo, c.root.ID)).AddTokenAuth(c.token)
 		MakeRequest(t, req, http.StatusNotFound)
-	}
+	})
 
-	// non-code comment target → 422
-	{
-		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/issues/%d/comments", repo.FullName(), pullIssue.Index), &api.CreateIssueCommentOption{
+	t.Run("Unknown comment", func(t *testing.T) {
+		req := NewRequest(t, http.MethodPost, resolveConversationURL(c.repo, 999999)).AddTokenAuth(c.token)
+		MakeRequest(t, req, http.StatusNotFound)
+	})
+
+	t.Run("Not a code comment", func(t *testing.T) {
+		token := getTokenForLoggedInUser(t, loginUser(t, "user2"), auth_model.AccessTokenScopeWriteRepository, auth_model.AccessTokenScopeWriteIssue)
+		var issueComment api.Comment
+		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/issues/%d/comments", c.repo.FullName(), c.pullIndex), &api.CreateIssueCommentOption{
 			Body: "plain comment",
 		}).AddTokenAuth(token)
-		resp := MakeRequest(t, req, http.StatusCreated)
-		var plain api.Comment
-		DecodeJSON(t, resp, &plain)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusCreated), &issueComment)
 
-		req = NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews/%d/comments", repo.FullName(), pullIssue.Index, review.ID), &api.CreatePullReviewCommentOptions{
-			Body:      "should fail",
-			InReplyTo: plain.ID,
-		}).AddTokenAuth(token)
+		req = NewRequest(t, http.MethodPost, resolveConversationURL(c.repo, issueComment.ID)).AddTokenAuth(token)
 		MakeRequest(t, req, http.StatusUnprocessableEntity)
-	}
+	})
 
-	// review creation with comments has no in_reply_to surface — the review
-	// comments array keeps fresh anchoring only (compile-level: the field
-	// lives on CreatePullReviewCommentOptions, not CreatePullReviewComment)
+	t.Run("PR author without write access", func(t *testing.T) {
+		baseRepo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 10})
+		forkRepo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 11})
+		author := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: forkRepo.OwnerID})
+
+		authorToken := getTokenForLoggedInUser(t, loginUser(t, author.Name), auth_model.AccessTokenScopeWriteRepository)
+		req := NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/contents/fork-change.md", forkRepo.FullName()), &api.CreateFileOptions{
+			FileOptions:   api.FileOptions{BranchName: "master", NewBranchName: "fork-change"},
+			ContentBase64: base64.StdEncoding.EncodeToString([]byte("fork change\n")),
+		}).AddTokenAuth(authorToken)
+		MakeRequest(t, req, http.StatusCreated)
+
+		var pull api.PullRequest
+		req = NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls", baseRepo.FullName()), &api.CreatePullRequestOption{
+			Head:  fmt.Sprintf("%s:fork-change", author.Name),
+			Base:  "master",
+			Title: "pull request from a fork",
+		}).AddTokenAuth(authorToken)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusCreated), &pull)
+
+		ownerToken := getTokenForLoggedInUser(t, loginUser(t, baseRepo.OwnerName), auth_model.AccessTokenScopeWriteRepository)
+		var review api.PullReview
+		req = NewRequestWithJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/repos/%s/pulls/%d/reviews", baseRepo.FullName(), pull.Index), &api.CreatePullReviewOptions{
+			Event:    api.ReviewStateComment,
+			Comments: []api.CreatePullReviewComment{{Path: "fork-change.md", Body: "root", NewLineNum: 1}},
+		}).AddTokenAuth(ownerToken)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &review)
+
+		var comments []*api.PullReviewComment
+		req = NewRequestf(t, http.MethodGet, "/api/v1/repos/%s/pulls/%d/reviews/%d/comments", baseRepo.FullName(), pull.Index, review.ID).AddTokenAuth(ownerToken)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &comments)
+		require.Len(t, comments, 1)
+
+		var resolved api.PullReviewComment
+		req = NewRequest(t, http.MethodPost, resolveConversationURL(baseRepo, comments[0].ID)).AddTokenAuth(authorToken)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &resolved)
+		require.NotNil(t, resolved.Resolver)
+		assert.Equal(t, author.Name, resolved.Resolver.UserName)
+	})
+
+	t.Run("Resolve via a reply resolves the conversation root", func(t *testing.T) {
+		var resolved api.PullReviewComment
+		req := NewRequest(t, http.MethodPost, resolveConversationURL(c.repo, c.reply.ID)).AddTokenAuth(c.token)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &resolved)
+		assert.Equal(t, c.root.ID, resolved.ID)
+		require.NotNil(t, resolved.Resolver)
+		assert.Equal(t, "user2", resolved.Resolver.UserName)
+
+		require.NotNil(t, c.getComment(c.root.ID).Resolver)
+		assert.Nil(t, c.getComment(c.reply.ID).Resolver)
+	})
+
+	t.Run("Resolve is idempotent", func(t *testing.T) {
+		var resolved api.PullReviewComment
+		req := NewRequest(t, http.MethodPost, resolveConversationURL(c.repo, c.root.ID)).AddTokenAuth(c.token)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &resolved)
+		require.NotNil(t, resolved.Resolver)
+		assert.Equal(t, "user2", resolved.Resolver.UserName)
+	})
+}
+
+func TestAPIPullReviewUnresolveConversation(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	c := prepareReviewConversation(t)
+
+	req := NewRequest(t, http.MethodPost, resolveConversationURL(c.repo, c.root.ID)).AddTokenAuth(c.token)
+	MakeRequest(t, req, http.StatusOK)
+
+	t.Run("Without write access", func(t *testing.T) {
+		otherToken := getTokenForLoggedInUser(t, loginUser(t, "user4"), auth_model.AccessTokenScopeWriteRepository)
+		req := NewRequest(t, http.MethodPost, unresolveConversationURL(c.repo, c.root.ID)).AddTokenAuth(otherToken)
+		MakeRequest(t, req, http.StatusForbidden)
+		require.NotNil(t, c.getComment(c.root.ID).Resolver)
+	})
+
+	t.Run("Read-only token", func(t *testing.T) {
+		// A read token is not supposed to change anything, even if it's owned by the repository owner.
+		readToken := getTokenForLoggedInUser(t, loginUser(t, "user2"), auth_model.AccessTokenScopeReadRepository)
+		req := NewRequest(t, http.MethodPost, unresolveConversationURL(c.repo, c.root.ID)).AddTokenAuth(readToken)
+		MakeRequest(t, req, http.StatusForbidden)
+		require.NotNil(t, c.getComment(c.root.ID).Resolver)
+	})
+
+	t.Run("Without token", func(t *testing.T) {
+		req := NewRequest(t, http.MethodPost, unresolveConversationURL(c.repo, c.root.ID))
+		MakeRequest(t, req, http.StatusUnauthorized)
+		require.NotNil(t, c.getComment(c.root.ID).Resolver)
+	})
+
+	t.Run("Unresolve via a reply unresolves the conversation root", func(t *testing.T) {
+		var unresolved api.PullReviewComment
+		req := NewRequest(t, http.MethodPost, unresolveConversationURL(c.repo, c.reply.ID)).AddTokenAuth(c.token)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &unresolved)
+		assert.Equal(t, c.root.ID, unresolved.ID)
+		assert.Nil(t, unresolved.Resolver)
+		assert.Nil(t, c.getComment(c.root.ID).Resolver)
+	})
+
+	t.Run("Unresolve is idempotent", func(t *testing.T) {
+		var unresolved api.PullReviewComment
+		req := NewRequest(t, http.MethodPost, unresolveConversationURL(c.repo, c.root.ID)).AddTokenAuth(c.token)
+		DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &unresolved)
+		assert.Nil(t, unresolved.Resolver)
+	})
 }

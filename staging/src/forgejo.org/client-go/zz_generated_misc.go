@@ -600,6 +600,25 @@ func (s *MiscService) ListPackages(ctx context.Context, owner string, page int, 
 	return result, &Response{Response: resp}, nil
 }
 
+// OrgAcceptMyTeamInvitation — Accept an invitation to a team for the current user
+// POST /user/team_invitations/{inviteid}/accept
+func (s *MiscService) OrgAcceptMyTeamInvitation(ctx context.Context, inviteid int64, body *AcceptTeamInviteOptions) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/user/team_invitations/%d/accept", inviteid))
+	bodyBytes, err := json.Marshal(body)
+	if err != nil { return nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
+}
+
 // OrgAddTeamMember — Add a team member
 // PUT /teams/{id}/members/{username}
 func (s *MiscService) OrgAddTeamMember(ctx context.Context, id int64, username string) (*Response, error) {
@@ -621,6 +640,22 @@ func (s *MiscService) OrgAddTeamMember(ctx context.Context, id int64, username s
 func (s *MiscService) OrgAddTeamRepository(ctx context.Context, id int64, org string, repo string) (*Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/teams/%d/repos/%s/%s", id, org, repo))
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u.String(), nil)
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
+}
+
+// OrgDeclineMyTeamInvitation — Decline an invitation to a team for the current user
+// POST /user/team_invitations/{inviteid}/decline
+func (s *MiscService) OrgDeclineMyTeamInvitation(ctx context.Context, inviteid int64) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/user/team_invitations/%d/decline", inviteid))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), nil)
 	if err != nil { return nil, fmt.Errorf("request: %w", err) }
 
 	resp, err := s.client.client.Do(req)
@@ -669,6 +704,24 @@ func (s *MiscService) OrgEditTeam(ctx context.Context, id int64, body *EditTeamO
 	return &result, &Response{Response: resp}, nil
 }
 
+// OrgGetMyTeamInvitation — Get an invitation to a team for the current user
+// GET /user/team_invitations/{inviteid}
+func (s *MiscService) OrgGetMyTeamInvitation(ctx context.Context, inviteid int64) (*TeamInvite, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/user/team_invitations/%d", inviteid))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result TeamInvite
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
 // OrgGetTeam — Get a team
 // GET /teams/{id}
 func (s *MiscService) OrgGetTeam(ctx context.Context, id int64) (*Team, *Response, error) {
@@ -683,6 +736,24 @@ func (s *MiscService) OrgGetTeam(ctx context.Context, id int64) (*Team, *Respons
 	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
 
 	var result Team
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
+// OrgGetTeamInvitation — Get an invitation to a team
+// GET /teams/{teamid}/invitations/{inviteid}
+func (s *MiscService) OrgGetTeamInvitation(ctx context.Context, teamid int64, inviteid int64) (*TeamInvite, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/teams/%d/invitations/%d", teamid, inviteid))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result TeamInvite
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
 	return &result, &Response{Response: resp}, nil
 }
@@ -709,6 +780,28 @@ func (s *MiscService) OrgListCurrentUserOrgs(ctx context.Context, page int, limi
 	return result, &Response{Response: resp}, nil
 }
 
+// OrgListCurrentUserTeamInvitations — List the current user's team invitations
+// GET /user/team_invitations
+func (s *MiscService) OrgListCurrentUserTeamInvitations(ctx context.Context, page int, limit int) ([]TeamInvite, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/user/team_invitations"))
+	qry := u.Query()
+	if page != 0 { qry.Set("page", fmt.Sprintf("%v", page)) }
+	if limit != 0 { qry.Set("limit", fmt.Sprintf("%v", limit)) }
+	u.RawQuery = qry.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result []TeamInvite
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
+	return result, &Response{Response: resp}, nil
+}
+
 // OrgListTeamActivityFeeds — List a team's activity feeds
 // GET /teams/{id}/activities/feeds
 func (s *MiscService) OrgListTeamActivityFeeds(ctx context.Context, id int64, date string, page int, limit int) ([]Activity, *Response, error) {
@@ -728,6 +821,28 @@ func (s *MiscService) OrgListTeamActivityFeeds(ctx context.Context, id int64, da
 	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
 
 	var result []Activity
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
+	return result, &Response{Response: resp}, nil
+}
+
+// OrgListTeamInvitations — List the invitations to a team
+// GET /teams/{teamid}/invitations
+func (s *MiscService) OrgListTeamInvitations(ctx context.Context, teamid int64, page int, limit int) ([]TeamInvite, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/teams/%d/invitations", teamid))
+	qry := u.Query()
+	if page != 0 { qry.Set("page", fmt.Sprintf("%v", page)) }
+	if limit != 0 { qry.Set("limit", fmt.Sprintf("%v", limit)) }
+	u.RawQuery = qry.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result []TeamInvite
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
 	return result, &Response{Response: resp}, nil
 }
@@ -810,6 +925,22 @@ func (s *MiscService) OrgListTeamRepos(ctx context.Context, id int64, page int, 
 	var result []Repository
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
 	return result, &Response{Response: resp}, nil
+}
+
+// OrgRemoveTeamInvitation — Remove a team invitation
+// DELETE /teams/{teamid}/invitations/{inviteid}
+func (s *MiscService) OrgRemoveTeamInvitation(ctx context.Context, teamid int64, inviteid int64) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/teams/%d/invitations/%d", teamid, inviteid))
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
 }
 
 // OrgRemoveTeamMember — Remove a team member

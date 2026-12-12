@@ -120,8 +120,9 @@ type CreatePullReviewCommentOptions struct {
 }
 
 // CreatePullReviewCommentReplyOptions are options to reply to a pull review comment
-// (the reply inherits the parent comment's file/line anchor)
 type CreatePullReviewCommentReplyOptions struct {
+	// The body of the comment
+	// required:true
 	Body string `json:"body" binding:"Required"`
 }
 

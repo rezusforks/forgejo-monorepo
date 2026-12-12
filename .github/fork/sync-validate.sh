@@ -26,12 +26,13 @@ FJ_DIR="$(pwd)/staging/src/forgejo.org/fj"
 SIGNATURES=(
   "go.mod|forgejo.org/client-go => ./staging/src/forgejo.org/client-go"
   "go.mod|forgejo.org/fj => ./staging/src/forgejo.org/fj"
-  # review-thread API delta (#115/#118, #119): reply + resolve + in_reply_to
-  "modules/structs/pull_review.go|CreatePullReviewCommentReplyOptions"
+  # review-thread API delta (#115/#118, #119): reply + resolve + in_reply_to.
+  # The FEATURE-level code signatures moved to features.yaml
+  # (review-thread-replies / -upstream rows), which scope them by generation:
+  # upstream v18 absorbed the feature and renamed its surfaces, so a flat
+  # fork-generation needle here would red every post-absorption line. This
+  # list keeps the deltas that are true on EVERY generation.
   "modules/structs/pull_review.go|InReplyTo int64"
-  "routers/api/v1/api.go|m.Post(\"/replies\", reqToken(), mustNotBeArchived(), bind(api.CreatePullReviewCommentReplyOptions{})"
-  "routers/api/v1/api.go|/resolutions"
-  "routers/api/v1/repo/pull_review.go|createPullReviewCommentReply"
   "routers/api/v1/repo/action.go|LoadRunsAttributes"
   "models/actions/run.go|func LoadRunsAttributes"
   # (#220): the review-comment diff producer must be drained before the
@@ -45,11 +46,8 @@ SIGNATURES=(
   # appears in Find, so a plain needle cannot tell the two functions apart.
   # Second line of defense: models/db/list_test.go TestFindAndCountPaginatesWithoutPage.
   "models/db/list.go|RZ(#164): an absent page must paginate like Find"
-  "routers/api/v1/repo/pull_review.go|CreatePullReviewCommentResolution"
   "services/convert/pull_review.go|codeConversationHeadID"
   "services/convert/pull_review.go|LoadResolveDoers"
-  "templates/swagger/v1_json.tmpl|\"in_reply_to\""
-  "tests/integration/api_pull_review_test.go|TestAPIPullReviewCommentReplyResolve"
   # actions run-ID fallback route (#136): /actions/runs/{id} → canonical index URL
   "routers/web/web.go|}, actions.RunIDFallback)"
   "routers/web/repo/actions/run_id_fallback.go|func RunIDFallback"

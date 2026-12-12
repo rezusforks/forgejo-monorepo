@@ -2390,6 +2390,48 @@ func (s *RepoService) RepoCreateKey(ctx context.Context, owner string, repo stri
 	return &result, &Response{Response: resp}, nil
 }
 
+// RepoCreateProject — Create a project for a user
+// POST /repos/{username}/{reponame}/projects
+func (s *RepoService) RepoCreateProject(ctx context.Context, username string, reponame string, body *CreateOrUpdateProjectOptions) (*Project, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/projects", username, reponame))
+	bodyBytes, err := json.Marshal(body)
+	if err != nil { return nil, nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result Project
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
+// RepoCreateProjectIssue — Add an issue to the project default column
+// POST /repos/{username}/{reponame}/projects/{project_id}/issues
+func (s *RepoService) RepoCreateProjectIssue(ctx context.Context, username string, reponame string, projectId string, projectIssue *CreateProjectIssueOptions) (*ProjectIssue, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/projects/%s/issues", username, reponame, projectId))
+	bodyBytes, err := json.Marshal(projectIssue)
+	if err != nil { return nil, nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result ProjectIssue
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
 // RepoCreatePullRequest — Create a pull request
 // POST /repos/{owner}/{repo}/pulls
 func (s *RepoService) RepoCreatePullRequest(ctx context.Context, owner string, repo string, body *CreatePullRequestOption) (*PullRequest, *Response, error) {
@@ -2472,22 +2514,6 @@ func (s *RepoService) RepoCreatePullReviewCommentReply(ctx context.Context, owne
 	var result PullReviewComment
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
 	return &result, &Response{Response: resp}, nil
-}
-
-// RepoCreatePullReviewCommentResolution — Resolve a pull review conversation
-// PUT /repos/{owner}/{repo}/pulls/{index}/comments/{id}/resolutions
-func (s *RepoService) RepoCreatePullReviewCommentResolution(ctx context.Context, owner string, repo string, index int64, id int64) (*Response, error) {
-	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/pulls/%d/comments/%d/resolutions", owner, repo, index, id))
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u.String(), nil)
-	if err != nil { return nil, fmt.Errorf("request: %w", err) }
-
-	resp, err := s.client.client.Do(req)
-	if err != nil { return nil, fmt.Errorf("do: %w", err) }
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 { return nil, handleError(resp) }
-
-	return &Response{Response: resp}, nil
 }
 
 // RepoCreatePullReviewRequests — Create review requests for a pull request
@@ -2818,6 +2844,22 @@ func (s *RepoService) RepoDeleteKey(ctx context.Context, owner string, repo stri
 	return &Response{Response: resp}, nil
 }
 
+// RepoDeleteProject — Delete a project
+// DELETE /repos/{username}/{reponame}/projects/{project_id}
+func (s *RepoService) RepoDeleteProject(ctx context.Context, username string, reponame string, projectId string) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/projects/%s", username, reponame, projectId))
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
+}
+
 // RepoDeletePullReview — Delete a specific review from a pull request
 // DELETE /repos/{owner}/{repo}/pulls/{index}/reviews/{id}
 func (s *RepoService) RepoDeletePullReview(ctx context.Context, owner string, repo string, index int64, id int64) (*Response, error) {
@@ -2838,22 +2880,6 @@ func (s *RepoService) RepoDeletePullReview(ctx context.Context, owner string, re
 // DELETE /repos/{owner}/{repo}/pulls/{index}/reviews/{id}/comments/{comment}
 func (s *RepoService) RepoDeletePullReviewComment(ctx context.Context, owner string, repo string, index int64, id int64, comment int64) (*Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/pulls/%d/reviews/%d/comments/%d", owner, repo, index, id, comment))
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
-	if err != nil { return nil, fmt.Errorf("request: %w", err) }
-
-	resp, err := s.client.client.Do(req)
-	if err != nil { return nil, fmt.Errorf("do: %w", err) }
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 { return nil, handleError(resp) }
-
-	return &Response{Response: resp}, nil
-}
-
-// RepoDeletePullReviewCommentResolution — Unresolve a pull review conversation
-// DELETE /repos/{owner}/{repo}/pulls/{index}/comments/{id}/resolutions
-func (s *RepoService) RepoDeletePullReviewCommentResolution(ctx context.Context, owner string, repo string, index int64, id int64) (*Response, error) {
-	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/pulls/%d/comments/%d/resolutions", owner, repo, index, id))
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
 	if err != nil { return nil, fmt.Errorf("request: %w", err) }
 
@@ -3706,6 +3732,24 @@ func (s *RepoService) RepoGetNote(ctx context.Context, owner string, repo string
 	return &result, &Response{Response: resp}, nil
 }
 
+// RepoGetProject — Get a project
+// GET /repos/{username}/{reponame}/projects/{project_id}
+func (s *RepoService) RepoGetProject(ctx context.Context, username string, reponame string, projectId string) (*Project, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/projects/%s", username, reponame, projectId))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result Project
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
 // RepoGetPullRequest — Get a pull request
 // GET /repos/{owner}/{repo}/pulls/{index}
 func (s *RepoService) RepoGetPullRequest(ctx context.Context, owner string, repo string, index int64) (*PullRequest, *Response, error) {
@@ -4393,6 +4437,42 @@ func (s *RepoService) RepoListPinnedPullRequests(ctx context.Context, owner stri
 	return result, &Response{Response: resp}, nil
 }
 
+// RepoListProjectIssues — List issues of the project
+// GET /repos/{username}/{reponame}/projects/{project_id}/issues
+func (s *RepoService) RepoListProjectIssues(ctx context.Context, username string, reponame string, projectId string) ([]ProjectIssue, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/projects/%s/issues", username, reponame, projectId))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result []ProjectIssue
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
+	return result, &Response{Response: resp}, nil
+}
+
+// RepoListProjects — Get a list of projects
+// GET /repos/{username}/{reponame}/projects
+func (s *RepoService) RepoListProjects(ctx context.Context, username string, reponame string) ([]Project, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/projects", username, reponame))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result []Project
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
+	return result, &Response{Response: resp}, nil
+}
+
 // RepoListPullRequests — List a repo's pull requests. If a pull request is selected but fails to be retrieved for any reason, it will be a null value in the list of results.
 // GET /repos/{owner}/{repo}/pulls
 func (s *RepoService) RepoListPullRequests(ctx context.Context, owner string, repo string, state string, sort string, milestone int64, labels []interface{}, poster string, base string, head string, page int, limit int) ([]PullRequest, *Response, error) {
@@ -4838,9 +4918,27 @@ func (s *RepoService) RepoRerunActionJob(ctx context.Context, owner string, repo
 	return &Response{Response: resp}, nil
 }
 
+// RepoResolvePullReviewConversation — Resolve the review conversation a pull review comment belongs to
+// POST /repos/{owner}/{repo}/pulls/comments/{id}/resolve
+func (s *RepoService) RepoResolvePullReviewConversation(ctx context.Context, owner string, repo string, id int64) (*PullReviewComment, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/pulls/comments/%d/resolve", owner, repo, id))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result PullReviewComment
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
 // RepoSearch — Search for repositories
 // GET /repos/search
-func (s *RepoService) RepoSearch(ctx context.Context, q string, topic bool, includeDesc bool, uid int64, priorityOwnerId int64, teamId int64, starredBy int64, private bool, isPrivate bool, template bool, archived bool, mode string, exclusive bool, sort string, order string, page int, limit int) (*SearchResults, *Response, error) {
+func (s *RepoService) RepoSearch(ctx context.Context, q string, topic bool, includeDesc bool, uid int64, priorityOwnerId int64, teamId int64, starredBy int64, private bool, isPrivate bool, template bool, archived bool, language string, mode string, exclusive bool, sort string, order string, page int, limit int) (*SearchResults, *Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/repos/search"))
 	qry := u.Query()
 	if q != "" { qry.Set("q", fmt.Sprintf("%v", q)) }
@@ -4854,6 +4952,7 @@ func (s *RepoService) RepoSearch(ctx context.Context, q string, topic bool, incl
 	if isPrivate != false { qry.Set("is_private", fmt.Sprintf("%v", isPrivate)) }
 	if template != false { qry.Set("template", fmt.Sprintf("%v", template)) }
 	if archived != false { qry.Set("archived", fmt.Sprintf("%v", archived)) }
+	if language != "" { qry.Set("language", fmt.Sprintf("%v", language)) }
 	if mode != "" { qry.Set("mode", fmt.Sprintf("%v", mode)) }
 	if exclusive != false { qry.Set("exclusive", fmt.Sprintf("%v", exclusive)) }
 	if sort != "" { qry.Set("sort", fmt.Sprintf("%v", sort)) }
@@ -5105,6 +5204,24 @@ func (s *RepoService) RepoUnDismissPullReview(ctx context.Context, owner string,
 	return &result, &Response{Response: resp}, nil
 }
 
+// RepoUnresolvePullReviewConversation — Unresolve the review conversation a pull review comment belongs to
+// POST /repos/{owner}/{repo}/pulls/comments/{id}/unresolve
+func (s *RepoService) RepoUnresolvePullReviewConversation(ctx context.Context, owner string, repo string, id int64) (*PullReviewComment, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/pulls/comments/%d/unresolve", owner, repo, id))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result PullReviewComment
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
 // RepoUpdateAvatar — Update a repository's avatar
 // POST /repos/{owner}/{repo}/avatar
 func (s *RepoService) RepoUpdateAvatar(ctx context.Context, owner string, repo string, body *UpdateRepoAvatarOption) (*Response, error) {
@@ -5162,6 +5279,25 @@ func (s *RepoService) RepoUpdateFile(ctx context.Context, owner string, repo str
 	var result FileResponse
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
 	return &result, &Response{Response: resp}, nil
+}
+
+// RepoUpdateProject — Update a project
+// PATCH /repos/{username}/{reponame}/projects/{project_id}
+func (s *RepoService) RepoUpdateProject(ctx context.Context, username string, reponame string, projectId string, project *CreateOrUpdateProjectOptions) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/repos/%s/%s/projects/%s", username, reponame, projectId))
+	bodyBytes, err := json.Marshal(project)
+	if err != nil { return nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
 }
 
 // RepoUpdatePullRequest — Merge PR's baseBranch into headBranch

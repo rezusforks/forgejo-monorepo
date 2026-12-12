@@ -80,6 +80,13 @@
   overflow-inline: auto;
 }
 
+.repository .filter.menu > h1 {
+  margin: 0;
+  margin-inline-end: auto;
+  flex-basis: min-content; /* heading should wrap before other flex items do */
+  flex-grow: 1;
+}
+
 .repository .filter.menu .label-filter .menu .info {
   display: inline-block;
   padding: 0.5rem 0;
@@ -195,12 +202,9 @@ td .commit-summary {
   white-space: normal;
 }
 
-.commit-list .js-toggle-commit-body {
-  margin: 0 0 0 0.25em;
-}
-
-.commit-list .commit-status {
-  margin: 0 0 0 0.25em;
+.commit-list td.message > .message-row {
+  display: flex;
+  gap: 0.25em;
 }
 
 .latest-commit {
@@ -888,11 +892,31 @@ citation-information .tab:not(.active) {
 
 .singular-commit {
   display: flex;
-  align-items: center;
+  align-items: first baseline;
+}
+
+.singular-commit .message-wrapper {
+  position: relative;
+  flex-grow: 1;
+}
+
+.singular-commit .message-wrapper .commit-summary {
+  display: inline-block;
+  width: calc(100% - 32px);
+  vertical-align: middle;
+}
+
+.singular-commit .commit-body-toggle > summary {
+  position: absolute;
+  top: 2.5px;
+  inset-inline-end: 0;
 }
 
 .singular-commit .badge {
   height: 30px !important;
+  flex-shrink: 0;
+  position: relative;
+  top: 8px; /* align with first baseline */
 }
 
 .singular-commit .shabox .sha.label {
@@ -997,6 +1021,7 @@ citation-information .tab:not(.active) {
   background: var(--color-light);
 }
 
+.repository.quickstart .markup,
 .repository.view.issue .comment-list .comment .markup {
   font-size: 14px;
 }
@@ -1668,6 +1693,10 @@ details.repo-search-result summary::marker {
   flex-wrap: wrap;
 }
 
+.repository .activity-header > h1 {
+  margin: 0;
+}
+
 /* if the element is for a checkbox, then it should have a padding-left to align to the checkbox's text */
 .repository.settings.branches .branch-protection .ui.checkbox .help,
 .repository.settings.branches .branch-protection .checkbox-sub-item {
@@ -2233,6 +2262,16 @@ tbody.commit-list {
   tr.commit-list {
     width: 1127px;
   }
+}
+
+details.commit-body-toggle {
+  display: contents;
+  width: fit-content;
+}
+
+details.commit-body-toggle > summary.ellipsis-button {
+  display: inline-block;
+  width: fit-content;
 }
 
 .commit-body {

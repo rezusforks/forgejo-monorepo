@@ -17,6 +17,7 @@ import (
 	"forgejo.org/modules/git"
 	"forgejo.org/modules/gitrepo"
 	"forgejo.org/modules/log"
+	"forgejo.org/modules/markup/markdown"
 	"forgejo.org/modules/optional"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/util"
@@ -112,6 +113,17 @@ func ValidateCodeCommentLineRange(extraLinesCount int64) error {
 	}
 	if setting.UI.MaxCodeCommentLines > 0 && extraLinesCount+1 > int64(setting.UI.MaxCodeCommentLines) {
 		return fmt.Errorf("a code comment may span at most %d lines", setting.UI.MaxCodeCommentLines)
+	}
+	return nil
+}
+
+// ErrMultipleSuggestions is returned when a code comment carries more than one suggestion block.
+var ErrMultipleSuggestions = errors.New("a review comment may contain at most one suggestion")
+
+// ValidateCodeCommentSuggestions ensures a code comment carries at most one suggestion block
+func ValidateCodeCommentSuggestions(content string) error {
+	if len(markdown.ExtractSuggestions(content)) > 1 {
+		return ErrMultipleSuggestions
 	}
 	return nil
 }
@@ -577,4 +589,47 @@ func DismissReview(ctx context.Context, reviewID, repoID int64, message string, 
 	notify_service.PullReviewDismiss(ctx, doer, review, comment)
 
 	return comment, nil
+}
+
+// MarkConversation resolves or unresolves the code conversation that comment belongs to, which can be any
+// comment of the conversation. It returns the conversation's first comment, the one holding the resolved mark.
+func MarkConversation(ctx context.Context, comment *issues_model.Comment, doer *user_model.User, isResolve bool) (*issues_model.Comment, error) {
+	if err := comment.LoadIssue(ctx); err != nil {
+		return nil, fmt.Errorf("load issue of comment %d: %w", comment.ID, err)
+	}
+	if !comment.Issue.IsPull {
+		return nil, util.NewNotExistErrorf("comment does not belong to a pull request")
+	}
+	if comment.Type != issues_model.CommentTypeCode {
+		return nil, util.NewInvalidArgumentErrorf("comment is not part of a review conversation")
+	}
+
+	canMark, err := issues_model.CanMarkConversation(ctx, comment.Issue, doer)
+	if err != nil {
+		return nil, fmt.Errorf("check permission to mark conversation of comment %d: %w", comment.ID, err)
+	}
+	if !canMark {
+		return nil, util.NewPermissionDeniedErrorf("user is not allowed to resolve this conversation")
+	}
+
+	root, err := conversationRoot(ctx, comment, doer)
+	if err != nil {
+		return nil, err
+	}
+	if err := issues_model.MarkConversation(ctx, root, doer, isResolve); err != nil {
+		return nil, fmt.Errorf("mark conversation of comment %d: %w", root.ID, err)
+	}
+
+	return conversationRoot(ctx, comment, doer)
+}
+
+func conversationRoot(ctx context.Context, comment *issues_model.Comment, doer *user_model.User) (*issues_model.Comment, error) {
+	conversation, err := issues_model.FetchCodeConversation(ctx, comment, doer)
+	if err != nil {
+		return nil, fmt.Errorf("fetch conversation of comment %d: %w", comment.ID, err)
+	}
+	if len(conversation) == 0 || conversation[0].Review == nil {
+		return nil, util.NewNotExistErrorf("review conversation of comment %d does not exist", comment.ID)
+	}
+	return conversation[0], nil
 }

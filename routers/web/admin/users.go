@@ -15,6 +15,7 @@ import (
 	"forgejo.org/models/auth"
 	"forgejo.org/models/db"
 	org_model "forgejo.org/models/organization"
+	quota_model "forgejo.org/models/quota"
 	repo_model "forgejo.org/models/repo"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/auth/password"
@@ -48,7 +49,7 @@ func Users(ctx *context.Context) {
 	ctx.Data["PageIsAdminUsers"] = true
 
 	extraParamStrings := map[string]string{}
-	statusFilterKeys := []string{"is_active", "is_admin", "is_restricted", "is_2fa_enabled", "is_prohibit_login", "account_type"}
+	statusFilterKeys := []string{"is_active", "is_admin", "is_restricted", "is_bot", "is_2fa_enabled", "is_prohibit_login", "account_type"}
 	statusFilterMap := map[string]string{}
 	for _, filterKey := range statusFilterKeys {
 		paramKey := "status_filter[" + filterKey + "]"
@@ -92,6 +93,7 @@ func Users(ctx *context.Context) {
 		IsActive:           optional.ParseBool(statusFilterMap["is_active"]),
 		IsAdmin:            optional.ParseBool(statusFilterMap["is_admin"]),
 		IsRestricted:       optional.ParseBool(statusFilterMap["is_restricted"]),
+		IsBot:              optional.ParseBool(statusFilterMap["is_bot"]),
 		IsTwoFactorEnabled: optional.ParseBool(statusFilterMap["is_2fa_enabled"]),
 		IsProhibitLogin:    optional.ParseBool(statusFilterMap["is_prohibit_login"]),
 		AccountType:        accountTypeFilter,
@@ -267,6 +269,15 @@ func prepareUserInfo(ctx *context.Context) *user_model.User {
 		return nil
 	}
 	ctx.Data["TwoFactorEnabled"] = hasTwoFactor
+
+	defaultGroups, quotaGroups, err := quota_model.GetGroupsForUserMember(ctx, u.ID)
+	if err != nil {
+		ctx.ServerError("quota_model.GetGroupsForUserMember", err)
+		return nil
+	}
+
+	ctx.Data["DefaultGroups"] = defaultGroups
+	ctx.Data["QuotaGroups"] = quotaGroups
 
 	return u
 }
@@ -457,6 +468,7 @@ func EditUserPost(ctx *context.Context) {
 		Visibility:              optional.Some(form.Visibility),
 		Language:                optional.Some(form.Language),
 		KeepEmailPrivate:        optional.Some(form.HideEmail),
+		IsBot:                   optional.Some(form.Bot),
 	}
 
 	if err := user_service.UpdateUser(ctx, u, opts); err != nil {
@@ -492,6 +504,12 @@ func EditUserPost(ctx *context.Context) {
 				return
 			}
 		}
+	}
+
+	err := quota_model.UpdateGroupsForUser(ctx, u.ID, form.OldQuotaGroups, form.NewQuotaGroups)
+	if err != nil {
+		ctx.ServerError("quota_model.UpdateGroupsForUser", err)
+		return
 	}
 
 	ctx.Flash.Success(ctx.Tr("admin.users.update_profile_success"))

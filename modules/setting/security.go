@@ -6,6 +6,7 @@ package setting
 import (
 	"encoding/base64"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -23,7 +24,6 @@ var (
 	// Security settings
 	InstallLock                        bool
 	SecretKey                          string
-	InternalToken                      string // internal access token
 	LogInRememberDays                  int
 	GlobalTwoFactorRequirement         TwoFactorRequirementType
 	CookieRememberName                 string
@@ -32,6 +32,7 @@ var (
 	ReverseProxyAuthFullName           string
 	ReverseProxyLimit                  int
 	ReverseProxyTrustedProxies         []string
+	ReverseProxyTrustedProxiesTester   *TrustedReverseProxy
 	MinPasswordLength                  int
 	ImportLocalPaths                   bool
 	DisableGitHooks                    bool
@@ -174,31 +175,32 @@ func loadAsymmetricSigningKeyPath(sec ConfigSection, pfx, defaultFile string) *s
 }
 
 type (
-	checkFunc   func(rootCfg ConfigProvider, cfgSection, pfx string) error
+	checkFunc func(rootCfg ConfigProvider, cfgSection, pfx string) error
+	checkSpec struct {
+		algCheck      func(algorithm string) bool
+		validAlgs     *[]string
+		forbiddenCfgs []string
+	}
 	checkKeyCfg struct {
 		signing      checkFunc
 		verification checkFunc
 	}
 )
 
-func checkSigningOnlyAsymmetric(rootCfg ConfigProvider, cfgSection, pfx string) error {
+func checkSigningSpec(rootCfg ConfigProvider, cfgSection, pfx string, cspec checkSpec) error {
 	sec := rootCfg.Section(cfgSection)
 	cfgAlg := pfx + "SIGNING_ALGORITHM"
 
 	if sec.HasKey(cfgAlg) {
 		alg := sec.Key(cfgAlg).String()
-		if !jwtx.IsValidAsymmetricAlgorithm(alg) {
+		if !cspec.algCheck(alg) {
 			return fmt.Errorf("Unexpected algorithm: %s = %s, needs to be one of %v",
-				cfgAlg, alg, jwtx.ValidAsymmetricAlgorithms)
+				cfgAlg, alg, *cspec.validAlgs)
 		}
 	}
 
-	noCfg := []string{
-		pfx + "SECRET_URI",
-		pfx + "SECRET",
-	}
-
-	for _, cfg := range noCfg {
+	for _, cfg := range cspec.forbiddenCfgs {
+		cfg = pfx + cfg
 		if sec.HasKey(cfg) {
 			return fmt.Errorf("Invalid config key: %s - must be removed", cfg)
 		}
@@ -207,7 +209,7 @@ func checkSigningOnlyAsymmetric(rootCfg ConfigProvider, cfgSection, pfx string) 
 	return nil
 }
 
-func checkValidationOnlyAsymmetric(rootCfg ConfigProvider, cfgSection, pfx string) error {
+func checkValidationSpec(rootCfg ConfigProvider, cfgSection, pfx string, cspec checkSpec) error {
 	sec := rootCfg.Section(cfgSection)
 	cfg := pfx + "KEYS_ACCEPTED"
 
@@ -222,18 +224,83 @@ func checkValidationOnlyAsymmetric(rootCfg ConfigProvider, cfgSection, pfx strin
 			continue
 		}
 
-		if !jwtx.IsValidAsymmetricAlgorithm(algo) {
+		if !cspec.algCheck(algo) {
 			return fmt.Errorf("Unexpected algorithm: %s = %s, needs to be one of %v",
-				cfg, algo, jwtx.ValidAsymmetricAlgorithms)
+				cfg, algo, *cspec.validAlgs)
 		}
 	}
 	return nil
+}
+
+////////////////
+// onlyAsymmetric(): Allow only asymmetric algorithms and their config
+
+var specAsymmetric = checkSpec{
+	jwtx.IsValidAsymmetricAlgorithm,
+	&jwtx.ValidAsymmetricAlgorithms,
+	[]string{"SECRET_URI", "SECRET"},
+}
+
+func checkSigningOnlyAsymmetric(rootCfg ConfigProvider, cfgSection, pfx string) error {
+	return checkSigningSpec(rootCfg, cfgSection, pfx, specAsymmetric)
+}
+
+func checkValidationOnlyAsymmetric(rootCfg ConfigProvider, cfgSection, pfx string) error {
+	return checkValidationSpec(rootCfg, cfgSection, pfx, specAsymmetric)
 }
 
 func onlyAsymmetric() checkKeyCfg {
 	return checkKeyCfg{
 		signing:      checkSigningOnlyAsymmetric,
 		verification: checkValidationOnlyAsymmetric,
+	}
+}
+
+////////////////
+// onlySymmetric(): Allow only symmetric algorithms and their config
+
+var specSymmetric = checkSpec{
+	jwtx.IsValidSymmetricAlgorithm,
+	&jwtx.ValidSymmetricAlgorighms,
+	[]string{"SIGNING_PRIVATE_KEY_FILE"},
+}
+
+func checkSigningOnlySymmetric(rootCfg ConfigProvider, cfgSection, pfx string) error {
+	return checkSigningSpec(rootCfg, cfgSection, pfx, specSymmetric)
+}
+
+func checkValidationOnlySymmetric(rootCfg ConfigProvider, cfgSection, pfx string) error {
+	return checkValidationSpec(rootCfg, cfgSection, pfx, specSymmetric)
+}
+
+func onlySymmetric() checkKeyCfg {
+	return checkKeyCfg{
+		signing:      checkSigningOnlySymmetric,
+		verification: checkValidationOnlySymmetric,
+	}
+}
+
+////////////////
+// onlyHS256(): Allow only HS256
+
+var specHS256 = checkSpec{
+	func(alg string) bool { return (alg == "HS256") },
+	&[]string{"HS256"},
+	[]string{"SIGNING_PRIVATE_KEY_FILE"},
+}
+
+func checkSigningOnlyHS256(rootCfg ConfigProvider, cfgSection, pfx string) error {
+	return checkSigningSpec(rootCfg, cfgSection, pfx, specHS256)
+}
+
+func checkValidationOnlyHS256(rootCfg ConfigProvider, cfgSection, pfx string) error {
+	return checkValidationSpec(rootCfg, cfgSection, pfx, specHS256)
+}
+
+func onlyHS256() checkKeyCfg {
+	return checkKeyCfg{
+		signing:      checkSigningOnlyHS256,
+		verification: checkValidationOnlyHS256,
 	}
 }
 
@@ -411,25 +478,6 @@ func loadKeyCfg(rootCfg ConfigProvider, cfgSection, pfx, defaultAlg, defaultPriv
 	return nil, err
 }
 
-// generateSaveInternalToken generates and saves the internal token to app.ini
-func generateSaveInternalToken(rootCfg ConfigProvider) {
-	token, err := generate.NewInternalToken()
-	if err != nil {
-		log.Fatal("Error generate internal token: %v", err)
-	}
-
-	InternalToken = token
-	saveCfg, err := rootCfg.PrepareSaving()
-	if err != nil {
-		log.Fatal("Error saving internal token: %v", err)
-	}
-	rootCfg.Section("security").Key("INTERNAL_TOKEN").SetValue(token)
-	saveCfg.Section("security").Key("INTERNAL_TOKEN").SetValue(token)
-	if err = saveCfg.Save(); err != nil {
-		log.Fatal("Error saving internal token: %v", err)
-	}
-}
-
 func loadSecurityFrom(rootCfg ConfigProvider) {
 	sec := rootCfg.Section("security")
 	InstallLock = HasInstallLock(rootCfg)
@@ -456,6 +504,19 @@ func loadSecurityFrom(rootCfg ConfigProvider) {
 		ReverseProxyTrustedProxies = []string{"127.0.0.0/8", "::1/128"}
 	}
 
+	ReverseProxyTrustedProxiesTester = &TrustedReverseProxy{}
+	for _, n := range ReverseProxyTrustedProxies {
+		var err error
+		if !strings.Contains(n, "/") {
+			err = ReverseProxyTrustedProxiesTester.AddTrustedProxy(n)
+		} else {
+			err = ReverseProxyTrustedProxiesTester.AddTrustedNetwork(n)
+		}
+		if err != nil {
+			log.Fatal("An error occurred while processing REVERSE_PROXY_TRUSTED_PROXIES: %s", err)
+		}
+	}
+
 	MinPasswordLength = sec.Key("MIN_PASSWORD_LENGTH").MustInt(8)
 	ImportLocalPaths = sec.Key("IMPORT_LOCAL_PATHS").MustBool(false)
 	DisableGitHooks = sec.Key("DISABLE_GIT_HOOKS").MustBool(true)
@@ -471,13 +532,6 @@ func loadSecurityFrom(rootCfg ConfigProvider) {
 
 	PasswordCheckPwn = sec.Key("PASSWORD_CHECK_PWN").MustBool(false)
 	SuccessfulTokensCacheSize = sec.Key("SUCCESSFUL_TOKENS_CACHE_SIZE").MustInt(20)
-
-	InternalToken = loadSecret(sec, "INTERNAL_TOKEN_URI", "INTERNAL_TOKEN")
-	if InstallLock && InternalToken == "" {
-		// if Gitea has been installed but the InternalToken hasn't been generated (upgrade from an old release), we should generate
-		// some users do cluster deployment, they still depend on this auto-generating behavior.
-		generateSaveInternalToken(rootCfg)
-	}
 
 	cfgdata := sec.Key("PASSWORD_COMPLEXITY").Strings(",")
 	if len(cfgdata) == 0 {
@@ -499,6 +553,10 @@ func loadSecurityFrom(rootCfg ConfigProvider) {
 	// warn if the setting is set to false explicitly
 	if sectionHasDisableQueryAuthToken && !DisableQueryAuthToken {
 		log.Warn("Enabling Query API Auth tokens is not recommended. DISABLE_QUERY_AUTH_TOKEN will be removed in Forgejo v13.0.0.")
+	}
+
+	if sec.HasKey("INTERNAL_TOKEN") || sec.HasKey("INTERNAL_TOKEN_URI") {
+		log.Error("INTERNAL_TOKEN and INTERNAL_TOKEN_URI have been deprecated. Internal communication now happens over a UNIX socket, see the [server].INTERNAL_LISTENER_PATH setting.")
 	}
 }
 
@@ -536,4 +594,70 @@ func (r TwoFactorRequirementType) IsAll() bool {
 
 func (r TwoFactorRequirementType) IsAdmin() bool {
 	return r == AdminTwoFactorRequirement
+}
+
+// TrustedReverseProxy is a lightweight clone of chi-middleware/proxy's ForwardedHeadersOptions.  That structure has an
+// `isTrustedProxy` which is what we need here, but it's not public.
+type TrustedReverseProxy struct {
+	// TrustingAllProxies option sets to trust all proxies.
+	TrustingAllProxies bool
+	// KnownProxies represents addresses of trusted proxies.
+	TrustedProxies []net.IP
+	// TrustedNetworks represents addresses of trusted networks.
+	TrustedNetworks []*net.IPNet
+}
+
+// AddTrustedProxy adds proxy IP to trusted proxy list
+func (opts *TrustedReverseProxy) AddTrustedProxy(ip string) error {
+	// Special option to trust all proxies if IP address is set as wildcard
+	if ip == "*" {
+		opts.TrustingAllProxies = true
+		return nil
+	}
+
+	ipaddr := net.ParseIP(ip)
+	if ipaddr == nil {
+		return fmt.Errorf("unable to parse IP %q", ip)
+	}
+
+	opts.TrustedProxies = append(opts.TrustedProxies, ipaddr)
+	return nil
+}
+
+// AddTrustedNetwork adds network to trusted network list
+func (opts *TrustedReverseProxy) AddTrustedNetwork(cidr string) error {
+	_, netmask, err := net.ParseCIDR(cidr)
+	if err != nil {
+		return fmt.Errorf("unable to parse CIDR %q: %w", cidr, err)
+	} else if netmask == nil {
+		return fmt.Errorf("unable to parse CIDR %q", cidr)
+	}
+
+	opts.TrustedNetworks = append(opts.TrustedNetworks, netmask)
+	return nil
+}
+
+// Check an IP against the trusted proxy list
+func (opts *TrustedReverseProxy) IsTrustedProxy(ip net.IP) bool {
+	if opts.TrustingAllProxies {
+		return true
+	}
+
+	if ip == nil {
+		return false
+	}
+
+	for _, tip := range opts.TrustedProxies {
+		if tip.Equal(ip) {
+			return true
+		}
+	}
+
+	for _, tnet := range opts.TrustedNetworks {
+		if tnet.Contains(ip) {
+			return true
+		}
+	}
+
+	return false
 }

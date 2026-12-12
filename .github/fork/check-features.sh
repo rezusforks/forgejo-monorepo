@@ -86,6 +86,30 @@ echo "  features declared: $N"
 # ── Pass 1 + 2: per-feature identity and coverage ──────────────────────────
 for i in $(seq 0 $((N - 1))); do
   ID=$(yq -r ".features[$i].id" "$FEAT")
+  # generation scoping: a row may declare `lines:` (e.g. [v18]) — upstream
+  # absorbs fork endpoints and renames them, so a feature's code/tools exist
+  # only on the lines that carry that generation. Skip rule: the branch's
+  # line (rezus/forgejo-<N>) must be declared; on the trunk / a PR checkout
+  # (no line) the row still checks when this tree's spec actually carries
+  # one of its operations_any — evidence, not guesswork. A skipped row
+  # states nothing HERE — it is not red.
+  LINE=$(git branch --show-current 2>/dev/null | sed -n 's/^rezus\/forgejo-/v/p')
+  DECLARED=$(yq -r ".features[$i].lines // [] | join(\",\")" "$FEAT")
+  if [ -n "$DECLARED" ]; then
+    if [ -n "$LINE" ] && ! printf '%s' ",$DECLARED," | grep -qF ",$LINE,"; then
+      echo " ─ $ID (skipped — generation [$DECLARED], this line is $LINE)"
+      continue
+    fi
+    if [ -z "$LINE" ]; then
+      OPS=$(yq -r ".features[$i].operations_any // [] | join(\" \")" "$FEAT")
+      FOUND=0
+      for _op in $OPS; do grep -qF "$_op" "$SWAGGER_TEMPLATE" && FOUND=1 && break; done
+      if [ "$FOUND" = 0 ]; then
+        echo " ─ $ID (skipped — generation [$DECLARED], no ops in this tree's spec)"
+        continue
+      fi
+    fi
+  fi
   echo " ─ $ID"
 
   # pass 1a: spec identity — ≥1 of operations_any in the swagger template

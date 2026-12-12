@@ -42,13 +42,14 @@ const (
 	page               = 1
 	pageSize           = 10
 	notExistStr        = "not exist"
+	invalidStr         = "Validation Error"
 )
 
 func TestMain(m *testing.M) {
 	unittest.MainTest(m)
 }
 
-func TestGetProjectType(t *testing.T) {
+func TestGetOwnerType(t *testing.T) {
 	pT := GetAPIOwnerType(false, false)
 	assert.Equal(t, project_module.APIOwnerTypeIndividual, pT)
 
@@ -316,8 +317,8 @@ func TestNewProject(t *testing.T) {
 		assert.ErrorContains(t, err, "Field APITemplateType")
 	})
 
-	t.Run("invalid project type", func(t *testing.T) {
-		invalidProjectType := project_module.APIOwnerType("99")
+	t.Run("invalid owner type", func(t *testing.T) {
+		invalidOwnerType := project_module.APIOwnerType("99")
 		opts := project_structs.CreateOrUpdateProjectOptions{
 			Title:        "Test",
 			Description:  "Test",
@@ -325,9 +326,25 @@ func TestNewProject(t *testing.T) {
 			CardType:     project_module.APICardTypeTextOnly.String(),
 		}
 
-		_, err := NewProject(&opts, user2, nilRepo, invalidProjectType)
+		_, err := NewProject(&opts, user2, nilRepo, invalidOwnerType)
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "Field APIOwnerType")
+	})
+
+	t.Run("empty or whitespace title", func(t *testing.T) {
+		for _, title := range []string{"", "   ", "\t\n"} {
+			opts := project_structs.CreateOrUpdateProjectOptions{
+				Title:        title,
+				Description:  "Test",
+				TemplateType: project_module.APITemplateTypeNone.String(),
+				CardType:     project_module.APICardTypeTextOnly.String(),
+			}
+
+			_, err := NewProject(&opts, user2, nilRepo, project_module.APIOwnerTypeIndividual)
+			require.Error(t, err, "title %q", title)
+			assert.True(t, validation.IsErrNotValid(err))
+			assert.ErrorContains(t, err, "Title")
+		}
 	})
 }
 
@@ -427,12 +444,12 @@ func TestMoveIssuesOnProjectColumnErrors(t *testing.T) {
 
 	for _, tt := range []struct {
 		name          string
-		projectIssues []project_structs.ProjectIssue
+		projectIssues []project_structs.MoveProjectIssue
 		expectError   string
 	}{
 		{
 			name: "Duplicate Issue IDs",
-			projectIssues: []project_structs.ProjectIssue{
+			projectIssues: []project_structs.MoveProjectIssue{
 				{IssueID: int64(1), Sorting: int64(2)},
 				{IssueID: int64(1), Sorting: int64(1)},
 			},
@@ -440,7 +457,7 @@ func TestMoveIssuesOnProjectColumnErrors(t *testing.T) {
 		},
 		{
 			name: "Invalid Issue ID",
-			projectIssues: []project_structs.ProjectIssue{
+			projectIssues: []project_structs.MoveProjectIssue{
 				{IssueID: int64(1234567890), Sorting: int64(2)},
 				{IssueID: int64(1), Sorting: int64(1)},
 			},
@@ -448,7 +465,7 @@ func TestMoveIssuesOnProjectColumnErrors(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			pIs := &project_structs.MovedIssuesOption{
+			pIs := &project_structs.MoveIssuesOption{
 				ProjectIssues: tt.projectIssues,
 			}
 			err := MoveIssuesOnProjectColumn(t.Context(), column, pIs)
@@ -458,7 +475,7 @@ func TestMoveIssuesOnProjectColumnErrors(t *testing.T) {
 	}
 }
 
-func TestGetProjectByIDForOwnerErrors(t *testing.T) {
+func TestGetProjectByIDForOwner(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
 
 	// prepare individual, repository, organization project
@@ -492,6 +509,12 @@ func TestGetProjectByIDForOwnerErrors(t *testing.T) {
 	require.NoError(t, CreateProject(t.Context(), project))
 	require.NoError(t, CreateProject(t.Context(), repoProject))
 	require.NoError(t, CreateProject(t.Context(), orgProject))
+
+	t.Run("valid project", func(t *testing.T) {
+		wantProject, err := GetProjectByIDForOwner(t.Context(), project.ID, ownerID, nil)
+		require.NoError(t, err)
+		assert.Equal(t, wantProject.Title, projectTitle)
+	})
 
 	t.Run("individual, wrong owner", func(t *testing.T) {
 		_, err := GetProjectByIDForOwner(t.Context(), project.ID, 99, nil)
@@ -582,9 +605,24 @@ func TestUpdateProject(t *testing.T) {
 		project = unittest.AssertExistsAndLoadBean(t, project)
 		assert.False(t, project.IsClosed)
 	})
+
+	t.Run("update with whitespace or newline title", func(t *testing.T) {
+		for _, title := range []string{"   ", "\t\n"} {
+			updated := &project_structs.CreateOrUpdateProjectOptions{
+				Title: title,
+			}
+			err := UpdateProject(t.Context(), project, updated)
+			require.Error(t, err, "title %q", title)
+			assert.True(t, validation.IsErrNotValid(err))
+			require.ErrorContains(t, err, "Title")
+		}
+
+		project = unittest.AssertExistsAndLoadBean(t, project)
+		assert.Equal(t, projectTitle, project.Title)
+	})
 }
 
-func TestCRUDProject(t *testing.T) {
+func TestCUDProject(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
 
 	project := &project_model.Project{
@@ -658,6 +696,7 @@ func TestCRUDProject(t *testing.T) {
 	})
 
 	t.Run("TestCRUDProjectIssues", func(t *testing.T) {
+		// TODO: improve the tests
 		// The yml's in models/fixtures provide information about the test DB
 		require.NoError(t, unittest.PrepareTestDatabase())
 		column1 := unittest.AssertExistsAndLoadBean(t, &project_model.Column{ID: 1})
@@ -666,8 +705,8 @@ func TestCRUDProject(t *testing.T) {
 		pI2 := unittest.AssertExistsAndLoadBean(t, &project_model.ProjectIssue{ID: 2})
 
 		// move/sort issues
-		pIs := &project_structs.MovedIssuesOption{
-			ProjectIssues: []project_structs.ProjectIssue{
+		pIs := &project_structs.MoveIssuesOption{
+			ProjectIssues: []project_structs.MoveProjectIssue{
 				{
 					IssueID: pI1.IssueID,
 					Sorting: int64(2),
@@ -702,6 +741,60 @@ func TestCRUDProject(t *testing.T) {
 
 		assert.Contains(t, defaultIssues, pI1)
 		assert.Contains(t, defaultIssues, pI2)
+
+		// Remove an issue
+		issuesBefore, err := db.Find[project_model.ProjectIssue](t.Context(), project_model.FindProjectIssueOptions{
+			ListOptions: db.ListOptionsAll,
+			ProjectID:   project.ID,
+		})
+		require.NoError(t, err)
+
+		issue1 := unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{ID: 1})
+		user := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		err = RemoveIssueFromProject(t.Context(), issue1, user, column1.ID)
+		require.NoError(t, err)
+
+		issuesAfter, err := db.Find[project_model.ProjectIssue](t.Context(), project_model.FindProjectIssueOptions{
+			ListOptions: db.ListOptionsAll,
+			ProjectID:   project.ID,
+		})
+		require.NoError(t, err)
+
+		assert.Less(t, len(issuesAfter), len(issuesBefore))
+
+		// Create an issue
+		_, err = CreateIssueInProject(t.Context(), issue1, user, project.ID, column1.ID)
+		require.NoError(t, err)
+
+		issuesAfter, err = db.Find[project_model.ProjectIssue](t.Context(), project_model.FindProjectIssueOptions{
+			ListOptions: db.ListOptionsAll,
+			ProjectID:   project.ID,
+		})
+		require.NoError(t, err)
+
+		assert.Len(t, issuesAfter, len(issuesBefore))
+
+		_, err = CreateIssueInProject(t.Context(), issue1, user, project.ID, 0)
+		require.NoError(t, err)
+
+		// Remove issues
+		for _, projectIssue := range issuesAfter {
+			issue := unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{ID: projectIssue.ID})
+			err = RemoveIssueFromProject(t.Context(), issue, user, column1.ID)
+			require.NoError(t, err)
+		}
+
+		defaultCol, err = project.GetDefaultColumn(t.Context())
+		require.NoError(t, err)
+
+		defaultIssues, err = db.Find[project_model.ProjectIssue](t.Context(), project_model.FindProjectIssueOptions{
+			ListOptions:     db.ListOptionsAll,
+			ProjectID:       defaultCol.ProjectID,
+			ProjectColumnID: defaultCol.ID,
+		})
+		require.NoError(t, err)
+
+		assert.Equal(t, issue1.ID, defaultIssues[0].IssueID)
 	})
 
 	// delete project

@@ -67,6 +67,7 @@ import (
 	"forgejo.org/models/unit"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/log"
+	project_module "forgejo.org/modules/project"
 	"forgejo.org/modules/setting"
 	api "forgejo.org/modules/structs"
 	"forgejo.org/modules/web"
@@ -210,6 +211,14 @@ func reqValidCommentID(idParam string) func(*context.APIContext) {
 			return
 		}
 		apiv1_permissions.ReqValidCommentID(ctx, comment)
+	}
+}
+
+func setOwnerType(ownerType project_module.APIOwnerType) func(ctx *context.APIContext) {
+	return func(ctx *context.APIContext) {
+		ctx.SetProject(&context.Project{
+			APIOwnerType: ownerType,
+		})
 	}
 }
 
@@ -568,6 +577,26 @@ func Routes() *web.Route {
 				m.Delete("/{runner_id}", reqToken(), reqChecker, act.DeleteRunner)
 				m.Get("/jobs", reqToken(), reqChecker, act.SearchActionRunJobs)
 			})
+		})
+	}
+
+	addProjectsRoutes := func(
+		m *web.Route,
+		pI context.ProjectAPI,
+	) {
+		m.Group("/projects", func() {
+			m.Combo("").
+				Post(reqToken(), context.ReqProjectWritePermissions, bind(api.CreateOrUpdateProjectOptions{}), pI.CreateProject).
+				Get(context.ReqProjectReadPermissions, pI.ListProjects)
+			m.Group("/{project_id}", func() {
+				m.Combo("").
+					Get(context.ReqProjectReadPermissions, pI.GetProject).
+					Patch(reqToken(), context.ReqProjectWritePermissions, bind(api.CreateOrUpdateProjectOptions{}), pI.UpdateProject).
+					Delete(reqToken(), context.ReqProjectWritePermissions, pI.DeleteProject)
+				m.Combo("/issues").
+					Get(context.ReqProjectReadPermissions, pI.ListProjectIssues).
+					Post(reqToken(), context.ReqProjectWritePermissions, bind(api.CreateProjectIssueOptions{}), pI.CreateProjectIssue)
+			}, context.ProjectAssignment)
 		})
 	}
 
@@ -1025,6 +1054,10 @@ func Routes() *web.Route {
 					m.Combo("").Get(repo.ListPullRequests).
 						Post(reqToken(), mustNotBeArchived(), bind(api.CreatePullRequestOption{}), repo.CreatePullRequest)
 					m.Get("/pinned", repo.ListPinnedPullRequests)
+					m.Group("/comments/{id}", func() {
+						m.Post("/resolve", repo.ResolvePullReviewConversation)
+						m.Post("/unresolve", repo.UnresolvePullReviewConversation)
+					}, reqToken(), mustNotBeArchived(), reqValidCommentID("id"))
 					m.Group("/{index}", func() {
 						m.Combo("").Get(repo.GetPullRequest).
 							Patch(reqToken(), bind(api.EditPullRequestOption{}), repo.EditPullRequest)
@@ -1032,6 +1065,7 @@ func Routes() *web.Route {
 						m.Post("/update", reqToken(), context.EnforceQuotaAPI(quota_model.LimitSubjectSizeGitAll, context.QuotaTargetRepo), repo.UpdatePullRequest)
 						m.Get("/commits", repo.GetPullRequestCommits)
 						m.Get("/files", repo.GetPullRequestFiles)
+						m.Post("/comments/{id}/replies", reqToken(), mustNotBeArchived(), reqValidCommentID("id"), bind(api.CreatePullReviewCommentReplyOptions{}), repo.CreatePullReviewCommentReply)
 						m.Combo("/merge").Get(repo.IsPullRequestMerged).
 							Post(reqToken(), mustNotBeArchived(), bind(forms.MergePullRequestForm{}), context.EnforceQuotaAPI(quota_model.LimitSubjectSizeGitAll, context.QuotaTargetRepo), repo.MergePullRequest).
 							Delete(reqToken(), mustNotBeArchived(), repo.CancelScheduledAutoMerge)
@@ -1061,14 +1095,6 @@ func Routes() *web.Route {
 						m.Combo("/requested_reviewers", reqToken()).
 							Delete(bind(api.PullReviewRequestOptions{}), repo.DeleteReviewRequests).
 							Post(bind(api.PullReviewRequestOptions{}), repo.CreateReviewRequests)
-						// GitHub-shaped review-thread operations: reply to a review
-						// comment and resolve/unresolve a conversation (#115).
-						m.Group("/comments/{id}", func() {
-							m.Post("/replies", reqToken(), mustNotBeArchived(), bind(api.CreatePullReviewCommentReplyOptions{}), repo.CreatePullReviewCommentReply)
-							m.Combo("/resolutions").
-								Put(reqToken(), repo.CreatePullReviewCommentResolution).
-								Delete(reqToken(), repo.DeletePullReviewCommentResolution)
-						}, reqValidCommentID("id"))
 					})
 					m.Get("/{base}/*", repo.GetPullRequestByBaseHead)
 				}, mustAllowPulls(), reqRepoReader(unit.TypeCode), context.ReferencesGitRepo())
@@ -1357,6 +1383,7 @@ func Routes() *web.Route {
 				}, context.UserAssignmentAPI())
 			}, reqToken(), reqOrgOwnership())
 		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryOrganization), orgAssignment, checkTokenPublicOnly())
+
 		m.Group("/teams/{teamid}", func() {
 			m.Combo("").Get(reqToken(), org.GetTeam).
 				Patch(reqToken(), reqOrgOwnership(), bind(api.EditTeamOption{}), org.EditTeam).
@@ -1368,6 +1395,12 @@ func Routes() *web.Route {
 					Put(reqToken(), reqOrgOwnership(), org.AddTeamMember).
 					Delete(reqToken(), reqOrgOwnership(), org.RemoveTeamMember)
 			})
+			m.Group("/invitations", func() {
+				m.Get("", reqToken(), org.GetTeamInvitations)
+				m.Combo("/{inviteid}").
+					Delete(reqToken(), reqOrgOwnership(), org.RemoveTeamInvitation).
+					Get(reqToken(), reqOrgOwnership(), org.GetTeamInvitation)
+			})
 			m.Group("/repos", func() {
 				m.Get("", reqToken(), org.GetTeamRepos)
 				m.Combo("/{org}/{reponame}", orgAssignment, orgRepoAssignment("reponame"), repoAccess()).
@@ -1377,6 +1410,25 @@ func Routes() *web.Route {
 			})
 			m.Get("/activities/feeds", org.ListTeamActivityFeeds)
 		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryOrganization), orgTeamAssignment, reqToken(), reqTeamMembership(), checkTokenPublicOnly())
+		m.Group("/user/team_invitations", func() {
+			m.Get("", org.ListMyTeamInvitations)
+			m.Group("/{inviteid}", func() {
+				m.Get("", org.GetMyTeamInvitation)
+				m.Post("/accept", bind(api.AcceptTeamInviteOptions{}), org.AcceptMyTeamInvitation)
+				m.Post("/decline", org.DeclineMyTeamInvitation)
+			})
+		}, reqToken(), tokenRequiresScopes(auth_model.AccessTokenScopeCategoryUser))
+
+		// Projects
+		m.Group("/orgs/{org}", func() {
+			addProjectsRoutes(m, org.NewProjectAPI())
+		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryProject), setOwnerType(project_module.APIOwnerTypeOrganization), orgAssignment, checkTokenPublicOnly())
+		m.Group("/users/{username}", func() {
+			addProjectsRoutes(m, user.NewProjectAPI())
+		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryProject), setOwnerType(project_module.APIOwnerTypeIndividual), context.UserAssignmentAPI(), checkTokenPublicOnly())
+		m.Group("/repos/{username}/{reponame}", func() {
+			addProjectsRoutes(m, repo.NewProjectAPI())
+		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryProject), setOwnerType(project_module.APIOwnerTypeRepository), repoAndOwnerAssignment("username", "reponame"), repoAccess(), checkTokenPublicOnly())
 
 		m.Group("/admin", func() {
 			m.Group("/cron", func() {

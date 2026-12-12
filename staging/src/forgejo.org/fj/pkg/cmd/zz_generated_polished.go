@@ -288,11 +288,11 @@ func newPolishReviewCommentCmd() *cobra.Command {
 	return cmd
 }
 
-// newPolishReviewCommentsCmd — List the comments of a review (with resolved markers)
+// newPolishReviewCommentsCmd — List the comments of a review (with who resolved each)
 func newPolishReviewCommentsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "comments <PR> <REVIEW>",
-		Short: "List the comments of a review (with resolved markers)",
+		Short: "List the comments of a review (with who resolved each)",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			index, err := strconv.ParseInt(args[0], 10, 64)
@@ -308,7 +308,8 @@ func newPolishReviewCommentsCmd() *cobra.Command {
 				return nil
 			}
 			for _, it := range res {
-				fmt.Printf("#%d [%t] %s\n", it.Id, it.Resolved, it.Body)
+				vResolverLogin := func() string { if it.Resolver != nil { return it.Resolver.Login }; return "" }()
+				fmt.Printf("#%d [%s] %s\n", it.Id, vResolverLogin, it.Body)
 			}
 			return nil
 		},
@@ -380,17 +381,15 @@ func newPolishReviewReplyCmd() *cobra.Command {
 // newPolishReviewResolveCmd — Resolve a review comment conversation
 func newPolishReviewResolveCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "resolve <PR> <COMMENT-ID>",
+		Use:   "resolve <COMMENT-ID>",
 		Short: "Resolve a review comment conversation",
-		Args:  cobra.ExactArgs(2),
+		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			index, err := strconv.ParseInt(args[0], 10, 64)
-			if err != nil { return fmt.Errorf("invalid index: %s", args[0]) }
-			id, err := strconv.ParseInt(args[1], 10, 64)
-			if err != nil { return fmt.Errorf("invalid id: %s", args[1]) }
+			id, err := strconv.ParseInt(args[0], 10, 64)
+			if err != nil { return fmt.Errorf("invalid id: %s", args[0]) }
 			c, owner, repo, err := resolveClient(cmd)
 			if err != nil { return err }
-			_, err = c.Repo.RepoCreatePullReviewCommentResolution(context.Background(), owner, repo, index, id)
+			_, _, err = c.Repo.RepoResolvePullReviewConversation(context.Background(), owner, repo, id)
 			if err != nil { return err }
 			fmt.Printf("Resolved #%d\n", id)
 			return nil
@@ -402,17 +401,15 @@ func newPolishReviewResolveCmd() *cobra.Command {
 // newPolishReviewUnresolveCmd — Unresolve a review comment conversation
 func newPolishReviewUnresolveCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "unresolve <PR> <COMMENT-ID>",
+		Use:   "unresolve <COMMENT-ID>",
 		Short: "Unresolve a review comment conversation",
-		Args:  cobra.ExactArgs(2),
+		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			index, err := strconv.ParseInt(args[0], 10, 64)
-			if err != nil { return fmt.Errorf("invalid index: %s", args[0]) }
-			id, err := strconv.ParseInt(args[1], 10, 64)
-			if err != nil { return fmt.Errorf("invalid id: %s", args[1]) }
+			id, err := strconv.ParseInt(args[0], 10, 64)
+			if err != nil { return fmt.Errorf("invalid id: %s", args[0]) }
 			c, owner, repo, err := resolveClient(cmd)
 			if err != nil { return err }
-			_, err = c.Repo.RepoDeletePullReviewCommentResolution(context.Background(), owner, repo, index, id)
+			_, _, err = c.Repo.RepoUnresolvePullReviewConversation(context.Background(), owner, repo, id)
 			if err != nil { return err }
 			fmt.Printf("Unresolved #%d\n", id)
 			return nil
@@ -797,7 +794,8 @@ func newPolishUserReposCmd() *cobra.Command {
 				return nil
 			}
 			for _, it := range res {
-				fmt.Printf("%s/%s%s\n", it.Owner.Login, it.Name, optSuffix(" — ", it.Description))
+				vOwnerLogin := func() string { if it.Owner != nil { return it.Owner.Login }; return "" }()
+				fmt.Printf("%s/%s%s\n", vOwnerLogin, it.Name, optSuffix(" — ", it.Description))
 			}
 			return nil
 		},
@@ -938,7 +936,8 @@ func newPolishRepoCompareCmd() *cobra.Command {
 				fmt.Println("no commits")
 			}
 			for _, it := range res.Commits {
-				fmt.Printf("%s %s\n", it.Sha, it.Commit.Message)
+				vCommitMessage := func() string { if it.Commit != nil { return it.Commit.Message }; return "" }()
+				fmt.Printf("%s %s\n", it.Sha, vCommitMessage)
 			}
 			return nil
 		},
@@ -1018,7 +1017,9 @@ func newPolishPrViewCmd() *cobra.Command {
 			if err != nil { return err }
 			fmt.Printf("#%d %s\n", res.Number, res.Title)
 			fmt.Printf("State: %s  Merged: %t\n", stateStr(res.State), res.Merged)
-			fmt.Printf("Base: %s  Head: %s\n", res.Base.Ref, res.Head.Ref)
+				vBaseRef := func() string { if res.Base != nil { return res.Base.Ref }; return "" }()
+				vHeadRef := func() string { if res.Head != nil { return res.Head.Ref }; return "" }()
+			fmt.Printf("Base: %s  Head: %s\n", vBaseRef, vHeadRef)
 			if res.Body != "" {
 				fmt.Printf("\n%s\n", res.Body)
 			}

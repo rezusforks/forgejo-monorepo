@@ -83,6 +83,7 @@ func main() {
 		spec.Paths = map[string]map[string]Op{}
 	}
 	hoistInlineObjects(&spec)
+	dereferenceAliasDefs(&spec)
 
 	fmt.Printf("spec: %d defs, %d paths, %d responses\n", len(spec.Defs), len(spec.Paths), len(spec.Responses))
 
@@ -518,6 +519,37 @@ func hoistInlineObjects(spec *SwaggerSpec) {
 			}
 		}
 	}
+}
+
+// dereferenceAliasDefs resolves definitions that are a bare "$ref" — the
+// stripped spec emits that form when upstream declares `type Options Base`
+// (observed: v18 refactored CreatePullReviewCommentOptions into exactly
+// that). Every def-resolution site in the generator wants concrete props;
+// chasing the ref here once (depth-capped, cycle-refused) keeps all of them
+// honest without each site knowing the alias exists.
+func dereferenceAliasDefs(spec *SwaggerSpec) {
+	for depth := 0; depth < 8; depth++ {
+		changed := false
+		for name, d := range spec.Defs {
+			if d.Ref == "" || len(d.Props) != 0 || d.Type != "" {
+				continue
+			}
+			target, ok := spec.Defs[last(d.Ref)]
+			if !ok {
+				polishFatal("definition %q is a bare $ref to unknown definition %q", name, last(d.Ref))
+			}
+			if target.Ref != "" && len(target.Props) == 0 {
+				changed = true // chase the chain next round
+				continue
+			}
+			spec.Defs[name] = target
+			changed = true
+		}
+		if !changed {
+			return
+		}
+	}
+	polishFatal("definition $ref chain deeper than 8 — refusing to guess")
 }
 
 // ---------- HELPERS ----------
@@ -1279,7 +1311,7 @@ var apiExpectStatus = map[string]int{
 	"GetBlobs": 400,
 	// Server bugs — a 500 where a 4xx belongs. The expectation makes the
 	// finding visible and its upstream fix loud.
-	"orgCreateTeam":                     500, // CreateTeamOption without units
+	"orgCreateTeam":                     422, // CreateTeamOption without units — v18 validates and answers 422; the v17 tree answered 500 (a server bug), the declared spec error is 422
 	"issueCreateIssueAttachment":        500, // a non-multipart body
 	"issueCreateIssueCommentAttachment": 500,
 	"repoApplyDiffPatch":                500, // git apply on an empty patch list
@@ -2381,6 +2413,40 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 	}
 
 	// ---- emit ------------------------------------------------------------
+	// guardDottedExprs rewrites dotted column bindings (`Parent.Child`) into
+	// nil-guarded locals and returns the prelude lines that define them. Every
+	// dotted name responseFields precomputes crosses a $ref parent, which this
+	// SDK renders as a pointer — upstream v18 made PullReviewComment.Resolver
+	// nil for open conversations, and the bare `it.Resolver.Login` printf
+	// argument panicked the whole command. Verbs: s → "", d → 0, t → false.
+	guardDottedExprs := func(ol *outLine, recv string) []string {
+		seen := map[string]string{}
+		var prelude []string
+		for i, e := range ol.exprs {
+			rest, ok := strings.CutPrefix(e, recv+".")
+			if !ok || !strings.Contains(rest, ".") {
+				continue
+			}
+			if v, dup := seen[rest]; dup {
+				ol.exprs[i] = v
+				continue
+			}
+			parts := strings.Split(rest, ".")
+			verb := ol.verbs[i]
+			zero := map[string]string{"s": "\"\"", "d": "0", "t": "false"}[verb]
+			if zero == "" {
+				polishFatal("dotted binding %q has verb %q, expected s/d/t", rest, verb)
+			}
+			parent := recv + "." + strings.Join(parts[:len(parts)-1], ".")
+			full := recv + "." + rest
+			varName := "v" + strings.ReplaceAll(rest, ".", "")
+			seen[rest] = varName
+			prelude = append(prelude, fmt.Sprintf("\t\t\t\t%s := func() %s { if %s != nil { return %s }; return %s }()\n", varName, map[string]string{"s": "string", "d": "int", "t": "bool"}[verb], parent, full, zero))
+			ol.exprs[i] = varName
+		}
+		return prelude
+	}
+
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("// %s — %s\n", fname, c.Short))
 	b.WriteString(fmt.Sprintf("func %s() *cobra.Command {\n", fname))
@@ -2661,10 +2727,17 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		}
 		b.WriteString(fmt.Sprintf("\t\t\tif len(res) == 0 {\n\t\t\t\tfmt.Println(%q)\n\t\t\t\treturn nil\n\t\t\t}\n", empty))
 		b.WriteString("\t\t\tfor _, it := range res {\n")
+		for _, pre := range guardDottedExprs(rows, "it") {
+			b.WriteString(pre)
+		}
 		b.WriteString(fmt.Sprintf("\t\t\t\tfmt.Printf(%q, %s)\n", rows.format, strings.Join(rows.exprs, ", ")))
 		b.WriteString("\t\t\t}\n")
 	}
-	for _, ol := range lines {
+	for li := range lines {
+		ol := &lines[li]
+		for _, pre := range guardDottedExprs(ol, "res") {
+			b.WriteString(pre)
+		}
 		call := fmt.Sprintf("fmt.Printf(%q, %s)", ol.format, strings.Join(ol.exprs, ", "))
 		if ol.guard != "" {
 			b.WriteString(fmt.Sprintf("\t\t\tif %s {\n\t\t\t\t%s\n\t\t\t}\n", ol.guard, call))
@@ -2680,6 +2753,9 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 		}
 		b.WriteString(fmt.Sprintf("\t\t\tif len(res.%s) == 0 {\n\t\t\t\tfmt.Println(%q)\n\t\t\t}\n", entriesField, empty))
 		b.WriteString(fmt.Sprintf("\t\t\tfor _, it := range res.%s {\n", entriesField))
+		for _, pre := range guardDottedExprs(entries, "it") {
+			b.WriteString(pre)
+		}
 		b.WriteString(fmt.Sprintf("\t\t\t\tfmt.Printf(%q, %s)\n", entries.format, strings.Join(entries.exprs, ", ")))
 		b.WriteString("\t\t\t}\n")
 	}

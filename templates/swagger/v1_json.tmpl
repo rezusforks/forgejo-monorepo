@@ -2479,7 +2479,8 @@
               "enum": [
                 "issue",
                 "pull",
-                "repository"
+                "repository",
+                "release"
               ],
               "type": "string"
             },
@@ -4159,6 +4160,278 @@
         }
       }
     },
+    "/orgs/{org}/projects": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Get a list of projects",
+        "operationId": "orgListProjects",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ProjectList"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Create a project for an organization",
+        "operationId": "orgCreateProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "project",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateOrUpdateProjectOptions"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/responses/Project"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
+    "/orgs/{org}/projects/{project_id}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Get a project",
+        "operationId": "orgGetProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/Project"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "organization"
+        ],
+        "summary": "Delete a project",
+        "operationId": "orgDeleteProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful delete returns 204 No Content"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      },
+      "patch": {
+        "consumes": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Update a project",
+        "operationId": "orgUpdateProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "project",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateOrUpdateProjectOptions"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful update returns 204 No Content"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
+    "/orgs/{org}/projects/{project_id}/issues": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "List issues of the project",
+        "operationId": "orgListProjectIssues",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ProjectIssueList"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Add an issue to the project default column",
+        "operationId": "orgCreateProjectIssue",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "projectIssue",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateProjectIssueOptions"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/responses/ProjectIssue"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
     "/orgs/{org}/public_members": {
       "get": {
         "produces": [
@@ -5426,6 +5699,12 @@
           },
           {
             "type": "string",
+            "description": "retrieve only repositories that use the given language",
+            "name": "language",
+            "in": "query"
+          },
+          {
+            "type": "string",
             "description": "type of repository to search for. Supported values are \"fork\", \"source\", \"mirror\" and \"collaborative\"",
             "name": "mode",
             "in": "query"
@@ -6386,50 +6665,6 @@
         }
       }
     },
-    "/repos/{owner}/{repo}/actions/runs/index/{index}": {
-      "get": {
-        "produces": [
-          "application/json"
-        ],
-        "tags": [
-          "repository"
-        ],
-        "summary": "Get an action run by its index in the repository",
-        "operationId": "ActionRunByIndex",
-        "parameters": [
-          {
-            "type": "string",
-            "description": "owner of the repo",
-            "name": "owner",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "description": "name of the repo",
-            "name": "repo",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "index of the action run in the repository (index_in_repo, as shown in the web UI)",
-            "name": "index",
-            "in": "path",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/responses/ActionRun"
-          },
-          "404": {
-            "$ref": "#/responses/notFound"
-          }
-        }
-      }
-    },
     "/repos/{owner}/{repo}/actions/runs/{run_id}": {
       "get": {
         "produces": [
@@ -6796,57 +7031,6 @@
           },
           "404": {
             "$ref": "#/responses/notFound"
-          }
-        }
-      }
-    },
-    "/repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed": {
-      "post": {
-        "description": "Rerun only the jobs of a completed workflow run that ended in failure. A run without failed jobs is refused with HTTP 409 rather than silently re-firing nothing. Responds with HTTP 204.\n",
-        "produces": [
-          "application/json"
-        ],
-        "tags": [
-          "repository"
-        ],
-        "summary": "Rerun the failed jobs of a workflow run",
-        "operationId": "RerunFailedActionRun",
-        "parameters": [
-          {
-            "type": "string",
-            "description": "owner of the repo",
-            "name": "owner",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "description": "name of the repo",
-            "name": "repo",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "ID of the workflow run",
-            "name": "run_id",
-            "in": "path",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Failed jobs have been rerun"
-          },
-          "403": {
-            "$ref": "#/responses/forbidden"
-          },
-          "404": {
-            "$ref": "#/responses/notFound"
-          },
-          "409": {
-            "$ref": "#/responses/error"
           }
         }
       }
@@ -7333,7 +7517,102 @@
         }
       }
     },
-    "/repos/{owner}/{repo}/actions/workflows": {
+"/repos/{owner}/{repo}/actions/runs/index/{index}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Get an action run by its index in the repository",
+        "operationId": "ActionRunByIndex",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "owner of the repo",
+            "name": "owner",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repo",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "index of the action run in the repository (index_in_repo, as shown in the web UI)",
+            "name": "index",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ActionRun"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      }
+    },
+"/repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed": {
+      "post": {
+        "description": "Rerun only the jobs of a completed workflow run that ended in failure. A run without failed jobs is refused with HTTP 409 rather than silently re-firing nothing. Responds with HTTP 204.\n",
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Rerun the failed jobs of a workflow run",
+        "operationId": "RerunFailedActionRun",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "owner of the repo",
+            "name": "owner",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repo",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "ID of the workflow run",
+            "name": "run_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Failed jobs have been rerun"
+          },
+          "403": {
+            "$ref": "#/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "409": {
+            "$ref": "#/responses/error"
+          }
+        }
+      }
+    },
+"/repos/{owner}/{repo}/actions/workflows": {
       "get": {
         "produces": [
           "application/json"
@@ -13602,8 +13881,8 @@
           "201": {
             "description": "Successfully Subscribed"
           },
-          "304": {
-            "description": "User can only subscribe itself if he is no admin"
+          "403": {
+            "description": "The user tried to change another user's subscription but they are not a site admin"
           },
           "404": {
             "$ref": "#/responses/notFound"
@@ -13647,7 +13926,7 @@
           },
           {
             "type": "string",
-            "description": "user witch unsubscribe",
+            "description": "user to unsubscribe",
             "name": "user",
             "in": "path",
             "required": true
@@ -13660,8 +13939,8 @@
           "201": {
             "description": "Successfully Unsubscribed"
           },
-          "304": {
-            "description": "User can only subscribe itself if he is no admin"
+          "403": {
+            "description": "The user tried to change another user's subscription but they are not a site admin"
           },
           "404": {
             "$ref": "#/responses/notFound"
@@ -14889,7 +15168,8 @@
               "enum": [
                 "issue",
                 "pull",
-                "repository"
+                "repository",
+                "release"
               ],
               "type": "string"
             },
@@ -15171,6 +15451,106 @@
         }
       }
     },
+    "/repos/{owner}/{repo}/pulls/comments/{id}/resolve": {
+      "post": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Resolve the review conversation a pull review comment belongs to",
+        "operationId": "repoResolvePullReviewConversation",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "owner of the repository",
+            "name": "owner",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "ID of any comment in the conversation",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/PullReviewComment"
+          },
+          "403": {
+            "$ref": "#/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
+    "/repos/{owner}/{repo}/pulls/comments/{id}/unresolve": {
+      "post": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Unresolve the review conversation a pull review comment belongs to",
+        "operationId": "repoUnresolvePullReviewConversation",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "owner of the repository",
+            "name": "owner",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "ID of any comment in the conversation",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/PullReviewComment"
+          },
+          "403": {
+            "$ref": "#/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
     "/repos/{owner}/{repo}/pulls/pinned": {
       "get": {
         "produces": [
@@ -15439,14 +15819,14 @@
         "parameters": [
           {
             "type": "string",
-            "description": "owner of the repo",
+            "description": "owner of the repository",
             "name": "owner",
             "in": "path",
             "required": true
           },
           {
             "type": "string",
-            "description": "name of the repo",
+            "description": "name of the repository",
             "name": "repo",
             "in": "path",
             "required": true
@@ -15462,7 +15842,7 @@
           {
             "type": "integer",
             "format": "int64",
-            "description": "id of the comment to reply to",
+            "description": "ID of the review comment",
             "name": "id",
             "in": "path",
             "required": true
@@ -15470,6 +15850,7 @@
           {
             "name": "body",
             "in": "body",
+            "required": true,
             "schema": {
               "$ref": "#/definitions/CreatePullReviewCommentReplyOptions"
             }
@@ -15479,113 +15860,8 @@
           "201": {
             "$ref": "#/responses/PullReviewComment"
           },
-          "404": {
-            "$ref": "#/responses/notFound"
-          },
-          "422": {
-            "$ref": "#/responses/validationError"
-          }
-        }
-      }
-    },
-    "/repos/{owner}/{repo}/pulls/{index}/comments/{id}/resolutions": {
-      "put": {
-        "tags": [
-          "repository"
-        ],
-        "summary": "Resolve a pull review conversation",
-        "operationId": "repoCreatePullReviewCommentResolution",
-        "parameters": [
-          {
-            "type": "string",
-            "description": "owner of the repo",
-            "name": "owner",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "description": "name of the repo",
-            "name": "repo",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "index of the pull request",
-            "name": "index",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "id of the (root) comment of the conversation",
-            "name": "id",
-            "in": "path",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "$ref": "#/responses/empty"
-          },
-          "403": {
-            "$ref": "#/responses/forbidden"
-          },
-          "404": {
-            "$ref": "#/responses/notFound"
-          },
-          "422": {
-            "$ref": "#/responses/validationError"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "repository"
-        ],
-        "summary": "Unresolve a pull review conversation",
-        "operationId": "repoDeletePullReviewCommentResolution",
-        "parameters": [
-          {
-            "type": "string",
-            "description": "owner of the repo",
-            "name": "owner",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "description": "name of the repo",
-            "name": "repo",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "index of the pull request",
-            "name": "index",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "id of the (root) comment of the conversation",
-            "name": "id",
-            "in": "path",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "$ref": "#/responses/empty"
-          },
-          "403": {
-            "$ref": "#/responses/forbidden"
+          "400": {
+            "$ref": "#/responses/error"
           },
           "404": {
             "$ref": "#/responses/notFound"
@@ -16382,9 +16658,6 @@
         ],
         "responses": {
           "200": {
-            "$ref": "#/responses/PullReviewComment"
-          },
-          "201": {
             "$ref": "#/responses/PullReviewComment"
           },
           "404": {
@@ -19634,6 +19907,327 @@
         }
       }
     },
+    "/repos/{username}/{reponame}/projects": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Get a list of projects",
+        "operationId": "repoListProjects",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "reponame",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ProjectList"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Create a project for a user",
+        "operationId": "repoCreateProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "reponame",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateOrUpdateProjectOptions"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/responses/Project"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
+    "/repos/{username}/{reponame}/projects/{project_id}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Get a project",
+        "operationId": "repoGetProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "reponame",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/Project"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "repository"
+        ],
+        "summary": "Delete a project",
+        "operationId": "repoDeleteProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "reponame",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful delete returns 204 No Content"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      },
+      "patch": {
+        "consumes": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Update a project",
+        "operationId": "repoUpdateProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "reponame",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "project",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateOrUpdateProjectOptions"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful update returns 204 No Content"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
+    "/repos/{username}/{reponame}/projects/{project_id}/issues": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "List issues of the project",
+        "operationId": "repoListProjectIssues",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "reponame",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ProjectIssueList"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Add an issue to the project default column",
+        "operationId": "repoCreateProjectIssue",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "reponame",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "projectIssue",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateProjectIssueOptions"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/responses/ProjectIssue"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
     "/repositories/{id}": {
       "get": {
         "produces": [
@@ -20239,6 +20833,131 @@
           },
           "403": {
             "$ref": "#/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      }
+    },
+    "/teams/{teamid}/invitations": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "List the invitations to a team",
+        "operationId": "orgListTeamInvitations",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "id of the team",
+            "name": "teamid",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "description": "page number of results to return (1-based)",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "description": "page size of results",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/TeamInviteList"
+          },
+          "401": {
+            "$ref": "#/responses/unauthorized"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      }
+    },
+    "/teams/{teamid}/invitations/{inviteid}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Get an invitation to a team",
+        "operationId": "orgGetTeamInvitation",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "id of the team",
+            "name": "teamid",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "id of the invitation",
+            "name": "inviteid",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/TeamInvite"
+          },
+          "401": {
+            "$ref": "#/responses/unauthorized"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      },
+      "delete": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Remove a team invitation",
+        "operationId": "orgRemoveTeamInvitation",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "id of the team",
+            "name": "teamid",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "id of the invitation",
+            "name": "inviteid",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/responses/empty"
+          },
+          "401": {
+            "$ref": "#/responses/unauthorized"
           },
           "404": {
             "$ref": "#/responses/notFound"
@@ -22616,6 +23335,161 @@
         }
       }
     },
+    "/user/team_invitations": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "List the current user's team invitations",
+        "operationId": "orgListCurrentUserTeamInvitations",
+        "parameters": [
+          {
+            "type": "integer",
+            "description": "page number of results to return (1-based)",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "description": "page size of results",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/TeamInviteList"
+          },
+          "401": {
+            "$ref": "#/responses/unauthorized"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      }
+    },
+    "/user/team_invitations/{inviteid}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Get an invitation to a team for the current user",
+        "operationId": "orgGetMyTeamInvitation",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "id of the invitation",
+            "name": "inviteid",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/TeamInvite"
+          },
+          "401": {
+            "$ref": "#/responses/unauthorized"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      }
+    },
+    "/user/team_invitations/{inviteid}/accept": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Accept an invitation to a team for the current user",
+        "operationId": "orgAcceptMyTeamInvitation",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "id of the invitation",
+            "name": "inviteid",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "schema": {
+              "$ref": "#/definitions/AcceptTeamInviteOptions"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/responses/TeamInvite"
+          },
+          "401": {
+            "$ref": "#/responses/unauthorized"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
+    "/user/team_invitations/{inviteid}/decline": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Decline an invitation to a team for the current user",
+        "operationId": "orgDeclineMyTeamInvitation",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "id of the invitation",
+            "name": "inviteid",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/responses/TeamInvite"
+          },
+          "401": {
+            "$ref": "#/responses/unauthorized"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
     "/user/teams": {
       "get": {
         "produces": [
@@ -23210,6 +24084,281 @@
         }
       }
     },
+    "/users/{username}/projects": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "Get a list of projects",
+        "operationId": "userListProjects",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ProjectList"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "Create a project for a user",
+        "operationId": "userCreateProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "project",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateOrUpdateProjectOptions"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/responses/Project"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
+    "/users/{username}/projects/{project_id}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "Get a project",
+        "operationId": "userGetProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/Project"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Delete a project",
+        "operationId": "userDeleteProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful delete returns 204 No Content"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      },
+      "patch": {
+        "consumes": [
+          "application/json"
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "Update a project",
+        "operationId": "userUpdateProject",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "project",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateOrUpdateProjectOptions"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful update returns 204 No Content"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
+    "/users/{username}/projects/{project_id}/issues": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "List issues of the project",
+        "operationId": "userListProjectIssues",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ProjectIssueList"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "Add an issue to the project default column",
+        "operationId": "userCreateProjectIssue",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the user",
+            "name": "username",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "the project id",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "projectIssue",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateProjectIssueOptions"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/responses/ProjectIssue"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "422": {
+            "$ref": "#/responses/validationError"
+          }
+        }
+      }
+    },
     "/users/{username}/repos": {
       "get": {
         "produces": [
@@ -23614,9 +24763,21 @@
       },
       "x-go-package": "forgejo.org/modules/structs"
     },
-    "AccessToken": {
+    "AcceptTeamInviteOptions": {
+      "description": "AcceptTeamInviteOptions options for accepting an invitation",
       "type": "object",
-      "title": "AccessToken represents an API access token.",
+      "properties": {
+        "hide_membership": {
+          "description": "Whether to hide the membership to the organization containing this team.",
+          "type": "boolean",
+          "x-go-name": "HideMembership"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+    "AccessToken": {
+      "description": "AccessToken represents an API access token",
+      "type": "object",
       "properties": {
         "created_at": {
           "type": "string",
@@ -23713,7 +24874,58 @@
       },
       "x-go-package": "forgejo.org/modules/structs"
     },
-    "ActionRun": {
+    "ListActionWorkflowsResponse": {
+      "description": "ListActionWorkflowsResponse is a paginated-shaped list of a repository's workflows",
+      "type": "object",
+      "properties": {
+        "total_count": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "TotalCount"
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActionWorkflow"
+          },
+          "x-go-name": "Workflows"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+"ActionWorkflow": {
+      "description": "ActionWorkflow represents a workflow file discoverable in a repository",
+      "type": "object",
+      "properties": {
+        "filename": {
+          "description": "the workflow file name — the key DispatchWorkflow takes",
+          "type": "string",
+          "x-go-name": "Filename"
+        },
+        "html_url": {
+          "description": "the Actions web URL filtered to this workflow",
+          "type": "string",
+          "x-go-name": "HTMLURL"
+        },
+        "name": {
+          "description": "the workflow's `name:` field (falls back to the filename)",
+          "type": "string",
+          "x-go-name": "Name"
+        },
+        "path": {
+          "description": "the workflow file's path in the repository",
+          "type": "string",
+          "x-go-name": "Path"
+        },
+        "state": {
+          "description": "workflows are always active in Forgejo (GitHub-compat field)",
+          "type": "string",
+          "x-go-name": "State"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+      "ActionRun": {
       "description": "ActionRun represents an action run",
       "type": "object",
       "properties": {
@@ -24138,38 +25350,6 @@
       },
       "x-go-package": "forgejo.org/modules/structs"
     },
-    "ActionWorkflow": {
-      "description": "ActionWorkflow represents a workflow file discoverable in a repository",
-      "type": "object",
-      "properties": {
-        "filename": {
-          "description": "the workflow file name — the key DispatchWorkflow takes",
-          "type": "string",
-          "x-go-name": "Filename"
-        },
-        "html_url": {
-          "description": "the Actions web URL filtered to this workflow",
-          "type": "string",
-          "x-go-name": "HTMLURL"
-        },
-        "name": {
-          "description": "the workflow's `name:` field (falls back to the filename)",
-          "type": "string",
-          "x-go-name": "Name"
-        },
-        "path": {
-          "description": "the workflow file's path in the repository",
-          "type": "string",
-          "x-go-name": "Path"
-        },
-        "state": {
-          "description": "workflows are always active in Forgejo (GitHub-compat field)",
-          "type": "string",
-          "x-go-name": "State"
-        }
-      },
-      "x-go-package": "forgejo.org/modules/structs"
-    },
     "Activity": {
       "type": "object",
       "properties": {
@@ -24416,8 +25596,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "BlockedUser": {
+      "description": "BlockedUser represents a blocked user",
       "type": "object",
-      "title": "BlockedUser represents a blocked user.",
       "properties": {
         "block_id": {
           "type": "integer",
@@ -24862,8 +26042,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "Commit": {
+      "description": "Commit contains information generated from a Git commit",
       "type": "object",
-      "title": "Commit contains information generated from a Git commit.",
       "properties": {
         "author": {
           "$ref": "#/definitions/User"
@@ -24944,8 +26124,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "CommitMeta": {
+      "description": "CommitMeta contains meta information of a commit in terms of API",
       "type": "object",
-      "title": "CommitMeta contains meta information of a commit in terms of API.",
       "properties": {
         "created": {
           "type": "string",
@@ -25035,8 +26215,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "CommitUser": {
+      "description": "CommitUser contains information of a user in the context of a commit",
       "type": "object",
-      "title": "CommitUser contains information of a user in the context of a commit.",
       "properties": {
         "date": {
           "type": "string",
@@ -25055,8 +26235,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "Compare": {
+      "description": "Compare represents a comparison between two commits",
       "type": "object",
-      "title": "Compare represents a comparison between two commits.",
       "properties": {
         "commits": {
           "type": "array",
@@ -25707,9 +26887,38 @@
       },
       "x-go-package": "forgejo.org/modules/structs"
     },
-    "CreateOrUpdateSecretOption": {
+    "CreateOrUpdateProjectOptions": {
       "type": "object",
-      "title": "CreateOrUpdateSecretOption defines the properties of the secret to create or update.",
+      "properties": {
+        "card_type": {
+          "description": "CardType can be: \"text_only\" and \"images_and_text\"",
+          "type": "string",
+          "x-go-name": "CardType"
+        },
+        "description": {
+          "type": "string",
+          "x-go-name": "Description"
+        },
+        "status": {
+          "description": "Status can be: \"open\" and \"closed\"",
+          "type": "string",
+          "x-go-name": "Status"
+        },
+        "template_type": {
+          "description": "TemplateType can be: \"none\", \"basic_kanban\" and \"bug_triage\"",
+          "type": "string",
+          "x-go-name": "TemplateType"
+        },
+        "title": {
+          "type": "string",
+          "x-go-name": "Title"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+    "CreateOrUpdateSecretOption": {
+      "description": "CreateOrUpdateSecretOption defines the properties of the secret to create or update",
+      "type": "object",
       "required": [
         "data"
       ],
@@ -25766,6 +26975,17 @@
         "website": {
           "type": "string",
           "x-go-name": "Website"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+    "CreateProjectIssueOptions": {
+      "type": "object",
+      "properties": {
+        "issue_id": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "IssueID"
         }
       },
       "x-go-package": "forgejo.org/modules/structs"
@@ -25857,50 +27077,17 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "CreatePullReviewCommentOptions": {
-      "description": "CreatePullReviewCommentOptions are options to add a single comment to a\npull request review. Unlike CreatePullReviewComment it can create a\nthreaded reply via in_reply_to (the single-comment endpoint only; review\ncreation always anchors fresh comments).",
-      "type": "object",
-      "properties": {
-        "body": {
-          "type": "string",
-          "x-go-name": "Body"
-        },
-        "extra_lines_count": {
-          "description": "number of additional lines after the commented line (0 = single line comment)",
-          "type": "integer",
-          "format": "int64",
-          "x-go-name": "ExtraLinesCount"
-        },
-        "in_reply_to": {
-          "description": "id of the review comment to reply to: the comment joins the parent's\nthread and inherits its file/line anchor, so path and positions must\nbe unset",
-          "type": "integer",
-          "format": "int64",
-          "x-go-name": "InReplyTo"
-        },
-        "new_position": {
-          "description": "if comment to new file line or 0",
-          "type": "integer",
-          "format": "int64",
-          "x-go-name": "NewLineNum"
-        },
-        "old_position": {
-          "description": "if comment to old file line or 0",
-          "type": "integer",
-          "format": "int64",
-          "x-go-name": "OldLineNum"
-        },
-        "path": {
-          "description": "the tree path",
-          "type": "string",
-          "x-go-name": "Path"
-        }
-      },
-      "x-go-package": "forgejo.org/modules/structs"
+      "$ref": "#/definitions/CreatePullReviewComment"
     },
     "CreatePullReviewCommentReplyOptions": {
-      "description": "CreatePullReviewCommentReplyOptions are options to reply to a pull review comment\n(the reply inherits the parent comment's file/line anchor)",
+      "description": "CreatePullReviewCommentReplyOptions are options to reply to a pull review comment",
       "type": "object",
+      "required": [
+        "body"
+      ],
       "properties": {
         "body": {
+          "description": "The body of the comment",
           "type": "string",
           "x-go-name": "Body"
         }
@@ -25933,8 +27120,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "CreatePushMirrorOption": {
+      "description": "CreatePushMirrorOption represents need information to create a push mirror of a repository",
       "type": "object",
-      "title": "CreatePushMirrorOption represents need information to create a push mirror of a repository.",
       "properties": {
         "branch_filter": {
           "type": "string",
@@ -26335,8 +27522,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "CreateVariableOption": {
+      "description": "CreateVariableOption defines the properties of the variable to create",
       "type": "object",
-      "title": "CreateVariableOption defines the properties of the variable to create.",
       "required": [
         "value"
       ],
@@ -27400,6 +28587,10 @@
           "type": "boolean",
           "x-go-name": "HideEmail"
         },
+        "is_bot": {
+          "type": "boolean",
+          "x-go-name": "IsBot"
+        },
         "location": {
           "type": "string",
           "x-go-name": "Location"
@@ -27518,8 +28709,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "FileCommitResponse": {
+      "description": "FileCommitResponse contains information generated from a Git commit for a repo's file",
       "type": "object",
-      "title": "FileCommitResponse contains information generated from a Git commit for a repo's file.",
       "properties": {
         "author": {
           "$ref": "#/definitions/CommitUser"
@@ -27989,8 +29180,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "GitObject": {
+      "description": "GitObject represents a Git object",
       "type": "object",
-      "title": "GitObject represents a Git object.",
       "properties": {
         "sha": {
           "type": "string",
@@ -28373,13 +29564,24 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "IssueFormFieldType": {
+      "description": "IssueFormFieldType defines issue form field type, can be `markdown`, `textarea`, `input`, `dropdown` or `checkboxes`",
       "type": "string",
-      "title": "IssueFormFieldType defines issue form field type, can be \"markdown\", \"textarea\", \"input\", \"dropdown\" or \"checkboxes\"",
       "x-go-package": "forgejo.org/modules/structs"
     },
     "IssueFormFieldVisible": {
       "description": "IssueFormFieldVisible defines issue form field visible",
       "type": "string",
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+    "IssueHeader": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "ID"
+        }
+      },
       "x-go-package": "forgejo.org/modules/structs"
     },
     "IssueLabelsOption": {
@@ -28608,25 +29810,6 @@
             "$ref": "#/definitions/ActionRun"
           },
           "x-go-name": "Entries"
-        }
-      },
-      "x-go-package": "forgejo.org/modules/structs"
-    },
-    "ListActionWorkflowsResponse": {
-      "description": "ListActionWorkflowsResponse is a paginated-shaped list of a repository's workflows",
-      "type": "object",
-      "properties": {
-        "total_count": {
-          "type": "integer",
-          "format": "int64",
-          "x-go-name": "TotalCount"
-        },
-        "workflows": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/ActionWorkflow"
-          },
-          "x-go-name": "Workflows"
         }
       },
       "x-go-package": "forgejo.org/modules/structs"
@@ -29110,6 +30293,9 @@
           "type": "boolean",
           "x-go-name": "Pinned"
         },
+        "release": {
+          "$ref": "#/definitions/Release"
+        },
         "repository": {
           "$ref": "#/definitions/Repository"
         },
@@ -29138,8 +30324,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "OAuth2Application": {
+      "description": "OAuth2Application represents an OAuth2 application",
       "type": "object",
-      "title": "OAuth2Application represents an OAuth2 application.",
       "properties": {
         "client_id": {
           "type": "string",
@@ -29484,6 +30670,82 @@
         "push": {
           "type": "boolean",
           "x-go-name": "Push"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+    "Project": {
+      "type": "object",
+      "properties": {
+        "card_type": {
+          "description": "CardType can be: \"text_only\" and \"images_and_text\"",
+          "type": "string",
+          "x-go-name": "CardType"
+        },
+        "description": {
+          "type": "string",
+          "x-go-name": "Description"
+        },
+        "id": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "ID"
+        },
+        "owner_name": {
+          "type": "string",
+          "x-go-name": "OwnerName"
+        },
+        "owner_type": {
+          "description": "OwnerType can be: \"individual\", \"repository\" and \"organization\"",
+          "type": "string",
+          "x-go-name": "OwnerType"
+        },
+        "repo_name": {
+          "type": "string",
+          "x-go-name": "RepoName"
+        },
+        "status": {
+          "description": "Status can be: \"open\" and \"closed\"",
+          "type": "string",
+          "x-go-name": "Status"
+        },
+        "template_type": {
+          "description": "TemplateType can be: \"none\", \"basic_kanban\" and \"bug_triage\"",
+          "type": "string",
+          "x-go-name": "TemplateType"
+        },
+        "title": {
+          "type": "string",
+          "x-go-name": "Title"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+    "ProjectIssue": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "ID"
+        },
+        "issue": {
+          "$ref": "#/definitions/IssueHeader"
+        },
+        "project_column_id": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "ProjectColumnID"
+        },
+        "project_id": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "ProjectID"
+        },
+        "sorting": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Sorting"
         }
       },
       "x-go-package": "forgejo.org/modules/structs"
@@ -29844,12 +31106,6 @@
           "format": "int64",
           "x-go-name": "ID"
         },
-        "in_reply_to": {
-          "description": "id of the first comment of the thread this comment belongs to; 0 when\nthis comment is itself the thread head. Derived from the thread, not\nstored.",
-          "type": "integer",
-          "format": "int64",
-          "x-go-name": "InReplyTo"
-        },
         "original_commit_id": {
           "type": "string",
           "x-go-name": "OrigCommitID"
@@ -29876,11 +31132,6 @@
         "pull_request_url": {
           "type": "string",
           "x-go-name": "HTMLPullURL"
-        },
-        "resolved": {
-          "description": "true if the conversation is resolved",
-          "type": "boolean",
-          "x-go-name": "Resolved"
         },
         "resolver": {
           "$ref": "#/definitions/User"
@@ -30281,8 +31532,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "Reference": {
+      "description": "Reference represents a Git reference",
       "type": "object",
-      "title": "Reference represents a Git reference.",
       "properties": {
         "object": {
           "$ref": "#/definitions/GitObject"
@@ -30299,8 +31550,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "RegisterRunnerOptions": {
+      "description": "RegisterRunnerOptions declares the accepted options for registering runners",
       "type": "object",
-      "title": "RegisterRunnerOptions declares the accepted options for registering runners.",
       "required": [
         "name"
       ],
@@ -30324,8 +31575,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "RegisterRunnerResponse": {
+      "description": "RegisterRunnerResponse contains the details of the just registered runner",
       "type": "object",
-      "title": "RegisterRunnerResponse contains the details of the just registered runner.",
       "properties": {
         "id": {
           "type": "integer",
@@ -30502,8 +31753,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "RepoCommit": {
+      "description": "RepoCommit contains information of a commit in the context of a repository",
       "type": "object",
-      "title": "RepoCommit contains information of a commit in the context of a repository.",
       "properties": {
         "author": {
           "$ref": "#/definitions/CommitUser"
@@ -31213,6 +32464,67 @@
       },
       "x-go-package": "forgejo.org/modules/structs"
     },
+    "TeamInvite": {
+      "description": "TeamInvite represents an invitation of a user to a team",
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "description": "when this invitation was created",
+          "type": "string",
+          "format": "date-time",
+          "x-go-name": "CreatedAt"
+        },
+        "email": {
+          "description": "the email of the invited person, if they don't have an account yet",
+          "type": "string",
+          "x-go-name": "Email"
+        },
+        "expires_at": {
+          "description": "when this invitation will expire (if at all)",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "x-go-name": "ExpiresAt"
+        },
+        "id": {
+          "description": "the identifier of the invitation",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "ID"
+        },
+        "invited": {
+          "$ref": "#/definitions/User"
+        },
+        "inviter": {
+          "$ref": "#/definitions/User"
+        },
+        "is_expired": {
+          "description": "whether this invitation has already expired",
+          "type": "boolean",
+          "x-go-name": "IsExpired"
+        },
+        "org_id": {
+          "description": "the identifier of the organization the invitation is issued for",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "OrgID"
+        },
+        "team_id": {
+          "description": "the identifier of the team the invitation is issued for",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "TeamID"
+        },
+        "token": {
+          "description": "a token that the invited user can use to accept the invitation",
+          "type": "string",
+          "x-go-name": "Token"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
     "TimeStamp": {
       "description": "TimeStamp defines a timestamp",
       "type": "integer",
@@ -31550,8 +32862,8 @@
       "x-go-package": "forgejo.org/modules/structs"
     },
     "UpdateVariableOption": {
+      "description": "UpdateVariableOption defines the properties of the variable to update",
       "type": "object",
-      "title": "UpdateVariableOption defines the properties of the variable to update.",
       "required": [
         "value"
       ],
@@ -31629,6 +32941,11 @@
           "description": "Is the user an administrator",
           "type": "boolean",
           "x-go-name": "IsAdmin"
+        },
+        "is_bot": {
+          "description": "Is user bot",
+          "type": "boolean",
+          "x-go-name": "IsBot"
         },
         "language": {
           "description": "User locale",
@@ -31743,6 +33060,10 @@
           "type": "boolean",
           "x-go-name": "HidePronouns"
         },
+        "is_bot": {
+          "type": "boolean",
+          "x-go-name": "IsBot"
+        },
         "language": {
           "type": "string",
           "x-go-name": "Language"
@@ -31798,6 +33119,10 @@
         "hide_pronouns": {
           "type": "boolean",
           "x-go-name": "HidePronouns"
+        },
+        "is_bot": {
+          "type": "boolean",
+          "x-go-name": "IsBot"
         },
         "language": {
           "type": "string",
@@ -31977,7 +33302,7 @@
   },
   "responses": {
     "AccessToken": {
-      "description": "AccessToken represents an API access token.",
+      "description": "AccessToken represents an API access token",
       "headers": {
         "created_at": {
           "type": "string",
@@ -31992,7 +33317,10 @@
         },
         "repositories": {
           "type": "array",
-          "items": {},
+          "items": {
+            "x-go-type": "forgejo.org/modules/structs.RepositoryMeta",
+            "type": "string"
+          },
           "description": "Indicates that an access token only has access to the specified repositories.  Will be null if the access token\nis not limited to a set of specified repositories."
         },
         "scopes": {
@@ -32649,12 +33977,6 @@
         }
       }
     },
-    "ListActionWorkflowsResponse": {
-      "description": "ListActionWorkflowsResponse is a paginated-shaped list of a repository's workflows",
-      "schema": {
-        "$ref": "#/definitions/ListActionWorkflowsResponse"
-      }
-    },
     "MarkdownRender": {
       "description": "MarkdownRender is a rendered markdown document",
       "schema": {
@@ -32739,7 +34061,7 @@
       }
     },
     "OAuth2Application": {
-      "description": "OAuth2Application represents an OAuth2 application.",
+      "description": "OAuth2Application represents an OAuth2 application",
       "headers": {
         "client_id": {
           "type": "string"
@@ -32849,6 +34171,36 @@
           "type": "integer",
           "format": "int64",
           "description": "The total number of packages"
+        }
+      }
+    },
+    "Project": {
+      "description": "Project - Get specific project",
+      "schema": {
+        "$ref": "#/definitions/Project"
+      }
+    },
+    "ProjectIssue": {
+      "description": "ProjectIssue - Get specific project issue",
+      "schema": {
+        "$ref": "#/definitions/ProjectIssue"
+      }
+    },
+    "ProjectIssueList": {
+      "description": "ProjectIssueList - List of issues in the project",
+      "schema": {
+        "type": "array",
+        "items": {
+          "$ref": "#/definitions/ProjectIssue"
+        }
+      }
+    },
+    "ProjectList": {
+      "description": "ProjectList - List of projects",
+      "schema": {
+        "type": "array",
+        "items": {
+          "$ref": "#/definitions/Project"
         }
       }
     },
@@ -33265,6 +34617,28 @@
         "$ref": "#/definitions/Team"
       }
     },
+    "TeamInvite": {
+      "description": "TeamInvite",
+      "schema": {
+        "$ref": "#/definitions/TeamInvite"
+      }
+    },
+    "TeamInviteList": {
+      "description": "TeamInviteList",
+      "schema": {
+        "type": "array",
+        "items": {
+          "$ref": "#/definitions/TeamInvite"
+        }
+      },
+      "headers": {
+        "X-Total-Count": {
+          "type": "integer",
+          "format": "int64",
+          "description": "The total number of team invites"
+        }
+      }
+    },
     "TeamList": {
       "description": "TeamList",
       "schema": {
@@ -33475,6 +34849,12 @@
         "$ref": "#/definitions/APIInvalidTopicsError"
       }
     },
+    "ListActionWorkflowsResponse": {
+      "description": "ListActionWorkflowsResponse is a paginated-shaped list of a repository's workflows",
+      "schema": {
+        "$ref": "#/definitions/ListActionWorkflowsResponse"
+      }
+    },
     "notFound": {
       "description": "APINotFound is a not found error response",
       "schema": {
@@ -33484,7 +34864,7 @@
     "parameterBodies": {
       "description": "parameterBodies",
       "schema": {
-        "$ref": "#/definitions/RegisterRunnerOptions"
+        "$ref": "#/definitions/CreateProjectIssueOptions"
       }
     },
     "quotaExceeded": {

@@ -703,7 +703,7 @@ func RetrieveRepoReviewers(ctx *context.Context, repo *repo_model.Repository, is
 			posterID = 0
 		}
 
-		reviewers, err = repo_model.GetReviewers(ctx, repo, ctx.Doer.ID, posterID)
+		reviewers, err = repo_model.GetReviewers(ctx, repo, posterID)
 		if err != nil {
 			ctx.ServerError("GetReviewers", err)
 			return
@@ -902,12 +902,11 @@ func setTemplateIfExists(ctx *context.Context, ctxDataKey string, possibleFiles 
 
 	templateErrs := map[string]error{}
 	for _, filename := range templateCandidates {
-		if ok, _ := commit.HasFile(filename); !ok {
-			continue
-		}
 		template, err := issue_template.UnmarshalFromCommit(commit, filename)
 		if err != nil {
-			templateErrs[filename] = err
+			if _, ok := errors.AsType[git.ErrNotExist](err); !ok {
+				templateErrs[filename] = err
+			}
 			continue
 		}
 		ctx.Data[issueTemplateTitleKey] = template.Title
@@ -1211,7 +1210,11 @@ func updateIssueProject(ctx *context.Context, issue *issues_model.Issue, project
 	if ctx.Written() {
 		return
 	}
-	if err := issues_model.IssueAssignOrRemoveProject(ctx, issue, ctx.Doer, projectID, 0); err != nil {
+	projectIssue := &project_model.ProjectIssue{
+		ProjectID:       projectID,
+		ProjectColumnID: 0,
+	}
+	if err := issues_model.IssueAssignOrRemoveProject(ctx, issue, ctx.Doer, projectIssue); err != nil {
 		ctx.ServerError("IssueAssignOrRemoveProject", err)
 		return
 	}
@@ -1487,13 +1490,14 @@ func ViewIssue(ctx *context.Context) {
 	ctx.Data["IsAttachmentEnabled"] = setting.Attachment.Enabled
 	upload.AddUploadContext(ctx, "comment")
 
-	if err = issue.LoadAttributes(ctx); err != nil {
-		ctx.ServerError("LoadAttributes", err)
+	// Comments are manually loaded into the issue to apply visibility filtering
+	if err := loadIssueCommentsWithXRefVisibility(ctx, issue); err != nil {
+		ctx.ServerError("loadIssueCommentsWithXRefVisibility", err)
 		return
 	}
 
-	if err = filterXRefComments(ctx, issue); err != nil {
-		ctx.ServerError("filterXRefComments", err)
+	if err = issue.LoadAttributes(ctx); err != nil {
+		ctx.ServerError("LoadAttributes", err)
 		return
 	}
 
@@ -1658,21 +1662,6 @@ func ViewIssue(ctx *context.Context) {
 
 	// Render comments and fetch participants.
 	participants[0] = issue.Poster
-
-	if err := issue.Comments.LoadAttachmentsByIssue(ctx); err != nil {
-		ctx.ServerError("LoadAttachmentsByIssue", err)
-		return
-	}
-
-	if err := issue.Comments.LoadPosters(ctx); err != nil {
-		ctx.ServerError("LoadPosters", err)
-		return
-	}
-
-	if err := issue.Comments.LoadReviews(ctx); err != nil {
-		ctx.ServerError("LoadReviews", err)
-		return
-	}
 
 	if err := issue.Comments.LoadResolveDoers(ctx); err != nil {
 		ctx.ServerError("LoadResolveDoers", err)
@@ -1870,6 +1859,11 @@ func ViewIssue(ctx *context.Context) {
 					ctx.ServerError("GetUserRepoPermission", err)
 					return
 				}
+				// determine if the user viewing the pull request can edit the head branch (used to gate the "Apply suggestion" button)
+				if ctx.Data["HeadBranchIsEditable"], err = pull_service.CanEditHeadBranch(ctx, ctx.Doer, pull); err != nil {
+					ctx.ServerError("CanEditHeadBranch", err)
+					return
+				}
 				if perm.CanWrite(unit.TypeCode) {
 					// Check if branch is not protected
 					if pull.HeadBranch != pull.HeadRepo.DefaultBranch {
@@ -1887,12 +1881,7 @@ func ViewIssue(ctx *context.Context) {
 			if err := pull.LoadBaseRepo(ctx); err != nil {
 				log.Error("LoadBaseRepo: %v", err)
 			}
-			perm, err := access_model.GetUserRepoPermission(ctx, pull.BaseRepo, ctx.Doer)
-			if err != nil {
-				ctx.ServerError("GetUserRepoPermission", err)
-				return
-			}
-			allowMerge, err = pull_service.IsUserAllowedToMerge(ctx, pull, perm, ctx.Doer)
+			allowMerge, err = pull_service.IsUserAllowedToMerge(ctx, pull, ctx.Repo.Permission, ctx.Doer)
 			if err != nil {
 				ctx.ServerError("IsUserAllowedToMerge", err)
 				return
@@ -3338,6 +3327,18 @@ func UpdateCommentContent(ctx *context.Context) {
 	newContent := ctx.FormString("content")
 	contentVersion := ctx.FormInt("content_version")
 
+	// a code comment may carry at most one suggestion
+	if comment.Type == issues_model.CommentTypeCode {
+		if err := pull_service.ValidateCodeCommentSuggestions(newContent); err != nil {
+			if errors.Is(err, pull_service.ErrMultipleSuggestions) {
+				ctx.JSONError(ctx.Tr("repo.issues.review.one_suggestion_per_comment"))
+				return
+			}
+			ctx.ServerError("ValidateCodeCommentSuggestions", err)
+			return
+		}
+	}
+
 	comment.Content = newContent
 	if err = issue_service.UpdateComment(ctx, comment, contentVersion, ctx.Doer, oldContent); err != nil {
 		if errors.Is(err, issues_model.ErrCommentAlreadyChanged) {
@@ -3374,10 +3375,34 @@ func UpdateCommentContent(ctx *context.Context) {
 		return
 	}
 
+	var suggestions template.HTML
+	if comment.Type == issues_model.CommentTypeCode {
+		editable, err := headBranchIsEditable(ctx, comment.Issue)
+		if err != nil {
+			ctx.ServerError("headBranchIsEditable", err)
+			return
+		}
+		root := map[string]any{
+			"HeadBranchIsEditable": editable,
+			"RepoLink":             ctx.Repo.RepoLink,
+			"Issue":                comment.Issue,
+		}
+		// the editor declares its context (Files tab vs Conversation); anything else => no batch button
+		batchMode := ctx.FormString("batch_mode")
+		if batchMode != "active" && batchMode != "disabled" {
+			batchMode = ""
+		}
+		if suggestions, err = ctx.RenderToHTML("repo/diff/suggestion_diffs", map[string]any{"comment": comment, "root": root, "batchMode": batchMode}); err != nil {
+			ctx.ServerError("RenderToHTML", err)
+			return
+		}
+	}
+
 	ctx.JSON(http.StatusOK, map[string]any{
 		"content":        content,
 		"contentVersion": comment.ContentVersion,
 		"attachments":    attachmentsHTML(ctx, comment.Attachments, comment.Content),
+		"suggestions":    suggestions,
 	})
 }
 
@@ -3615,28 +3640,33 @@ func addParticipant(poster *user_model.User, participants []*user_model.User) []
 	return append(participants, poster)
 }
 
-func filterXRefComments(ctx *context.Context, issue *issues_model.Issue) error {
-	// Remove comments that the user has no permissions to see
-	for i := 0; i < len(issue.Comments); {
-		c := issue.Comments[i]
-		if issues_model.CommentTypeIsRef(c.Type) && c.RefRepoID != issue.RepoID && c.RefRepoID != 0 {
-			var err error
-			// Set RefRepo for description in template
-			c.RefRepo, err = repo_model.GetRepositoryByID(ctx, c.RefRepoID)
-			if err != nil {
-				return err
-			}
-			perm, err := access_model.GetUserRepoPermission(ctx, c.RefRepo, ctx.Doer)
-			if err != nil {
-				return err
-			}
-			if !perm.CanReadIssuesOrPulls(c.RefIsPull) {
-				issue.Comments = append(issue.Comments[:i], issue.Comments[i+1:]...)
-				continue
-			}
-		}
-		i++
+func loadIssueCommentsWithXRefVisibility(ctx *context.Context, issue *issues_model.Issue) error {
+	opts := &issues_model.FindCommentsOptions{
+		IssueID: issue.ID,
+		Type:    issues_model.CommentTypeUndefined,
 	}
+
+	xRefAllow, allRefRepos, err := issues_model.CalculateXRefAllowOption(ctx, opts,
+		func(r *repo_model.Repository) (access_model.Permission, error) {
+			return access_model.GetUserRepoPermission(ctx, r, ctx.Doer)
+		})
+	opts.XRefAllow = xRefAllow
+	if err != nil {
+		return fmt.Errorf("failed to CalculateXRefAllowOption: %w", err)
+	}
+
+	issue.Comments, err = issues_model.FindComments(ctx, opts)
+	if err != nil {
+		return fmt.Errorf("failed to FindComments: %w", err)
+	}
+
+	// Set RefRepo since we've already loaded the necessary repository objects:
+	for _, c := range issue.Comments {
+		if c.RefRepoID != 0 {
+			c.RefRepo = allRefRepos[c.RefRepoID]
+		}
+	}
+
 	return nil
 }
 
