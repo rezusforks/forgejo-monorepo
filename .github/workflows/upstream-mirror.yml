@@ -1,9 +1,13 @@
 # Upstream mirror — the trigger signal for event-driven fork-maintenance
 # (harmostes#192).
 #
-# Keeps refs/heads/v16.0/forgejo AND refs/heads/v17.0/forgejo in this repo
-# tracking Codeberg's release lines (branch-per-major: the fork tracks both
-# majors, each with its own mapping row and webhook workflow instance).
+# Keeps refs/heads/v16.0/forgejo, refs/heads/v17.0/forgejo AND the dev branch
+# (refs/heads/forgejo) in this repo tracking Codeberg. Branch-per-major: the
+# fork tracks both release lines, each with its own mapping row and webhook
+# workflow instance; the v18 row tracks DEV until upstream cuts the release
+# line (upstream ships unreleased-major artifacts from dev —
+# forgejo-experimental v18.0-test), and flips to v18.0/forgejo at rc-cut
+# alongside the row's theirs: flip (k8s-config forks/forgejo.yaml).
 # When a branch moves, GitHub fires a push webhook to harmostes
 # (HMAC-verified), which dispatches the fork-maintenance sync (the mapping
 # engine still fetches Codeberg itself for the merge — these branches are
@@ -44,9 +48,11 @@ jobs:
             || git remote set-url upstream https://codeberg.org/forgejo/forgejo
           git fetch upstream \
             +refs/heads/v16.0/forgejo:refs/remotes/upstream/v16.0/forgejo \
-            +refs/heads/v17.0/forgejo:refs/remotes/upstream/v17.0/forgejo --no-tags
+            +refs/heads/v17.0/forgejo:refs/remotes/upstream/v17.0/forgejo \
+            +refs/heads/forgejo:refs/remotes/upstream/forgejo --no-tags
 
       - name: Push mirror branches (no-op when upstream is static)
         run: |
           git push --force origin refs/remotes/upstream/v16.0/forgejo:refs/heads/v16.0/forgejo
           git push --force origin refs/remotes/upstream/v17.0/forgejo:refs/heads/v17.0/forgejo
+          git push --force origin refs/remotes/upstream/forgejo:refs/heads/forgejo

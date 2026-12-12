@@ -22,7 +22,7 @@ name: ci
 
 on:
   push:
-    branches: [rezus/forgejo, rezus/forgejo-16, rezus/forgejo-17, rezus/dev]
+    branches: [rezus/forgejo, rezus/forgejo-16, rezus/forgejo-17, rezus/forgejo-18, rezus/dev]
   pull_request:
   workflow_dispatch:
 
