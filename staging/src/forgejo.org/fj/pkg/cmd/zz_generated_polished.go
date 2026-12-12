@@ -308,7 +308,8 @@ func newPolishReviewCommentsCmd() *cobra.Command {
 				return nil
 			}
 			for _, it := range res {
-				fmt.Printf("#%d [%s] %s\n", it.Id, it.Resolver.Login, it.Body)
+				vResolverLogin := func() string { if it.Resolver != nil { return it.Resolver.Login }; return "" }()
+				fmt.Printf("#%d [%s] %s\n", it.Id, vResolverLogin, it.Body)
 			}
 			return nil
 		},
@@ -793,7 +794,8 @@ func newPolishUserReposCmd() *cobra.Command {
 				return nil
 			}
 			for _, it := range res {
-				fmt.Printf("%s/%s%s\n", it.Owner.Login, it.Name, optSuffix(" — ", it.Description))
+				vOwnerLogin := func() string { if it.Owner != nil { return it.Owner.Login }; return "" }()
+				fmt.Printf("%s/%s%s\n", vOwnerLogin, it.Name, optSuffix(" — ", it.Description))
 			}
 			return nil
 		},
@@ -934,7 +936,8 @@ func newPolishRepoCompareCmd() *cobra.Command {
 				fmt.Println("no commits")
 			}
 			for _, it := range res.Commits {
-				fmt.Printf("%s %s\n", it.Sha, it.Commit.Message)
+				vCommitMessage := func() string { if it.Commit != nil { return it.Commit.Message }; return "" }()
+				fmt.Printf("%s %s\n", it.Sha, vCommitMessage)
 			}
 			return nil
 		},
@@ -1014,7 +1017,9 @@ func newPolishPrViewCmd() *cobra.Command {
 			if err != nil { return err }
 			fmt.Printf("#%d %s\n", res.Number, res.Title)
 			fmt.Printf("State: %s  Merged: %t\n", stateStr(res.State), res.Merged)
-			fmt.Printf("Base: %s  Head: %s\n", res.Base.Ref, res.Head.Ref)
+				vBaseRef := func() string { if res.Base != nil { return res.Base.Ref }; return "" }()
+				vHeadRef := func() string { if res.Head != nil { return res.Head.Ref }; return "" }()
+			fmt.Printf("Base: %s  Head: %s\n", vBaseRef, vHeadRef)
 			if res.Body != "" {
 				fmt.Printf("\n%s\n", res.Body)
 			}
