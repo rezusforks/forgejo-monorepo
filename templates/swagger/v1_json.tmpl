@@ -7517,6 +7517,134 @@
         }
       }
     },
+"/repos/{owner}/{repo}/actions/runs/index/{index}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Get an action run by its index in the repository",
+        "operationId": "ActionRunByIndex",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "owner of the repo",
+            "name": "owner",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repo",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "index of the action run in the repository (index_in_repo, as shown in the web UI)",
+            "name": "index",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ActionRun"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      }
+    },
+"/repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed": {
+      "post": {
+        "description": "Rerun only the jobs of a completed workflow run that ended in failure. A run without failed jobs is refused with HTTP 409 rather than silently re-firing nothing. Responds with HTTP 204.\n",
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Rerun the failed jobs of a workflow run",
+        "operationId": "RerunFailedActionRun",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "owner of the repo",
+            "name": "owner",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repo",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "ID of the workflow run",
+            "name": "run_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Failed jobs have been rerun"
+          },
+          "403": {
+            "$ref": "#/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          },
+          "409": {
+            "$ref": "#/responses/error"
+          }
+        }
+      }
+    },
+"/repos/{owner}/{repo}/actions/workflows": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "List a repository's Action workflows",
+        "operationId": "ListActionWorkflows",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "owner of the repo",
+            "name": "owner",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repo",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ListActionWorkflowsResponse"
+          }
+        }
+      }
+    },
     "/repos/{owner}/{repo}/actions/workflows/{workflowfilename}/dispatches": {
       "post": {
         "consumes": [
@@ -24746,7 +24874,58 @@
       },
       "x-go-package": "forgejo.org/modules/structs"
     },
-    "ActionRun": {
+    "ListActionWorkflowsResponse": {
+      "description": "ListActionWorkflowsResponse is a paginated-shaped list of a repository's workflows",
+      "type": "object",
+      "properties": {
+        "total_count": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "TotalCount"
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActionWorkflow"
+          },
+          "x-go-name": "Workflows"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+"ActionWorkflow": {
+      "description": "ActionWorkflow represents a workflow file discoverable in a repository",
+      "type": "object",
+      "properties": {
+        "filename": {
+          "description": "the workflow file name — the key DispatchWorkflow takes",
+          "type": "string",
+          "x-go-name": "Filename"
+        },
+        "html_url": {
+          "description": "the Actions web URL filtered to this workflow",
+          "type": "string",
+          "x-go-name": "HTMLURL"
+        },
+        "name": {
+          "description": "the workflow's `name:` field (falls back to the filename)",
+          "type": "string",
+          "x-go-name": "Name"
+        },
+        "path": {
+          "description": "the workflow file's path in the repository",
+          "type": "string",
+          "x-go-name": "Path"
+        },
+        "state": {
+          "description": "workflows are always active in Forgejo (GitHub-compat field)",
+          "type": "string",
+          "x-go-name": "State"
+        }
+      },
+      "x-go-package": "forgejo.org/modules/structs"
+    },
+      "ActionRun": {
       "description": "ActionRun represents an action run",
       "type": "object",
       "properties": {
@@ -34668,6 +34847,12 @@
       "description": "APIInvalidTopicsError is error format response to invalid topics",
       "schema": {
         "$ref": "#/definitions/APIInvalidTopicsError"
+      }
+    },
+    "ListActionWorkflowsResponse": {
+      "description": "ListActionWorkflowsResponse is a paginated-shaped list of a repository's workflows",
+      "schema": {
+        "$ref": "#/definitions/ListActionWorkflowsResponse"
       }
     },
     "notFound": {
