@@ -13,6 +13,74 @@ import (
 // dispatches; contract_test.go pins the properties against the descriptor.
 var generatedGroups = []mcpGroup{
 	{
+		Name: "project", Desc: "Manage repo projects", RepoScoped: true,
+		Methods: []mcpMethod{
+			{
+				Name: "list", Desc: "List projects on a repo", Op: "repoListProjects",
+				Mutating: false, ArrayRet: true, RepoScope: true,
+				Props:  nil,
+				Handle: mcpProjectList,
+			},
+			{
+				Name: "view", Desc: "View a project", Op: "repoGetProject",
+				Mutating: false, ArrayRet: false, RepoScope: true,
+				Props: []mcpProp{
+					{Name: "project_id", Kind: "string", Desc: "ID", Required: true},
+				},
+				Handle: mcpProjectView,
+			},
+			{
+				Name: "create", Desc: "Create a project", Op: "repoCreateProject",
+				Mutating: true, ArrayRet: false, RepoScope: true,
+				Props: []mcpProp{
+					{Name: "card-type", Kind: "string", Desc: "card type (text_only/images_and_text)"},
+					{Name: "description", Kind: "string", Desc: "project description"},
+					{Name: "template", Kind: "string", Desc: "template type (none/basic_kanban/bug_triage)"},
+					{Name: "title", Kind: "string", Desc: "project title (required)", Required: true},
+				},
+				Handle: mcpProjectCreate,
+			},
+			{
+				Name: "edit", Desc: "Edit a project", Op: "repoUpdateProject",
+				Mutating: true, ArrayRet: false, RepoScope: true,
+				Props: []mcpProp{
+					{Name: "project_id", Kind: "string", Desc: "ID", Required: true},
+					{Name: "card-type", Kind: "string", Desc: "card type (text_only/images_and_text)"},
+					{Name: "description", Kind: "string", Desc: "new project description"},
+					{Name: "state", Kind: "string", Desc: "project status (open/closed)"},
+					{Name: "template", Kind: "string", Desc: "template type (none/basic_kanban/bug_triage)"},
+					{Name: "title", Kind: "string", Desc: "new project title"},
+				},
+				Handle: mcpProjectEdit,
+			},
+			{
+				Name: "delete", Desc: "Delete a project", Op: "repoDeleteProject",
+				Mutating: true, ArrayRet: false, RepoScope: true,
+				Props: []mcpProp{
+					{Name: "project_id", Kind: "string", Desc: "ID", Required: true},
+				},
+				Handle: mcpProjectDelete,
+			},
+			{
+				Name: "list-issues", Desc: "List the issues of a project", Op: "repoListProjectIssues",
+				Mutating: false, ArrayRet: true, RepoScope: true,
+				Props: []mcpProp{
+					{Name: "project_id", Kind: "string", Desc: "ID", Required: true},
+				},
+				Handle: mcpProjectListIssues,
+			},
+			{
+				Name: "add-issue", Desc: "Add an issue to a project", Op: "repoCreateProjectIssue",
+				Mutating: true, ArrayRet: false, RepoScope: true,
+				Props: []mcpProp{
+					{Name: "project_id", Kind: "string", Desc: "ID", Required: true},
+					{Name: "issue", Kind: "int64", Desc: "issue index to add (required at runtime)"},
+				},
+				Handle: mcpProjectAddIssue,
+			},
+		},
+	},
+	{
 		Name: "milestone", Desc: "Manage milestones", RepoScoped: true,
 		Methods: []mcpMethod{
 			{
@@ -417,6 +485,202 @@ var generatedGroups = []mcpGroup{
 			},
 		},
 	},
+}
+
+// mcpProjectList calls repoListProjects and returns the API response for the MCP result.
+func mcpProjectList(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "project/list")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "project/list")
+	if err != nil {
+		return nil, err
+	}
+	res, _, err := h.Client.Repo.RepoListProjects(ctx, owner, repo)
+	if err != nil {
+		return nil, err
+	}
+	if res == nil {
+		res = []forgejo.Project{}
+	}
+	return res, nil
+}
+
+// mcpProjectView calls repoGetProject and returns the API response for the MCP result.
+func mcpProjectView(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "project/view")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "project/view")
+	if err != nil {
+		return nil, err
+	}
+	projectId, err := mcpReqString(args, "project_id", "project/view")
+	if err != nil {
+		return nil, err
+	}
+	res, _, err := h.Client.Repo.RepoGetProject(ctx, owner, repo, projectId)
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// mcpProjectCreate calls repoCreateProject and returns the API response for the MCP result.
+func mcpProjectCreate(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "project/create")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "project/create")
+	if err != nil {
+		return nil, err
+	}
+	cardType, _, err := mcpOptString(args, "card-type")
+	if err != nil {
+		return nil, err
+	}
+	description, _, err := mcpOptString(args, "description")
+	if err != nil {
+		return nil, err
+	}
+	template, _, err := mcpOptString(args, "template")
+	if err != nil {
+		return nil, err
+	}
+	title, err := mcpReqString(args, "title", "project/create")
+	if err != nil {
+		return nil, err
+	}
+	res, _, err := h.Client.Repo.RepoCreateProject(ctx, owner, repo, &forgejo.CreateOrUpdateProjectOptions{
+		CardType:     cardType,
+		Description:  description,
+		TemplateType: template,
+		Title:        title,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// mcpProjectEdit calls repoUpdateProject and returns the API response for the MCP result.
+func mcpProjectEdit(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "project/edit")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "project/edit")
+	if err != nil {
+		return nil, err
+	}
+	projectId, err := mcpReqString(args, "project_id", "project/edit")
+	if err != nil {
+		return nil, err
+	}
+	cardType, _, err := mcpOptString(args, "card-type")
+	if err != nil {
+		return nil, err
+	}
+	description, _, err := mcpOptString(args, "description")
+	if err != nil {
+		return nil, err
+	}
+	state, _, err := mcpOptString(args, "state")
+	if err != nil {
+		return nil, err
+	}
+	template, _, err := mcpOptString(args, "template")
+	if err != nil {
+		return nil, err
+	}
+	title, _, err := mcpOptString(args, "title")
+	if err != nil {
+		return nil, err
+	}
+	if _, err := h.Client.Repo.RepoUpdateProject(ctx, owner, repo, projectId, &forgejo.CreateOrUpdateProjectOptions{
+		CardType:     cardType,
+		Description:  description,
+		Status:       state,
+		TemplateType: template,
+		Title:        title,
+	}); err != nil {
+		return nil, err
+	}
+	return mcpOK(), nil
+}
+
+// mcpProjectDelete calls repoDeleteProject and returns the API response for the MCP result.
+func mcpProjectDelete(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "project/delete")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "project/delete")
+	if err != nil {
+		return nil, err
+	}
+	projectId, err := mcpReqString(args, "project_id", "project/delete")
+	if err != nil {
+		return nil, err
+	}
+	if _, err := h.Client.Repo.RepoDeleteProject(ctx, owner, repo, projectId); err != nil {
+		return nil, err
+	}
+	return mcpOK(), nil
+}
+
+// mcpProjectListIssues calls repoListProjectIssues and returns the API response for the MCP result.
+func mcpProjectListIssues(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "project/list-issues")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "project/list-issues")
+	if err != nil {
+		return nil, err
+	}
+	projectId, err := mcpReqString(args, "project_id", "project/list-issues")
+	if err != nil {
+		return nil, err
+	}
+	res, _, err := h.Client.Repo.RepoListProjectIssues(ctx, owner, repo, projectId)
+	if err != nil {
+		return nil, err
+	}
+	if res == nil {
+		res = []forgejo.ProjectIssue{}
+	}
+	return res, nil
+}
+
+// mcpProjectAddIssue calls repoCreateProjectIssue and returns the API response for the MCP result.
+func mcpProjectAddIssue(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
+	owner, err := mcpReqString(args, "owner", "project/add-issue")
+	if err != nil {
+		return nil, err
+	}
+	repo, err := mcpReqString(args, "repo", "project/add-issue")
+	if err != nil {
+		return nil, err
+	}
+	projectId, err := mcpReqString(args, "project_id", "project/add-issue")
+	if err != nil {
+		return nil, err
+	}
+	issue, _, err := mcpOptInt(args, "issue")
+	if err != nil {
+		return nil, err
+	}
+	res, _, err := h.Client.Repo.RepoCreateProjectIssue(ctx, owner, repo, projectId, &forgejo.CreateProjectIssueOptions{
+		IssueId: issue,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 // mcpMilestoneList calls issueGetMilestonesList and returns the API response for the MCP result.
