@@ -102,7 +102,7 @@ var generatedGroups = []mcpGroup{
 				Handle: mcpReviewComment,
 			},
 			{
-				Name: "comments", Desc: "List the comments of a review (with resolved markers)", Op: "repoGetPullReviewComments",
+				Name: "comments", Desc: "List the comments of a review (with who resolved each)", Op: "repoGetPullReviewComments",
 				Mutating: false, ArrayRet: true, RepoScope: true,
 				Props: []mcpProp{
 					{Name: "index", Kind: "int64", Desc: "PR", Required: true},
@@ -132,19 +132,17 @@ var generatedGroups = []mcpGroup{
 				Handle: mcpReviewReply,
 			},
 			{
-				Name: "resolve", Desc: "Resolve a review comment conversation", Op: "repoCreatePullReviewCommentResolution",
+				Name: "resolve", Desc: "Resolve a review comment conversation", Op: "repoResolvePullReviewConversation",
 				Mutating: true, ArrayRet: false, RepoScope: true,
 				Props: []mcpProp{
-					{Name: "index", Kind: "int64", Desc: "PR", Required: true},
 					{Name: "id", Kind: "int64", Desc: "COMMENT-ID", Required: true},
 				},
 				Handle: mcpReviewResolve,
 			},
 			{
-				Name: "unresolve", Desc: "Unresolve a review comment conversation", Op: "repoDeletePullReviewCommentResolution",
+				Name: "unresolve", Desc: "Unresolve a review comment conversation", Op: "repoUnresolvePullReviewConversation",
 				Mutating: true, ArrayRet: false, RepoScope: true,
 				Props: []mcpProp{
-					{Name: "index", Kind: "int64", Desc: "PR", Required: true},
 					{Name: "id", Kind: "int64", Desc: "COMMENT-ID", Required: true},
 				},
 				Handle: mcpReviewUnresolve,
@@ -801,7 +799,7 @@ func mcpReviewReply(ctx context.Context, h *Handlers, args map[string]any) (any,
 	return res, nil
 }
 
-// mcpReviewResolve calls repoCreatePullReviewCommentResolution and returns the API response for the MCP result.
+// mcpReviewResolve calls repoResolvePullReviewConversation and returns the API response for the MCP result.
 func mcpReviewResolve(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "review/resolve")
 	if err != nil {
@@ -811,21 +809,18 @@ func mcpReviewResolve(ctx context.Context, h *Handlers, args map[string]any) (an
 	if err != nil {
 		return nil, err
 	}
-	index, err := mcpReqInt(args, "index", "review/resolve")
-	if err != nil {
-		return nil, err
-	}
 	id, err := mcpReqInt(args, "id", "review/resolve")
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.Client.Repo.RepoCreatePullReviewCommentResolution(ctx, owner, repo, index, id); err != nil {
+	res, _, err := h.Client.Repo.RepoResolvePullReviewConversation(ctx, owner, repo, id)
+	if err != nil {
 		return nil, err
 	}
-	return mcpOK(), nil
+	return res, nil
 }
 
-// mcpReviewUnresolve calls repoDeletePullReviewCommentResolution and returns the API response for the MCP result.
+// mcpReviewUnresolve calls repoUnresolvePullReviewConversation and returns the API response for the MCP result.
 func mcpReviewUnresolve(ctx context.Context, h *Handlers, args map[string]any) (any, error) {
 	owner, err := mcpReqString(args, "owner", "review/unresolve")
 	if err != nil {
@@ -835,18 +830,15 @@ func mcpReviewUnresolve(ctx context.Context, h *Handlers, args map[string]any) (
 	if err != nil {
 		return nil, err
 	}
-	index, err := mcpReqInt(args, "index", "review/unresolve")
-	if err != nil {
-		return nil, err
-	}
 	id, err := mcpReqInt(args, "id", "review/unresolve")
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.Client.Repo.RepoDeletePullReviewCommentResolution(ctx, owner, repo, index, id); err != nil {
+	res, _, err := h.Client.Repo.RepoUnresolvePullReviewConversation(ctx, owner, repo, id)
+	if err != nil {
 		return nil, err
 	}
-	return mcpOK(), nil
+	return res, nil
 }
 
 // mcpIssueList calls issueListIssues and returns the API response for the MCP result.

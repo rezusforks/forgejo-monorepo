@@ -1681,6 +1681,26 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("owner")
 		svcCmd.AddCommand(mc)
 		}
+		{ // POST /user/team_invitations/{inviteid}/accept -> Misc.OrgAcceptMyTeamInvitation
+		mc := &cobra.Command{Use: "org-accept-my-team-invitation", Short: "Accept an invitation to a team for the current user"}
+		var orgacceptmyteaminvitation_inviteid int64
+		mc.Flags().Int64Var(&orgacceptmyteaminvitation_inviteid, "inviteid", 0, "inviteid")
+		var orgacceptmyteaminvitation_body string
+		mc.Flags().StringVar(&orgacceptmyteaminvitation_body, "body", "", "body")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.AcceptTeamInviteOptions
+			if e := json.Unmarshal([]byte(orgacceptmyteaminvitation_body), &bodyVal); e != nil {
+				return fmt.Errorf("flag --body: expected a JSON object for forgejo.AcceptTeamInviteOptions: %w", e)
+			}
+			_, err := cli.Misc.OrgAcceptMyTeamInvitation(context.Background(), orgacceptmyteaminvitation_inviteid, &bodyVal)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("inviteid")
+		svcCmd.AddCommand(mc)
+		}
 		{ // PUT /teams/{id}/members/{username} -> Misc.OrgAddTeamMember
 		mc := &cobra.Command{Use: "org-add-team-member", Short: "Add a team member"}
 		var orgaddteammember_id int64
@@ -1716,6 +1736,20 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("id")
 		_ = mc.MarkFlagRequired("org")
 		_ = mc.MarkFlagRequired("repo")
+		svcCmd.AddCommand(mc)
+		}
+		{ // POST /user/team_invitations/{inviteid}/decline -> Misc.OrgDeclineMyTeamInvitation
+		mc := &cobra.Command{Use: "org-decline-my-team-invitation", Short: "Decline an invitation to a team for the current user"}
+		var orgdeclinemyteaminvitation_inviteid int64
+		mc.Flags().Int64Var(&orgdeclinemyteaminvitation_inviteid, "inviteid", 0, "inviteid")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			_, err := cli.Misc.OrgDeclineMyTeamInvitation(context.Background(), orgdeclinemyteaminvitation_inviteid)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("inviteid")
 		svcCmd.AddCommand(mc)
 		}
 		{ // DELETE /teams/{id} -> Misc.OrgDeleteTeam
@@ -1754,6 +1788,22 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("id")
 		svcCmd.AddCommand(mc)
 		}
+		{ // GET /user/team_invitations/{inviteid} -> Misc.OrgGetMyTeamInvitation
+		mc := &cobra.Command{Use: "org-get-my-team-invitation", Short: "Get an invitation to a team for the current user"}
+		var orggetmyteaminvitation_inviteid int64
+		mc.Flags().Int64Var(&orggetmyteaminvitation_inviteid, "inviteid", 0, "inviteid")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Misc.OrgGetMyTeamInvitation(context.Background(), orggetmyteaminvitation_inviteid)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("inviteid")
+		svcCmd.AddCommand(mc)
+		}
 		{ // GET /teams/{id} -> Misc.OrgGetTeam
 		mc := &cobra.Command{Use: "org-get-team", Short: "Get a team"}
 		var orggetteam_id int64
@@ -1770,6 +1820,25 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("id")
 		svcCmd.AddCommand(mc)
 		}
+		{ // GET /teams/{teamid}/invitations/{inviteid} -> Misc.OrgGetTeamInvitation
+		mc := &cobra.Command{Use: "org-get-team-invitation", Short: "Get an invitation to a team"}
+		var orggetteaminvitation_teamid int64
+		mc.Flags().Int64Var(&orggetteaminvitation_teamid, "teamid", 0, "teamid")
+		var orggetteaminvitation_inviteid int64
+		mc.Flags().Int64Var(&orggetteaminvitation_inviteid, "inviteid", 0, "inviteid")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Misc.OrgGetTeamInvitation(context.Background(), orggetteaminvitation_teamid, orggetteaminvitation_inviteid)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("teamid")
+		_ = mc.MarkFlagRequired("inviteid")
+		svcCmd.AddCommand(mc)
+		}
 		{ // GET /user/orgs -> Misc.OrgListCurrentUserOrgs
 		mc := &cobra.Command{Use: "org-list-current-user-orgs", Short: "List the current user's organizations"}
 		var orglistcurrentuserorgs_page int
@@ -1780,6 +1849,25 @@ actions, etc.) instead.`,
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
 			res, _, err := cli.Misc.OrgListCurrentUserOrgs(context.Background(), orglistcurrentuserorgs_page, orglistcurrentuserorgs_limit)
+			if err != nil { return err }
+			if res != nil {
+				j, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Println(string(j))
+			}
+			return nil
+		}
+		svcCmd.AddCommand(mc)
+		}
+		{ // GET /user/team_invitations -> Misc.OrgListCurrentUserTeamInvitations
+		mc := &cobra.Command{Use: "org-list-current-user-team-invitations", Short: "List the current user's team invitations"}
+		var orglistcurrentuserteaminvitations_page int
+		mc.Flags().IntVar(&orglistcurrentuserteaminvitations_page, "page", 0, "page")
+		var orglistcurrentuserteaminvitations_limit int
+		mc.Flags().IntVar(&orglistcurrentuserteaminvitations_limit, "limit", 0, "limit")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Misc.OrgListCurrentUserTeamInvitations(context.Background(), orglistcurrentuserteaminvitations_page, orglistcurrentuserteaminvitations_limit)
 			if err != nil { return err }
 			if res != nil {
 				j, _ := json.MarshalIndent(res, "", "  ")
@@ -1811,6 +1899,28 @@ actions, etc.) instead.`,
 			return nil
 		}
 		_ = mc.MarkFlagRequired("id")
+		svcCmd.AddCommand(mc)
+		}
+		{ // GET /teams/{teamid}/invitations -> Misc.OrgListTeamInvitations
+		mc := &cobra.Command{Use: "org-list-team-invitations", Short: "List the invitations to a team"}
+		var orglistteaminvitations_teamid int64
+		mc.Flags().Int64Var(&orglistteaminvitations_teamid, "teamid", 0, "teamid")
+		var orglistteaminvitations_page int
+		mc.Flags().IntVar(&orglistteaminvitations_page, "page", 0, "page")
+		var orglistteaminvitations_limit int
+		mc.Flags().IntVar(&orglistteaminvitations_limit, "limit", 0, "limit")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Misc.OrgListTeamInvitations(context.Background(), orglistteaminvitations_teamid, orglistteaminvitations_page, orglistteaminvitations_limit)
+			if err != nil { return err }
+			if res != nil {
+				j, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Println(string(j))
+			}
+			return nil
+		}
+		_ = mc.MarkFlagRequired("teamid")
 		svcCmd.AddCommand(mc)
 		}
 		{ // GET /teams/{id}/members/{username} -> Misc.OrgListTeamMember
@@ -1896,6 +2006,23 @@ actions, etc.) instead.`,
 			return nil
 		}
 		_ = mc.MarkFlagRequired("id")
+		svcCmd.AddCommand(mc)
+		}
+		{ // DELETE /teams/{teamid}/invitations/{inviteid} -> Misc.OrgRemoveTeamInvitation
+		mc := &cobra.Command{Use: "org-remove-team-invitation", Short: "Remove a team invitation"}
+		var orgremoveteaminvitation_teamid int64
+		mc.Flags().Int64Var(&orgremoveteaminvitation_teamid, "teamid", 0, "teamid")
+		var orgremoveteaminvitation_inviteid int64
+		mc.Flags().Int64Var(&orgremoveteaminvitation_inviteid, "inviteid", 0, "inviteid")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			_, err := cli.Misc.OrgRemoveTeamInvitation(context.Background(), orgremoveteaminvitation_teamid, orgremoveteaminvitation_inviteid)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("teamid")
+		_ = mc.MarkFlagRequired("inviteid")
 		svcCmd.AddCommand(mc)
 		}
 		{ // DELETE /teams/{id}/members/{username} -> Misc.OrgRemoveTeamMember
@@ -3389,6 +3516,53 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("org")
 		svcCmd.AddCommand(mc)
 		}
+		{ // POST /orgs/{org}/projects -> Org.OrgCreateProject
+		mc := &cobra.Command{Use: "create-project", Short: "Create a project for an organization"}
+		var orgcreateproject_org string
+		mc.Flags().StringVar(&orgcreateproject_org, "org", "", "org")
+		var orgcreateproject_project string
+		mc.Flags().StringVar(&orgcreateproject_project, "project", "", "project")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.CreateOrUpdateProjectOptions
+			if e := json.Unmarshal([]byte(orgcreateproject_project), &bodyVal); e != nil {
+				return fmt.Errorf("flag --project: expected a JSON object for forgejo.CreateOrUpdateProjectOptions: %w", e)
+			}
+			res, _, err := cli.Org.OrgCreateProject(context.Background(), orgcreateproject_org, &bodyVal)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("org")
+		svcCmd.AddCommand(mc)
+		}
+		{ // POST /orgs/{org}/projects/{project_id}/issues -> Org.OrgCreateProjectIssue
+		mc := &cobra.Command{Use: "create-project-issue", Short: "Add an issue to the project default column"}
+		var orgcreateprojectissue_org string
+		mc.Flags().StringVar(&orgcreateprojectissue_org, "org", "", "org")
+		var orgcreateprojectissue_projectId string
+		mc.Flags().StringVar(&orgcreateprojectissue_projectId, "project-id", "", "project-id")
+		var orgcreateprojectissue_projectIssue string
+		mc.Flags().StringVar(&orgcreateprojectissue_projectIssue, "project-issue", "", "project-issue")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.CreateProjectIssueOptions
+			if e := json.Unmarshal([]byte(orgcreateprojectissue_projectIssue), &bodyVal); e != nil {
+				return fmt.Errorf("flag --project-issue: expected a JSON object for forgejo.CreateProjectIssueOptions: %w", e)
+			}
+			res, _, err := cli.Org.OrgCreateProjectIssue(context.Background(), orgcreateprojectissue_org, orgcreateprojectissue_projectId, &bodyVal)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("org")
+		_ = mc.MarkFlagRequired("project-id")
+		svcCmd.AddCommand(mc)
+		}
 		{ // POST /orgs/{org}/teams -> Org.OrgCreateTeam
 		mc := &cobra.Command{Use: "create-team", Short: "Create a team"}
 		var orgcreateteam_org string
@@ -3488,6 +3662,23 @@ actions, etc.) instead.`,
 		}
 		_ = mc.MarkFlagRequired("org")
 		_ = mc.MarkFlagRequired("username")
+		svcCmd.AddCommand(mc)
+		}
+		{ // DELETE /orgs/{org}/projects/{project_id} -> Org.OrgDeleteProject
+		mc := &cobra.Command{Use: "delete-project", Short: "Delete a project"}
+		var orgdeleteproject_org string
+		mc.Flags().StringVar(&orgdeleteproject_org, "org", "", "org")
+		var orgdeleteproject_projectId string
+		mc.Flags().StringVar(&orgdeleteproject_projectId, "project-id", "", "project-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			_, err := cli.Org.OrgDeleteProject(context.Background(), orgdeleteproject_org, orgdeleteproject_projectId)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("org")
+		_ = mc.MarkFlagRequired("project-id")
 		svcCmd.AddCommand(mc)
 		}
 		{ // PATCH /orgs/{org} -> Org.OrgEdit
@@ -3633,6 +3824,25 @@ actions, etc.) instead.`,
 		}
 		_ = mc.MarkFlagRequired("org")
 		_ = mc.MarkFlagRequired("id")
+		svcCmd.AddCommand(mc)
+		}
+		{ // GET /orgs/{org}/projects/{project_id} -> Org.OrgGetProject
+		mc := &cobra.Command{Use: "get-project", Short: "Get a project"}
+		var orggetproject_org string
+		mc.Flags().StringVar(&orggetproject_org, "org", "", "org")
+		var orggetproject_projectId string
+		mc.Flags().StringVar(&orggetproject_projectId, "project-id", "", "project-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Org.OrgGetProject(context.Background(), orggetproject_org, orggetproject_projectId)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("org")
+		_ = mc.MarkFlagRequired("project-id")
 		svcCmd.AddCommand(mc)
 		}
 		{ // GET /orgs/{org}/quota -> Org.OrgGetQuota
@@ -3827,6 +4037,45 @@ actions, etc.) instead.`,
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
 			res, _, err := cli.Org.OrgListMembers(context.Background(), orglistmembers_org, orglistmembers_page, orglistmembers_limit)
+			if err != nil { return err }
+			if res != nil {
+				j, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Println(string(j))
+			}
+			return nil
+		}
+		_ = mc.MarkFlagRequired("org")
+		svcCmd.AddCommand(mc)
+		}
+		{ // GET /orgs/{org}/projects/{project_id}/issues -> Org.OrgListProjectIssues
+		mc := &cobra.Command{Use: "list-project-issues", Short: "List issues of the project"}
+		var orglistprojectissues_org string
+		mc.Flags().StringVar(&orglistprojectissues_org, "org", "", "org")
+		var orglistprojectissues_projectId string
+		mc.Flags().StringVar(&orglistprojectissues_projectId, "project-id", "", "project-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Org.OrgListProjectIssues(context.Background(), orglistprojectissues_org, orglistprojectissues_projectId)
+			if err != nil { return err }
+			if res != nil {
+				j, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Println(string(j))
+			}
+			return nil
+		}
+		_ = mc.MarkFlagRequired("org")
+		_ = mc.MarkFlagRequired("project-id")
+		svcCmd.AddCommand(mc)
+		}
+		{ // GET /orgs/{org}/projects -> Org.OrgListProjects
+		mc := &cobra.Command{Use: "list-projects", Short: "Get a list of projects"}
+		var orglistprojects_org string
+		mc.Flags().StringVar(&orglistprojects_org, "org", "", "org")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Org.OrgListProjects(context.Background(), orglistprojects_org)
 			if err != nil { return err }
 			if res != nil {
 				j, _ := json.MarshalIndent(res, "", "  ")
@@ -4035,6 +4284,29 @@ actions, etc.) instead.`,
 			return nil
 		}
 		_ = mc.MarkFlagRequired("org")
+		svcCmd.AddCommand(mc)
+		}
+		{ // PATCH /orgs/{org}/projects/{project_id} -> Org.OrgUpdateProject
+		mc := &cobra.Command{Use: "update-project", Short: "Update a project"}
+		var orgupdateproject_org string
+		mc.Flags().StringVar(&orgupdateproject_org, "org", "", "org")
+		var orgupdateproject_projectId string
+		mc.Flags().StringVar(&orgupdateproject_projectId, "project-id", "", "project-id")
+		var orgupdateproject_project string
+		mc.Flags().StringVar(&orgupdateproject_project, "project", "", "project")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.CreateOrUpdateProjectOptions
+			if e := json.Unmarshal([]byte(orgupdateproject_project), &bodyVal); e != nil {
+				return fmt.Errorf("flag --project: expected a JSON object for forgejo.CreateOrUpdateProjectOptions: %w", e)
+			}
+			_, err := cli.Org.OrgUpdateProject(context.Background(), orgupdateproject_org, orgupdateproject_projectId, &bodyVal)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("org")
+		_ = mc.MarkFlagRequired("project-id")
 		svcCmd.AddCommand(mc)
 		}
 		{ // POST /orgs/{org}/actions/runners -> Org.RegisterOrgRunner
@@ -7207,6 +7479,59 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("repo")
 		svcCmd.AddCommand(mc)
 		}
+		{ // POST /repos/{username}/{reponame}/projects -> Repo.RepoCreateProject
+		mc := &cobra.Command{Use: "create-project", Short: "Create a project for a user"}
+		var repocreateproject_username string
+		mc.Flags().StringVar(&repocreateproject_username, "username", "", "username")
+		var repocreateproject_reponame string
+		mc.Flags().StringVar(&repocreateproject_reponame, "reponame", "", "reponame")
+		var repocreateproject_body string
+		mc.Flags().StringVar(&repocreateproject_body, "body", "", "body")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.CreateOrUpdateProjectOptions
+			if e := json.Unmarshal([]byte(repocreateproject_body), &bodyVal); e != nil {
+				return fmt.Errorf("flag --body: expected a JSON object for forgejo.CreateOrUpdateProjectOptions: %w", e)
+			}
+			res, _, err := cli.Repo.RepoCreateProject(context.Background(), repocreateproject_username, repocreateproject_reponame, &bodyVal)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("reponame")
+		svcCmd.AddCommand(mc)
+		}
+		{ // POST /repos/{username}/{reponame}/projects/{project_id}/issues -> Repo.RepoCreateProjectIssue
+		mc := &cobra.Command{Use: "create-project-issue", Short: "Add an issue to the project default column"}
+		var repocreateprojectissue_username string
+		mc.Flags().StringVar(&repocreateprojectissue_username, "username", "", "username")
+		var repocreateprojectissue_reponame string
+		mc.Flags().StringVar(&repocreateprojectissue_reponame, "reponame", "", "reponame")
+		var repocreateprojectissue_projectId string
+		mc.Flags().StringVar(&repocreateprojectissue_projectId, "project-id", "", "project-id")
+		var repocreateprojectissue_projectIssue string
+		mc.Flags().StringVar(&repocreateprojectissue_projectIssue, "project-issue", "", "project-issue")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.CreateProjectIssueOptions
+			if e := json.Unmarshal([]byte(repocreateprojectissue_projectIssue), &bodyVal); e != nil {
+				return fmt.Errorf("flag --project-issue: expected a JSON object for forgejo.CreateProjectIssueOptions: %w", e)
+			}
+			res, _, err := cli.Repo.RepoCreateProjectIssue(context.Background(), repocreateprojectissue_username, repocreateprojectissue_reponame, repocreateprojectissue_projectId, &bodyVal)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("reponame")
+		_ = mc.MarkFlagRequired("project-id")
+		svcCmd.AddCommand(mc)
+		}
 		{ // POST /repos/{owner}/{repo}/pulls -> Repo.RepoCreatePullRequest
 		mc := &cobra.Command{Use: "create-pull-request", Short: "Create a pull request"}
 		var repocreatepullrequest_owner string
@@ -7338,29 +7663,6 @@ actions, etc.) instead.`,
 			if err != nil { return err }
 			j, _ := json.MarshalIndent(res, "", "  ")
 			fmt.Println(string(j))
-			return nil
-		}
-		_ = mc.MarkFlagRequired("owner")
-		_ = mc.MarkFlagRequired("repo")
-		_ = mc.MarkFlagRequired("index")
-		_ = mc.MarkFlagRequired("id")
-		svcCmd.AddCommand(mc)
-		}
-		{ // PUT /repos/{owner}/{repo}/pulls/{index}/comments/{id}/resolutions -> Repo.RepoCreatePullReviewCommentResolution
-		mc := &cobra.Command{Use: "create-pull-review-comment-resolution", Short: "Resolve a pull review conversation"}
-		var repocreatepullreviewcommentresolution_owner string
-		mc.Flags().StringVar(&repocreatepullreviewcommentresolution_owner, "owner", "", "owner")
-		var repocreatepullreviewcommentresolution_repo string
-		mc.Flags().StringVarP(&repocreatepullreviewcommentresolution_repo, "repo", "r", "", "repo")
-		var repocreatepullreviewcommentresolution_index int64
-		mc.Flags().Int64Var(&repocreatepullreviewcommentresolution_index, "index", 0, "index")
-		var repocreatepullreviewcommentresolution_id int64
-		mc.Flags().Int64Var(&repocreatepullreviewcommentresolution_id, "id", 0, "id")
-		mc.RunE = func(cmd *cobra.Command, args []string) error {
-			cli, e := resolveHostClient(cmd, "")
-			if e != nil { return e }
-			_, err := cli.Repo.RepoCreatePullReviewCommentResolution(context.Background(), repocreatepullreviewcommentresolution_owner, repocreatepullreviewcommentresolution_repo, repocreatepullreviewcommentresolution_index, repocreatepullreviewcommentresolution_id)
-			if err != nil { return err }
 			return nil
 		}
 		_ = mc.MarkFlagRequired("owner")
@@ -7776,6 +8078,26 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("id")
 		svcCmd.AddCommand(mc)
 		}
+		{ // DELETE /repos/{username}/{reponame}/projects/{project_id} -> Repo.RepoDeleteProject
+		mc := &cobra.Command{Use: "delete-project", Short: "Delete a project"}
+		var repodeleteproject_username string
+		mc.Flags().StringVar(&repodeleteproject_username, "username", "", "username")
+		var repodeleteproject_reponame string
+		mc.Flags().StringVar(&repodeleteproject_reponame, "reponame", "", "reponame")
+		var repodeleteproject_projectId string
+		mc.Flags().StringVar(&repodeleteproject_projectId, "project-id", "", "project-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			_, err := cli.Repo.RepoDeleteProject(context.Background(), repodeleteproject_username, repodeleteproject_reponame, repodeleteproject_projectId)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("reponame")
+		_ = mc.MarkFlagRequired("project-id")
+		svcCmd.AddCommand(mc)
+		}
 		{ // DELETE /repos/{owner}/{repo}/pulls/{index}/reviews/{id} -> Repo.RepoDeletePullReview
 		mc := &cobra.Command{Use: "delete-pull-review", Short: "Delete a specific review from a pull request"}
 		var repodeletepullreview_owner string
@@ -7823,29 +8145,6 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("index")
 		_ = mc.MarkFlagRequired("id")
 		_ = mc.MarkFlagRequired("comment")
-		svcCmd.AddCommand(mc)
-		}
-		{ // DELETE /repos/{owner}/{repo}/pulls/{index}/comments/{id}/resolutions -> Repo.RepoDeletePullReviewCommentResolution
-		mc := &cobra.Command{Use: "delete-pull-review-comment-resolution", Short: "Unresolve a pull review conversation"}
-		var repodeletepullreviewcommentresolution_owner string
-		mc.Flags().StringVar(&repodeletepullreviewcommentresolution_owner, "owner", "", "owner")
-		var repodeletepullreviewcommentresolution_repo string
-		mc.Flags().StringVarP(&repodeletepullreviewcommentresolution_repo, "repo", "r", "", "repo")
-		var repodeletepullreviewcommentresolution_index int64
-		mc.Flags().Int64Var(&repodeletepullreviewcommentresolution_index, "index", 0, "index")
-		var repodeletepullreviewcommentresolution_id int64
-		mc.Flags().Int64Var(&repodeletepullreviewcommentresolution_id, "id", 0, "id")
-		mc.RunE = func(cmd *cobra.Command, args []string) error {
-			cli, e := resolveHostClient(cmd, "")
-			if e != nil { return e }
-			_, err := cli.Repo.RepoDeletePullReviewCommentResolution(context.Background(), repodeletepullreviewcommentresolution_owner, repodeletepullreviewcommentresolution_repo, repodeletepullreviewcommentresolution_index, repodeletepullreviewcommentresolution_id)
-			if err != nil { return err }
-			return nil
-		}
-		_ = mc.MarkFlagRequired("owner")
-		_ = mc.MarkFlagRequired("repo")
-		_ = mc.MarkFlagRequired("index")
-		_ = mc.MarkFlagRequired("id")
 		svcCmd.AddCommand(mc)
 		}
 		{ // DELETE /repos/{owner}/{repo}/pulls/{index}/requested_reviewers -> Repo.RepoDeletePullReviewRequests
@@ -8910,6 +9209,28 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("sha")
 		svcCmd.AddCommand(mc)
 		}
+		{ // GET /repos/{username}/{reponame}/projects/{project_id} -> Repo.RepoGetProject
+		mc := &cobra.Command{Use: "get-project", Short: "Get a project"}
+		var repogetproject_username string
+		mc.Flags().StringVar(&repogetproject_username, "username", "", "username")
+		var repogetproject_reponame string
+		mc.Flags().StringVar(&repogetproject_reponame, "reponame", "", "reponame")
+		var repogetproject_projectId string
+		mc.Flags().StringVar(&repogetproject_projectId, "project-id", "", "project-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Repo.RepoGetProject(context.Background(), repogetproject_username, repogetproject_reponame, repogetproject_projectId)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("reponame")
+		_ = mc.MarkFlagRequired("project-id")
+		svcCmd.AddCommand(mc)
+		}
 		{ // GET /repos/{owner}/{repo}/pulls/{index} -> Repo.RepoGetPullRequest
 		mc := &cobra.Command{Use: "get-pull-request", Short: "Get a pull request"}
 		var repogetpullrequest_owner string
@@ -9755,6 +10076,51 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("repo")
 		svcCmd.AddCommand(mc)
 		}
+		{ // GET /repos/{username}/{reponame}/projects/{project_id}/issues -> Repo.RepoListProjectIssues
+		mc := &cobra.Command{Use: "list-project-issues", Short: "List issues of the project"}
+		var repolistprojectissues_username string
+		mc.Flags().StringVar(&repolistprojectissues_username, "username", "", "username")
+		var repolistprojectissues_reponame string
+		mc.Flags().StringVar(&repolistprojectissues_reponame, "reponame", "", "reponame")
+		var repolistprojectissues_projectId string
+		mc.Flags().StringVar(&repolistprojectissues_projectId, "project-id", "", "project-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Repo.RepoListProjectIssues(context.Background(), repolistprojectissues_username, repolistprojectissues_reponame, repolistprojectissues_projectId)
+			if err != nil { return err }
+			if res != nil {
+				j, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Println(string(j))
+			}
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("reponame")
+		_ = mc.MarkFlagRequired("project-id")
+		svcCmd.AddCommand(mc)
+		}
+		{ // GET /repos/{username}/{reponame}/projects -> Repo.RepoListProjects
+		mc := &cobra.Command{Use: "list-projects", Short: "Get a list of projects"}
+		var repolistprojects_username string
+		mc.Flags().StringVar(&repolistprojects_username, "username", "", "username")
+		var repolistprojects_reponame string
+		mc.Flags().StringVar(&repolistprojects_reponame, "reponame", "", "reponame")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Repo.RepoListProjects(context.Background(), repolistprojects_username, repolistprojects_reponame)
+			if err != nil { return err }
+			if res != nil {
+				j, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Println(string(j))
+			}
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("reponame")
+		svcCmd.AddCommand(mc)
+		}
 		{ // GET /repos/{owner}/{repo}/pulls -> Repo.RepoListPullRequests
 		mc := &cobra.Command{Use: "list-pull-requests", Short: "List a repo's pull requests. If a pull request is selected but fails to be retrieved for any reason, it will be a null value in the list of results."}
 		var repolistpullrequests_owner string
@@ -10287,6 +10653,28 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("job-id")
 		svcCmd.AddCommand(mc)
 		}
+		{ // POST /repos/{owner}/{repo}/pulls/comments/{id}/resolve -> Repo.RepoResolvePullReviewConversation
+		mc := &cobra.Command{Use: "resolve-pull-review-conversation", Short: "Resolve the review conversation a pull review comment belongs to"}
+		var reporesolvepullreviewconversation_owner string
+		mc.Flags().StringVar(&reporesolvepullreviewconversation_owner, "owner", "", "owner")
+		var reporesolvepullreviewconversation_repo string
+		mc.Flags().StringVarP(&reporesolvepullreviewconversation_repo, "repo", "r", "", "repo")
+		var reporesolvepullreviewconversation_id int64
+		mc.Flags().Int64Var(&reporesolvepullreviewconversation_id, "id", 0, "id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Repo.RepoResolvePullReviewConversation(context.Background(), reporesolvepullreviewconversation_owner, reporesolvepullreviewconversation_repo, reporesolvepullreviewconversation_id)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("owner")
+		_ = mc.MarkFlagRequired("repo")
+		_ = mc.MarkFlagRequired("id")
+		svcCmd.AddCommand(mc)
+		}
 		{ // GET /repos/search -> Repo.RepoSearch
 		mc := &cobra.Command{Use: "search", Short: "Search for repositories"}
 		var reposearch_q string
@@ -10311,6 +10699,8 @@ actions, etc.) instead.`,
 		mc.Flags().BoolVar(&reposearch_template, "template", false, "template")
 		var reposearch_archived bool
 		mc.Flags().BoolVar(&reposearch_archived, "archived", false, "archived")
+		var reposearch_language string
+		mc.Flags().StringVar(&reposearch_language, "language", "", "language")
 		var reposearch_mode string
 		mc.Flags().StringVar(&reposearch_mode, "mode", "", "mode")
 		var reposearch_exclusive bool
@@ -10326,7 +10716,7 @@ actions, etc.) instead.`,
 		mc.RunE = func(cmd *cobra.Command, args []string) error {
 			cli, e := resolveHostClient(cmd, "")
 			if e != nil { return e }
-			res, _, err := cli.Repo.RepoSearch(context.Background(), reposearch_q, reposearch_topic, reposearch_includeDesc, reposearch_uid, reposearch_priorityOwnerId, reposearch_teamId, reposearch_starredBy, reposearch_private, reposearch_isPrivate, reposearch_template, reposearch_archived, reposearch_mode, reposearch_exclusive, reposearch_sort, reposearch_order, reposearch_page, reposearch_limit)
+			res, _, err := cli.Repo.RepoSearch(context.Background(), reposearch_q, reposearch_topic, reposearch_includeDesc, reposearch_uid, reposearch_priorityOwnerId, reposearch_teamId, reposearch_starredBy, reposearch_private, reposearch_isPrivate, reposearch_template, reposearch_archived, reposearch_language, reposearch_mode, reposearch_exclusive, reposearch_sort, reposearch_order, reposearch_page, reposearch_limit)
 			if err != nil { return err }
 			j, _ := json.MarshalIndent(res, "", "  ")
 			fmt.Println(string(j))
@@ -10620,6 +11010,28 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("id")
 		svcCmd.AddCommand(mc)
 		}
+		{ // POST /repos/{owner}/{repo}/pulls/comments/{id}/unresolve -> Repo.RepoUnresolvePullReviewConversation
+		mc := &cobra.Command{Use: "unresolve-pull-review-conversation", Short: "Unresolve the review conversation a pull review comment belongs to"}
+		var repounresolvepullreviewconversation_owner string
+		mc.Flags().StringVar(&repounresolvepullreviewconversation_owner, "owner", "", "owner")
+		var repounresolvepullreviewconversation_repo string
+		mc.Flags().StringVarP(&repounresolvepullreviewconversation_repo, "repo", "r", "", "repo")
+		var repounresolvepullreviewconversation_id int64
+		mc.Flags().Int64Var(&repounresolvepullreviewconversation_id, "id", 0, "id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.Repo.RepoUnresolvePullReviewConversation(context.Background(), repounresolvepullreviewconversation_owner, repounresolvepullreviewconversation_repo, repounresolvepullreviewconversation_id)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("owner")
+		_ = mc.MarkFlagRequired("repo")
+		_ = mc.MarkFlagRequired("id")
+		svcCmd.AddCommand(mc)
+		}
 		{ // POST /repos/{owner}/{repo}/avatar -> Repo.RepoUpdateAvatar
 		mc := &cobra.Command{Use: "update-avatar", Short: "Update a repository's avatar"}
 		var repoupdateavatar_owner string
@@ -10695,6 +11107,32 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("owner")
 		_ = mc.MarkFlagRequired("repo")
 		_ = mc.MarkFlagRequired("filepath")
+		svcCmd.AddCommand(mc)
+		}
+		{ // PATCH /repos/{username}/{reponame}/projects/{project_id} -> Repo.RepoUpdateProject
+		mc := &cobra.Command{Use: "update-project", Short: "Update a project"}
+		var repoupdateproject_username string
+		mc.Flags().StringVar(&repoupdateproject_username, "username", "", "username")
+		var repoupdateproject_reponame string
+		mc.Flags().StringVar(&repoupdateproject_reponame, "reponame", "", "reponame")
+		var repoupdateproject_projectId string
+		mc.Flags().StringVar(&repoupdateproject_projectId, "project-id", "", "project-id")
+		var repoupdateproject_project string
+		mc.Flags().StringVar(&repoupdateproject_project, "project", "", "project")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.CreateOrUpdateProjectOptions
+			if e := json.Unmarshal([]byte(repoupdateproject_project), &bodyVal); e != nil {
+				return fmt.Errorf("flag --project: expected a JSON object for forgejo.CreateOrUpdateProjectOptions: %w", e)
+			}
+			_, err := cli.Repo.RepoUpdateProject(context.Background(), repoupdateproject_username, repoupdateproject_reponame, repoupdateproject_projectId, &bodyVal)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("reponame")
+		_ = mc.MarkFlagRequired("project-id")
 		svcCmd.AddCommand(mc)
 		}
 		{ // POST /repos/{owner}/{repo}/pulls/{index}/update -> Repo.RepoUpdatePullRequest
@@ -10994,6 +11432,53 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("target")
 		svcCmd.AddCommand(mc)
 		}
+		{ // POST /users/{username}/projects -> User.UserCreateProject
+		mc := &cobra.Command{Use: "create-project", Short: "Create a project for a user"}
+		var usercreateproject_username string
+		mc.Flags().StringVar(&usercreateproject_username, "username", "", "username")
+		var usercreateproject_project string
+		mc.Flags().StringVar(&usercreateproject_project, "project", "", "project")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.CreateOrUpdateProjectOptions
+			if e := json.Unmarshal([]byte(usercreateproject_project), &bodyVal); e != nil {
+				return fmt.Errorf("flag --project: expected a JSON object for forgejo.CreateOrUpdateProjectOptions: %w", e)
+			}
+			res, _, err := cli.User.UserCreateProject(context.Background(), usercreateproject_username, &bodyVal)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		svcCmd.AddCommand(mc)
+		}
+		{ // POST /users/{username}/projects/{project_id}/issues -> User.UserCreateProjectIssue
+		mc := &cobra.Command{Use: "create-project-issue", Short: "Add an issue to the project default column"}
+		var usercreateprojectissue_username string
+		mc.Flags().StringVar(&usercreateprojectissue_username, "username", "", "username")
+		var usercreateprojectissue_projectId string
+		mc.Flags().StringVar(&usercreateprojectissue_projectId, "project-id", "", "project-id")
+		var usercreateprojectissue_projectIssue string
+		mc.Flags().StringVar(&usercreateprojectissue_projectIssue, "project-issue", "", "project-issue")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.CreateProjectIssueOptions
+			if e := json.Unmarshal([]byte(usercreateprojectissue_projectIssue), &bodyVal); e != nil {
+				return fmt.Errorf("flag --project-issue: expected a JSON object for forgejo.CreateProjectIssueOptions: %w", e)
+			}
+			res, _, err := cli.User.UserCreateProjectIssue(context.Background(), usercreateprojectissue_username, usercreateprojectissue_projectId, &bodyVal)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("project-id")
+		svcCmd.AddCommand(mc)
+		}
 		{ // POST /users/{username}/tokens -> User.UserCreateToken
 		mc := &cobra.Command{Use: "create-token", Short: "Generate an access token for the specified user"}
 		var usercreatetoken_username string
@@ -11031,6 +11516,23 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("token")
 		svcCmd.AddCommand(mc)
 		}
+		{ // DELETE /users/{username}/projects/{project_id} -> User.UserDeleteProject
+		mc := &cobra.Command{Use: "delete-project", Short: "Delete a project"}
+		var userdeleteproject_username string
+		mc.Flags().StringVar(&userdeleteproject_username, "username", "", "username")
+		var userdeleteproject_projectId string
+		mc.Flags().StringVar(&userdeleteproject_projectId, "project-id", "", "project-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			_, err := cli.User.UserDeleteProject(context.Background(), userdeleteproject_username, userdeleteproject_projectId)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("project-id")
+		svcCmd.AddCommand(mc)
+		}
 		{ // GET /users/{username} -> User.UserGet
 		mc := &cobra.Command{Use: "get", Short: "Get a user"}
 		var userget_username string
@@ -11063,6 +11565,25 @@ actions, etc.) instead.`,
 			return nil
 		}
 		_ = mc.MarkFlagRequired("username")
+		svcCmd.AddCommand(mc)
+		}
+		{ // GET /users/{username}/projects/{project_id} -> User.UserGetProject
+		mc := &cobra.Command{Use: "get-project", Short: "Get a project"}
+		var usergetproject_username string
+		mc.Flags().StringVar(&usergetproject_username, "username", "", "username")
+		var usergetproject_projectId string
+		mc.Flags().StringVar(&usergetproject_projectId, "project-id", "", "project-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.User.UserGetProject(context.Background(), usergetproject_username, usergetproject_projectId)
+			if err != nil { return err }
+			j, _ := json.MarshalIndent(res, "", "  ")
+			fmt.Println(string(j))
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("project-id")
 		svcCmd.AddCommand(mc)
 		}
 		{ // GET /users/{username}/tokens -> User.UserGetTokens
@@ -11203,6 +11724,45 @@ actions, etc.) instead.`,
 		_ = mc.MarkFlagRequired("username")
 		svcCmd.AddCommand(mc)
 		}
+		{ // GET /users/{username}/projects/{project_id}/issues -> User.UserListProjectIssues
+		mc := &cobra.Command{Use: "list-project-issues", Short: "List issues of the project"}
+		var userlistprojectissues_username string
+		mc.Flags().StringVar(&userlistprojectissues_username, "username", "", "username")
+		var userlistprojectissues_projectId string
+		mc.Flags().StringVar(&userlistprojectissues_projectId, "project-id", "", "project-id")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.User.UserListProjectIssues(context.Background(), userlistprojectissues_username, userlistprojectissues_projectId)
+			if err != nil { return err }
+			if res != nil {
+				j, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Println(string(j))
+			}
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("project-id")
+		svcCmd.AddCommand(mc)
+		}
+		{ // GET /users/{username}/projects -> User.UserListProjects
+		mc := &cobra.Command{Use: "list-projects", Short: "Get a list of projects"}
+		var userlistprojects_username string
+		mc.Flags().StringVar(&userlistprojects_username, "username", "", "username")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			res, _, err := cli.User.UserListProjects(context.Background(), userlistprojects_username)
+			if err != nil { return err }
+			if res != nil {
+				j, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Println(string(j))
+			}
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		svcCmd.AddCommand(mc)
+		}
 		{ // GET /users/{username}/repos -> User.UserListRepos
 		mc := &cobra.Command{Use: "list-repos", Short: "List the repos owned by the given user"}
 		var userlistrepos_username string
@@ -11290,6 +11850,29 @@ actions, etc.) instead.`,
 			fmt.Println(string(j))
 			return nil
 		}
+		svcCmd.AddCommand(mc)
+		}
+		{ // PATCH /users/{username}/projects/{project_id} -> User.UserUpdateProject
+		mc := &cobra.Command{Use: "update-project", Short: "Update a project"}
+		var userupdateproject_username string
+		mc.Flags().StringVar(&userupdateproject_username, "username", "", "username")
+		var userupdateproject_projectId string
+		mc.Flags().StringVar(&userupdateproject_projectId, "project-id", "", "project-id")
+		var userupdateproject_project string
+		mc.Flags().StringVar(&userupdateproject_project, "project", "", "project")
+		mc.RunE = func(cmd *cobra.Command, args []string) error {
+			cli, e := resolveHostClient(cmd, "")
+			if e != nil { return e }
+			var bodyVal forgejo.CreateOrUpdateProjectOptions
+			if e := json.Unmarshal([]byte(userupdateproject_project), &bodyVal); e != nil {
+				return fmt.Errorf("flag --project: expected a JSON object for forgejo.CreateOrUpdateProjectOptions: %w", e)
+			}
+			_, err := cli.User.UserUpdateProject(context.Background(), userupdateproject_username, userupdateproject_projectId, &bodyVal)
+			if err != nil { return err }
+			return nil
+		}
+		_ = mc.MarkFlagRequired("username")
+		_ = mc.MarkFlagRequired("project-id")
 		svcCmd.AddCommand(mc)
 		}
 		cmd.AddCommand(svcCmd)

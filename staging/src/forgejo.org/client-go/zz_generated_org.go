@@ -295,6 +295,48 @@ func (s *OrgService) OrgCreateLabel(ctx context.Context, org string, body *Creat
 	return &result, &Response{Response: resp}, nil
 }
 
+// OrgCreateProject — Create a project for an organization
+// POST /orgs/{org}/projects
+func (s *OrgService) OrgCreateProject(ctx context.Context, org string, project *CreateOrUpdateProjectOptions) (*Project, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/orgs/%s/projects", org))
+	bodyBytes, err := json.Marshal(project)
+	if err != nil { return nil, nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result Project
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
+// OrgCreateProjectIssue — Add an issue to the project default column
+// POST /orgs/{org}/projects/{project_id}/issues
+func (s *OrgService) OrgCreateProjectIssue(ctx context.Context, org string, projectId string, projectIssue *CreateProjectIssueOptions) (*ProjectIssue, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/orgs/%s/projects/%s/issues", org, projectId))
+	bodyBytes, err := json.Marshal(projectIssue)
+	if err != nil { return nil, nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result ProjectIssue
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
 // OrgCreateTeam — Create a team
 // POST /orgs/{org}/teams
 func (s *OrgService) OrgCreateTeam(ctx context.Context, org string, body *CreateTeamOption) (*Team, *Response, error) {
@@ -384,6 +426,22 @@ func (s *OrgService) OrgDeleteLabel(ctx context.Context, org string, id int64) (
 // DELETE /orgs/{org}/members/{username}
 func (s *OrgService) OrgDeleteMember(ctx context.Context, org string, username string) (*Response, error) {
 	u := s.client.base.JoinPath(fmt.Sprintf("/orgs/%s/members/%s", org, username))
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
+}
+
+// OrgDeleteProject — Delete a project
+// DELETE /orgs/{org}/projects/{project_id}
+func (s *OrgService) OrgDeleteProject(ctx context.Context, org string, projectId string) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/orgs/%s/projects/%s", org, projectId))
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
 	if err != nil { return nil, fmt.Errorf("request: %w", err) }
 
@@ -531,6 +589,24 @@ func (s *OrgService) OrgGetLabel(ctx context.Context, org string, id int64) (*La
 	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
 
 	var result Label
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
+	return &result, &Response{Response: resp}, nil
+}
+
+// OrgGetProject — Get a project
+// GET /orgs/{org}/projects/{project_id}
+func (s *OrgService) OrgGetProject(ctx context.Context, org string, projectId string) (*Project, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/orgs/%s/projects/%s", org, projectId))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result Project
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil,  nil, fmt.Errorf("decode: %w", err) }
 	return &result, &Response{Response: resp}, nil
 }
@@ -737,6 +813,42 @@ func (s *OrgService) OrgListMembers(ctx context.Context, org string, page int, l
 	return result, &Response{Response: resp}, nil
 }
 
+// OrgListProjectIssues — List issues of the project
+// GET /orgs/{org}/projects/{project_id}/issues
+func (s *OrgService) OrgListProjectIssues(ctx context.Context, org string, projectId string) ([]ProjectIssue, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/orgs/%s/projects/%s/issues", org, projectId))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result []ProjectIssue
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
+	return result, &Response{Response: resp}, nil
+}
+
+// OrgListProjects — Get a list of projects
+// GET /orgs/{org}/projects
+func (s *OrgService) OrgListProjects(ctx context.Context, org string) ([]Project, *Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/orgs/%s/projects", org))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil { return nil, nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, nil, handleError(resp) }
+
+	var result []Project
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return nil, nil, fmt.Errorf("decode: %w", err) }
+	return result, &Response{Response: resp}, nil
+}
+
 // OrgListPublicMembers — List an organization's public members
 // GET /orgs/{org}/public_members
 func (s *OrgService) OrgListPublicMembers(ctx context.Context, org string, page int, limit int) ([]User, *Response, error) {
@@ -929,6 +1041,25 @@ func (s *OrgService) OrgUpdateAvatar(ctx context.Context, org string, body *Upda
 	bodyBytes, err := json.Marshal(body)
 	if err != nil { return nil, fmt.Errorf("marshal: %w", err) }
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	if err != nil { return nil, fmt.Errorf("request: %w", err) }
+
+	resp, err := s.client.client.Do(req)
+	if err != nil { return nil, fmt.Errorf("do: %w", err) }
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 { return nil, handleError(resp) }
+
+	return &Response{Response: resp}, nil
+}
+
+// OrgUpdateProject — Update a project
+// PATCH /orgs/{org}/projects/{project_id}
+func (s *OrgService) OrgUpdateProject(ctx context.Context, org string, projectId string, project *CreateOrUpdateProjectOptions) (*Response, error) {
+	u := s.client.base.JoinPath(fmt.Sprintf("/orgs/%s/projects/%s", org, projectId))
+	bodyBytes, err := json.Marshal(project)
+	if err != nil { return nil, fmt.Errorf("marshal: %w", err) }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u.String(), bytes.NewReader(bodyBytes))
 	req.Header.Set("Content-Type", "application/json")
 	if err != nil { return nil, fmt.Errorf("request: %w", err) }
 

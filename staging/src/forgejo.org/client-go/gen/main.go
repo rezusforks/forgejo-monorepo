@@ -83,6 +83,7 @@ func main() {
 		spec.Paths = map[string]map[string]Op{}
 	}
 	hoistInlineObjects(&spec)
+	dereferenceAliasDefs(&spec)
 
 	fmt.Printf("spec: %d defs, %d paths, %d responses\n", len(spec.Defs), len(spec.Paths), len(spec.Responses))
 
@@ -518,6 +519,37 @@ func hoistInlineObjects(spec *SwaggerSpec) {
 			}
 		}
 	}
+}
+
+// dereferenceAliasDefs resolves definitions that are a bare "$ref" — the
+// stripped spec emits that form when upstream declares `type Options Base`
+// (observed: v18 refactored CreatePullReviewCommentOptions into exactly
+// that). Every def-resolution site in the generator wants concrete props;
+// chasing the ref here once (depth-capped, cycle-refused) keeps all of them
+// honest without each site knowing the alias exists.
+func dereferenceAliasDefs(spec *SwaggerSpec) {
+	for depth := 0; depth < 8; depth++ {
+		changed := false
+		for name, d := range spec.Defs {
+			if d.Ref == "" || len(d.Props) != 0 || d.Type != "" {
+				continue
+			}
+			target, ok := spec.Defs[last(d.Ref)]
+			if !ok {
+				polishFatal("definition %q is a bare $ref to unknown definition %q", name, last(d.Ref))
+			}
+			if target.Ref != "" && len(target.Props) == 0 {
+				changed = true // chase the chain next round
+				continue
+			}
+			spec.Defs[name] = target
+			changed = true
+		}
+		if !changed {
+			return
+		}
+	}
+	polishFatal("definition $ref chain deeper than 8 — refusing to guess")
 }
 
 // ---------- HELPERS ----------

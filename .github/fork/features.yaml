@@ -36,15 +36,36 @@
 
 features:
   # ── API surface features ────────────────────────────────────────────
-  - id: review-thread-replies          # #115/#118/#119/#120 — reply + resolve
-    operations_any: [repoCreatePullReviewCommentReply, repoCreatePullReviewCommentResolution]
+  - id: review-thread-replies          # #115/#118/#119/#120 — fork generation (reply + PUT resolutions)
+    # UPSTREAM ABSORBED THE FEATURE on v18 dev — same behavior, renamed:
+    # repoCreatePullReviewCommentReply (kept), the resolutions PUT/DELETE
+    # became repo{,Un}resolvePullReviewConversation (POST, no {index}).
+    # Each generation is its own row: the fork row lives where the fork's
+    # implementation lives (v17), the upstream row where upstream's does
+    # (v18+). See check-features.sh's generation scoping.
+    lines: [v17]
+    operations_any: [repoCreatePullReviewCommentResolution]  # the distinguishing half — upstream kept reply, renamed resolutions
     code:
       - {file: routers/api/v1/repo/pull_review.go, sig: "func createPullReviewCommentReply"}
       - {file: modules/structs/pull_review.go, sig: "CreatePullReviewCommentReplyOptions"}
+      - {file: modules/structs/pull_review.go, sig: "InReplyTo int64"}
+      - {file: templates/swagger/v1_json.tmpl, sig: '"in_reply_to"'}
       - {file: services/convert/pull_review.go, sig: "codeConversationHeadID"}
     tools:
       polish: [repoCreatePullReviewCommentReply, repoCreatePullReviewCommentResolution]
       mcp: [repoCreatePullReviewCommentReply, repoCreatePullReviewCommentResolution]
+      tests: [tests/integration/api_pull_review_test.go]
+
+  - id: review-thread-replies-upstream  # the absorbed generation (v18: reply + resolve/unresolve)
+    lines: [v18]
+    operations_any: [repoCreatePullReviewCommentReply, repoResolvePullReviewConversation]
+    code:
+      - {file: routers/api/v1/repo/pull_review.go, sig: "func CreatePullReviewCommentReply"}
+      - {file: modules/structs/pull_review.go, sig: "CreatePullReviewCommentReplyOptions"}
+      - {file: services/convert/pull_review.go, sig: "codeConversationHeadID"}
+    tools:
+      polish: [repoCreatePullReviewCommentReply, repoResolvePullReviewConversation, repoUnresolvePullReviewConversation]
+      mcp: [repoCreatePullReviewCommentReply, repoResolvePullReviewConversation, repoUnresolvePullReviewConversation]
       tests: [tests/integration/api_pull_review_test.go]
 
   - id: action-run-index               # #108/#133/#136/#138 — run by index + web fallback

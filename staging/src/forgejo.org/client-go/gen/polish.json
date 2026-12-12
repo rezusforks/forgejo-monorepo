@@ -381,7 +381,7 @@
         },
         {
           "name": "comments",
-          "short": "List the comments of a review (with resolved markers)",
+          "short": "List the comments of a review (with who resolved each)",
           "op": "repoGetPullReviewComments",
           "args": [
             {
@@ -394,17 +394,17 @@
             }
           ],
           "row": {
-            "format": "#%d [%t] %s\n",
+            "format": "#%d [%s] %s\n",
             "columns": [
               "Id",
-              "Resolved",
+              "Resolver.Login",
               "Body"
             ]
           },
           "empty": "no comments",
           "test": {
             "expect": [
-              "#{ReviewCommentID} [false]"
+              "#{ReviewCommentID} []"
             ]
           }
         },
@@ -500,12 +500,8 @@
         {
           "name": "resolve",
           "short": "Resolve a review comment conversation",
-          "op": "repoCreatePullReviewCommentResolution",
+          "op": "repoResolvePullReviewConversation",
           "args": [
-            {
-              "name": "index",
-              "use": "<PR>"
-            },
             {
               "name": "id",
               "use": "<COMMENT-ID>"
@@ -525,19 +521,18 @@
             ],
             "after": {
               "op": "repoGetPullReviewComments",
-              "contains": "\"resolved\":true"
+              "params": {
+                "index": "{PullIndex}"
+              },
+              "contains": "\"resolver\":{"
             }
           }
         },
         {
           "name": "unresolve",
           "short": "Unresolve a review comment conversation",
-          "op": "repoDeletePullReviewCommentResolution",
+          "op": "repoUnresolvePullReviewConversation",
           "args": [
-            {
-              "name": "index",
-              "use": "<PR>"
-            },
             {
               "name": "id",
               "use": "<COMMENT-ID>"
@@ -557,7 +552,10 @@
             ],
             "after": {
               "op": "repoGetPullReviewComments",
-              "contains": "\"resolved\":false"
+              "params": {
+                "index": "{PullIndex}"
+              },
+              "contains": "\"resolver\":null"
             }
           }
         }
