@@ -34,6 +34,9 @@ SIGNATURES=(
   "routers/api/v1/repo/pull_review.go|createPullReviewCommentReply"
   "routers/api/v1/repo/action.go|LoadRunsAttributes"
   "models/actions/run.go|func LoadRunsAttributes"
+  # (#220): the review-comment diff producer must be drained before the
+  # function returns, or v17's Close() panics mid-response
+  "services/pull/review.go|RZ(#220): the diff producer must finish before this function returns"
   # unbounded-listing guard (#164): FindAndCount must paginate an absent page,
   # like Find. Upstream's `page >= 1` condition drops the LIMIT for requests that
   # omit `page` — the shape GetListOptions produces — so a 33k-run listing answers
