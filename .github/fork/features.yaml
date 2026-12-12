@@ -63,6 +63,16 @@ features:
       mcp: [repoCreatePullReviewCommentReply, repoCreatePullReviewCommentResolution]
       tests: [tests/integration/api_pull_review_test.go]
 
+  - id: projects-api                   # upstream #14723/#15145 — the v18 projects REST surface, fj-ified
+    lines: [v18]
+    operations_any: [repoCreateProject, repoListProjects]
+    code:
+      - {file: routers/api/v1/projects/project.go, sig: "func CreateProject"}
+    tools:
+      polish: [repoListProjects, repoGetProject, repoCreateProject, repoUpdateProject, repoDeleteProject, repoListProjectIssues, repoCreateProjectIssue]
+      mcp: [repoListProjects, repoGetProject, repoCreateProject, repoUpdateProject, repoDeleteProject, repoListProjectIssues, repoCreateProjectIssue]
+      tests: [staging/src/forgejo.org/fj/tests/integration/zz_generated_command_test.go]
+
   - id: review-thread-replies-upstream  # the absorbed generation (v18: reply + resolve/unresolve)
     lines: [v18]
     operations_any: [repoCreatePullReviewCommentReply, repoResolvePullReviewConversation]

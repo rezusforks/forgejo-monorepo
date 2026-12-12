@@ -47,6 +47,8 @@ const (
 	fxTime
 	fxLabel
 	fxMilestone
+	fxProject
+	fxProjectIssue
 	fxPull
 	fxReview
 	fxReviewComment
@@ -90,7 +92,7 @@ const (
 
 // fxAll is every entity: the shared graph's request.
 const fxAll = fxRepo | fxIssue | fxComment | fxIssueAsset | fxCommentAsset | fxTime | fxLabel |
-	fxMilestone | fxPull | fxReview | fxReviewComment | fxRelease | fxAsset | fxStatus | fxHook |
+	fxMilestone | fxProject | fxProjectIssue | fxPull | fxReview | fxReviewComment | fxRelease | fxAsset | fxStatus | fxHook |
 	fxVariable | fxSecret | fxTopic | fxWiki | fxBranchProtection | fxTagProtection | fxWorkflow |
 	fxDeployKey | fxNote | fxBlob | fxPRBranch | fxUserRepo | fxOrg | fxOrgRepo | fxTeam | fxTeamRepo | fxOrgHook |
 	fxOrgLabel | fxOrgVariable | fxOrgSecret | fxMember | fxCollab | fxFollowing | fxStarring | fxUser | fxUserKey | fxSelfKey |
@@ -100,7 +102,7 @@ const fxAll = fxRepo | fxIssue | fxComment | fxIssueAsset | fxCommentAsset | fxT
 // what it implies, and memoization (done) makes that idempotent.
 var fxOrder = []fxNeeds{
 	fxRepo, fxIssue, fxComment, fxIssueAsset, fxCommentAsset, fxTime, fxLabel, fxMilestone,
-	fxPull, fxReview, fxReviewComment, fxRelease, fxAsset, fxStatus, fxHook, fxVariable, fxSecret,
+	fxProject, fxProjectIssue, fxPull, fxReview, fxReviewComment, fxRelease, fxAsset, fxStatus, fxHook, fxVariable, fxSecret,
 	fxTopic, fxWiki, fxBranchProtection, fxTagProtection, fxWorkflow, fxDeployKey, fxNote,
 	fxBlob, fxPRBranch, fxUserRepo, fxOrg, fxOrgRepo, fxTeam, fxTeamRepo, fxOrgHook, fxOrgLabel, fxOrgVariable, fxOrgSecret,
 	fxMember, fxCollab, fxFollowing, fxStarring, fxUser, fxUserKey, fxSelfKey, fxSelfOAuth, fxSelfHook, fxSelfVariable,
@@ -122,6 +124,7 @@ type fixtureSet struct {
 	CommentID, ReviewID, ReviewCommentID                    int64
 	IssueAssetID, CommentAssetID, TimeID                    int64
 	LabelID, MilestoneID                                    int64
+	ProjectID                                               int64
 	ReleaseID, AssetID                                      int64
 	Tag                                                     string // created by the release
 	HookID, DeployKeyID, TagProtID                          int64
@@ -130,7 +133,7 @@ type fixtureSet struct {
 	PRBranch                                                string // a branch with a commit ahead of main (fxPRBranch)
 	PRTitle                                                 string
 	// seeded text the polished-command tests read by name (generator: fxNamedFields)
-	IssueTitle, MilestoneTitle, CommentBody, StatusDescription string
+	IssueTitle, MilestoneTitle, ProjectTitle, CommentBody, StatusDescription string
 
 	// org namespace
 	Org, OrgRepo                  string
@@ -390,6 +393,15 @@ func (f *fixtureSet) seed(t *testing.T, n fxNeeds) {
 	case fxMilestone:
 		_, m := f.call(t, "POST", f.repoPath(t)+"/milestones", map[string]any{"title": "fx-milestone"})
 		f.MilestoneID, f.MilestoneTitle = id(m, "id"), "fx-milestone"
+	case fxProject:
+		_, m := f.call(t, "POST", f.repoPath(t)+"/projects", map[string]any{"title": "fx-project", "description": "the fixture project"})
+		f.ProjectID, f.ProjectTitle = id(m, "id"), "fx-project"
+	case fxProjectIssue:
+		// project + its fixture issue LINKED: what `project list-issues` lists.
+		// The link is the content — `project add-issue` seeds the link itself.
+		f.ensure(t, fxProject)
+		f.ensure(t, fxIssue)
+		f.call(t, "POST", fmt.Sprintf("%s/projects/%d/issues", f.repoPath(t), f.ProjectID), map[string]any{"issue_id": f.IssueIndex})
 	case fxPRBranch:
 		// a branch one commit ahead of main and no PR — what `pr create` opens
 		f.repoPath(t)

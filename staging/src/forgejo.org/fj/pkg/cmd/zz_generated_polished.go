@@ -24,6 +24,207 @@ func timeArg(t *time.Time) time.Time {
 	return *t
 }
 
+func newPolishProjectCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "project",
+		Short: "Manage repo projects",
+		Aliases: []string{"projects"},
+	}
+	cmd.AddCommand(newPolishProjectListCmd())
+	cmd.AddCommand(newPolishProjectViewCmd())
+	cmd.AddCommand(newPolishProjectCreateCmd())
+	cmd.AddCommand(newPolishProjectEditCmd())
+	cmd.AddCommand(newPolishProjectDeleteCmd())
+	cmd.AddCommand(newPolishProjectListIssuesCmd())
+	cmd.AddCommand(newPolishProjectAddIssueCmd())
+	return cmd
+}
+
+// newPolishProjectListCmd — List projects on a repo
+func newPolishProjectListCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "list",
+		Short: "List projects on a repo",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			res, _, err := c.Repo.RepoListProjects(context.Background(), owner, repo)
+			if err != nil { return err }
+			if len(res) == 0 {
+				fmt.Println("no projects")
+				return nil
+			}
+			for _, it := range res {
+				fmt.Printf("#%d %s [%s]\n", it.Id, it.Title, it.Status)
+			}
+			return nil
+		},
+	}
+	return cmd
+}
+
+// newPolishProjectViewCmd — View a project
+func newPolishProjectViewCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "view <ID>",
+		Short: "View a project",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			projectId := args[0]
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			res, _, err := c.Repo.RepoGetProject(context.Background(), owner, repo, projectId)
+			if err != nil { return err }
+			fmt.Printf("#%d %s\n", res.Id, res.Title)
+			fmt.Printf("Status: %s\n", res.Status)
+			if res.TemplateType != "" {
+				fmt.Printf("Template: %s / %s\n", res.TemplateType, res.CardType)
+			}
+			if res.Description != "" {
+				fmt.Printf("\n%s\n", res.Description)
+			}
+			return nil
+		},
+	}
+	return cmd
+}
+
+// newPolishProjectCreateCmd — Create a project
+func newPolishProjectCreateCmd() *cobra.Command {
+	var cardType string
+	var description string
+	var template string
+	var title string
+	cmd := &cobra.Command{
+		Use:   "create",
+		Short: "Create a project",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := requiredText(cmd, "title", title); err != nil { return err }
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			res, _, err := c.Repo.RepoCreateProject(context.Background(), owner, repo, &forgejo.CreateOrUpdateProjectOptions{
+				CardType: cardType,
+				Description: description,
+				TemplateType: template,
+				Title: title,
+			})
+			if err != nil { return err }
+			fmt.Printf("Created #%d: %s\n", res.Id, res.Title)
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&cardType, "card-type", "", "card type (text_only/images_and_text)")
+	cmd.Flags().StringVarP(&description, "description", "d", "", "project description")
+	cmd.Flags().StringVar(&template, "template", "", "template type (none/basic_kanban/bug_triage)")
+	cmd.Flags().StringVarP(&title, "title", "t", "", "project title (required)")
+	_ = cmd.MarkFlagRequired("title")
+	return cmd
+}
+
+// newPolishProjectEditCmd — Edit a project
+func newPolishProjectEditCmd() *cobra.Command {
+	var cardType string
+	var description string
+	var state string
+	var template string
+	var title string
+	cmd := &cobra.Command{
+		Use:   "edit <ID>",
+		Short: "Edit a project",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			projectId := args[0]
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			_, err = c.Repo.RepoUpdateProject(context.Background(), owner, repo, projectId, &forgejo.CreateOrUpdateProjectOptions{
+				CardType: cardType,
+				Description: description,
+				Status: state,
+				TemplateType: template,
+				Title: title,
+			})
+			if err != nil { return err }
+			fmt.Printf("Updated project #%s\n", projectId)
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&cardType, "card-type", "", "card type (text_only/images_and_text)")
+	cmd.Flags().StringVarP(&description, "description", "d", "", "new project description")
+	cmd.Flags().StringVar(&state, "state", "", "project status (open/closed)")
+	cmd.Flags().StringVar(&template, "template", "", "template type (none/basic_kanban/bug_triage)")
+	cmd.Flags().StringVarP(&title, "title", "t", "", "new project title")
+	return cmd
+}
+
+// newPolishProjectDeleteCmd — Delete a project
+func newPolishProjectDeleteCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "delete <ID>",
+		Short: "Delete a project",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			projectId := args[0]
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			_, err = c.Repo.RepoDeleteProject(context.Background(), owner, repo, projectId)
+			if err != nil { return err }
+			fmt.Printf("Deleted project #%s\n", projectId)
+			return nil
+		},
+	}
+	return cmd
+}
+
+// newPolishProjectListIssuesCmd — List the issues of a project
+func newPolishProjectListIssuesCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "list-issues <ID>",
+		Short: "List the issues of a project",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			projectId := args[0]
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			res, _, err := c.Repo.RepoListProjectIssues(context.Background(), owner, repo, projectId)
+			if err != nil { return err }
+			if len(res) == 0 {
+				fmt.Println("no issues in the project")
+				return nil
+			}
+			for _, it := range res {
+				vIssueId := func() int64 { if it.Issue != nil { return int64(it.Issue.Id) }; return 0 }()
+				fmt.Printf("#%d issue #%d (column %d)\n", it.Id, vIssueId, it.ProjectColumnId)
+			}
+			return nil
+		},
+	}
+	return cmd
+}
+
+// newPolishProjectAddIssueCmd — Add an issue to a project
+func newPolishProjectAddIssueCmd() *cobra.Command {
+	var issue int64
+	cmd := &cobra.Command{
+		Use:   "add-issue <ID>",
+		Short: "Add an issue to a project",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			projectId := args[0]
+			c, owner, repo, err := resolveClient(cmd)
+			if err != nil { return err }
+			res, _, err := c.Repo.RepoCreateProjectIssue(context.Background(), owner, repo, projectId, &forgejo.CreateProjectIssueOptions{
+				IssueId: issue,
+			})
+			if err != nil { return err }
+				vIssueId := func() int64 { if res.Issue != nil { return int64(res.Issue.Id) }; return 0 }()
+			fmt.Printf("Added issue #%d (column #%d)\n", vIssueId, res.ProjectColumnId)
+			return nil
+		},
+	}
+	cmd.Flags().Int64Var(&issue, "issue", 0, "issue index to add (required at runtime)")
+	return cmd
+}
+
 func newPolishMilestoneCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "milestone",
@@ -1178,6 +1379,7 @@ func newPolishPrEditCmd() *cobra.Command {
 // descriptor edit + regen — no hand-written command file, no root edit.
 func NewPolishedCmds() []*cobra.Command {
 	return []*cobra.Command{
+		newPolishProjectCmd(),
 		newPolishMilestoneCmd(),
 		newPolishReviewCmd(),
 		newPolishIssueCmd(),
