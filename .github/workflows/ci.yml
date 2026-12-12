@@ -22,7 +22,7 @@ name: ci
 
 on:
   push:
-    branches: [rezus/forgejo, rezus/forgejo-16, rezus/forgejo-17, rezus/dev]
+    branches: [rezus/forgejo, rezus/forgejo-16, rezus/forgejo-17, rezus/forgejo-18, rezus/dev]
   pull_request:
   workflow_dispatch:
 
@@ -159,7 +159,12 @@ jobs:
         # The integration suite must exercise THIS tree — the fork carries
         # API endpoints upstream has not (e.g. #115 review-thread
         # reply/resolve), which no stock codeberg image can serve.
-        run: docker build -t forgejo-ci:pr .
+        # --network host: the self-hosted fleet runs jobs in a dind pod,
+        # and buildkit's bridge-network RUN steps get no working DNS there
+        # (docker run resolves fine; docker build's apk fetch fails with
+        # "DNS: transient error" — verified fleet-wide, all nodes). The
+        # host network here is the pod netns, which resolves via CoreDNS.
+        run: docker build --network host -t forgejo-ci:pr .
 
       - name: Start Forgejo container
         run: |
