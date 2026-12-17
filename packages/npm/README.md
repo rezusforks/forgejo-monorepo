@@ -25,15 +25,22 @@ Windows users take the release `.zip` asset.
 ## Publishing (USER prerequisite)
 
 Publishing is wired but inert: `.github/workflows/publish-npm.yml` runs on
-release tags only when the repository secret `NPM_PUBLISH_TOKEN` exists.
-Two things must come from a human, since they are account actions:
+release tags only when the repository secret `NPM_ACCESS_TOKEN` exists (it mirrors
+the same-named Bitwarden Secrets Manager key). One thing must come from a human,
+since it is an account action:
 
-1. create the `rezusforks` npm organization;
-2. create an npm automation token for it and add it as the `NPM_PUBLISH_TOKEN`
-   repository secret (a `NPM_ORG` repo variable may pin `rezusforks` if the org
-   name differs from the npm publisher id).
+1. an npm token for the account that will own the scope, added as the
+   `NPM_ACCESS_TOKEN` repository secret. It must be a token that **bypasses
+   2FA**: npm refuses publishes with a 2FA-gated token (it fails with `EOTP`,
+   raised only at publish time — `npm whoami` still passes with such a token,
+   so the gate cannot pre-check it).
 
-Until then nothing is published and no workflow step fires.
+Whether the `@rezusforks` scope must be created before the first publish could
+not be confirmed here: the token that exists today is 2FA-gated, so npm stopped
+the publish with `EOTP` before any scope/org check was reached. npm's own
+documentation for organization-scoped packages describes publishing as an
+*organization member* action, so treat "create the scope" as a step to attempt,
+not an assumption to rely on — the publish attempt itself is the arbiter.
 
 ## MCP registry listing
 
