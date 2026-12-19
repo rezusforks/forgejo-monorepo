@@ -342,6 +342,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          # SYNC_TOKEN, not the default GITHUB_TOKEN: GitHub suppresses
+          # workflow events created by GITHUB_TOKEN, so a GITHUB_TOKEN-made
+          # release never triggers publish-npm (on: release) — it sat inert
+          # through rezus.15 despite the workflow existing at the tag.
+          token: ${{ secrets.SYNC_TOKEN }}
           files: |
             dist/${{ needs.prepare.outputs.chart_archive }}
             dist-cli/fj-*.tar.gz
