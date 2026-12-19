@@ -8,9 +8,22 @@ name: publish-npm
 
 on:
   release:
-    # only real release lines publish; the dev channel has no npm channel
+    # only real release lines publish; the dev channel has no npm channel.
+    # NOTE: this fires only because release.yml creates the release with
+    # SYNC_TOKEN — releases created with the workflow's own GITHUB_TOKEN do
+    # NOT trigger on:release workflows (GitHub suppresses events created by
+    # GITHUB_TOKEN), which is why publish-npm never ran before 2026-12-16.
     tags:
       - "v*-rezus.*"
+
+# id-token: write enables OIDC trusted publishing: the npm CLI detects the
+# Actions OIDC context and exchanges it for a short-lived publish credential
+# (requires npm >= 11.5.1 on node >= 22.14 — hence node 24 below). While the
+# trusted-publisher configs are not yet set on npmjs.com, the publish steps
+# fall back to NODE_AUTH_TOKEN — npm tries OIDC first, then tokens.
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   publish:
@@ -33,7 +46,9 @@ jobs:
 
       - uses: actions/setup-node@4
         with:
-          node-version: "20"
+          # node >= 22.14 / npm >= 11.5.1 is required for OIDC trusted
+          # publishing; node 20's npm 10 silently has no OIDC path
+          node-version: "24"
           registry: https://registry.npmjs.org
           always-auth: true
 
@@ -86,6 +101,7 @@ jobs:
             "version": "$V",
             "description": "fj-mcp binary for $T (MCP server for the fj command surface).",
             "license": "MIT",
+            "repository": { "type": "git", "url": "https://github.com/rezusforks/forgejo-monorepo" },
             "os": ["${T%%-*}"],
             "arch": ["${T#*-}"],
             "bin": { "fj-mcp": "fj-mcp" }
@@ -114,7 +130,8 @@ jobs:
 
       - uses: actions/setup-node@4
         with:
-          node-version: "20"
+          # see the publish job: OIDC needs npm >= 11.5.1 on node >= 22.14
+          node-version: "24"
           registry: https://registry.npmjs.org
           always-auth: true
 
