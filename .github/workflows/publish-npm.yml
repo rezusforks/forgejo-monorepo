@@ -53,7 +53,7 @@ jobs:
           # node >= 22.14 / npm >= 11.5.1 is required for OIDC trusted
           # publishing; node 20's npm 10 silently has no OIDC path
           node-version: "24"
-          registry: https://registry.npmjs.org
+          registry-url: https://registry.npmjs.org
           always-auth: true
 
       - name: publish gate (human prerequisite)
@@ -141,7 +141,7 @@ jobs:
         with:
           # see the publish job: OIDC needs npm >= 11.5.1 on node >= 22.14
           node-version: "24"
-          registry: https://registry.npmjs.org
+          registry-url: https://registry.npmjs.org
           always-auth: true
 
       - name: stamp the meta package version
