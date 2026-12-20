@@ -8,6 +8,10 @@ name: publish-npm
 
 on:
   release:
+    # published only: a full release fires BOTH created and published (one
+    # run each — measured 2026-12-20 on v17.0.4-rezus.2: two matrix runs
+    # 1s apart, racing to publish identical versions).
+    types: [published]
     # only real release lines publish; the dev channel has no npm channel.
     # NOTE: this fires only because release.yml creates the release with
     # SYNC_TOKEN — releases created with the workflow's own GITHUB_TOKEN do
@@ -44,7 +48,7 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name }}
 
-      - uses: actions/setup-node@4
+      - uses: actions/setup-node@v4
         with:
           # node >= 22.14 / npm >= 11.5.1 is required for OIDC trusted
           # publishing; node 20's npm 10 silently has no OIDC path
@@ -128,7 +132,7 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name }}
 
-      - uses: actions/setup-node@4
+      - uses: actions/setup-node@v4
         with:
           # see the publish job: OIDC needs npm >= 11.5.1 on node >= 22.14
           node-version: "24"
