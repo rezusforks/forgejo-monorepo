@@ -1,5 +1,5 @@
 # npm distribution of fj-mcp (issue #215). Release-tag driven, and INERT until
-# the NPM_ACCESS_TOKEN repository secret is set (it mirrors the same-named
+# the REZUSFORKS_NPM_ACCESS_TOKEN repository secret is set (it mirrors the same-named
 # Bitwarden Secrets Manager key): without that secret the gate fails the
 # run with a readable message and publishes nothing. The platform packages
 # carry the exact binary the release assets carry, so npx and the tarball
@@ -54,11 +54,11 @@ jobs:
 
       - name: publish gate (human prerequisite)
         env:
-          NPM_ACCESS_TOKEN: ${{ secrets.NPM_ACCESS_TOKEN }}
+          REZUSFORKS_NPM_ACCESS_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "${NPM_ACCESS_TOKEN:-}" ]; then
-            echo "::error::NPM_ACCESS_TOKEN repository secret is not set — publishing stays disabled. Mint an npm token for the account that will own @rezusforks (it must bypass 2FA: npm refuses publishes with a 2FA-gated token) and add it as NPM_ACCESS_TOKEN (see packages/npm/README.md)."
+          if [ -z "${REZUSFORKS_NPM_ACCESS_TOKEN:-}" ]; then
+            echo "::error::REZUSFORKS_NPM_ACCESS_TOKEN repository secret is not set — publishing stays disabled. Mint an npm token for the account that will own @rezusforks (it must bypass 2FA: npm refuses publishes with a 2FA-gated token) and add it as REZUSFORKS_NPM_ACCESS_TOKEN (see packages/npm/README.md)."
             exit 1
           fi
           # Sanity check: the token authenticates at all. This catches a revoked
@@ -110,7 +110,7 @@ jobs:
 
       - name: publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_ACCESS_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
           T="${{ matrix.target }}"
@@ -177,7 +177,7 @@ jobs:
 
       - name: publish meta package
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_ACCESS_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
         run: npm publish --access public --workspaces=false packages/npm/fj-mcp
 
       - name: registry listing artifact

@@ -35,7 +35,7 @@ authentication paths, in order:
    `publish-npm.yml`, allowed action **npm publish** — new configs default to
    stage-only). Requires npm ≥ 11.5.1 (the workflow runs node 24), and a
    fresh config must see a successful publish within 2 days or it expires.
-2. **`NPM_ACCESS_TOKEN` repository secret** (mirrors the same-named Bitwarden
+2. `REZUSFORKS_NPM_ACCESS_TOKEN` repository secret (mirrors the same-named Bitwarden
    Secrets Manager key) — the bootstrap path while the packages do not exist
    yet (a trusted publisher is configured on an existing package, so the
    very first publish cannot be OIDC) and the fallback until the configs
