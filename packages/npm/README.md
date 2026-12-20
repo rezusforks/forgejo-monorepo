@@ -49,6 +49,15 @@ The `@rezusforks` scope must exist on npmjs.com before the first publish.
 Until a working path is in place nothing is published and the gate fails
 loudly with a readable message.
 
+### dist-tag
+
+Every published version is prerelease-shaped (`17.0.4-rezus.N`), and npm
+refuses to point `latest` at a prerelease — all publishes carry the
+`rezus` dist-tag. Install with:
+
+    npm i @rezusforks/fj-mcp@rezus
+
+
 ## MCP registry listing
 
 `mcp-registry/fj.json` is the server entry for the official MCP registry
