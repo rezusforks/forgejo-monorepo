@@ -210,12 +210,12 @@ jobs:
             # 2026-12-20, this killed every release since Dec 12 — but python3
             # is always present. Same result: named archives, deflate, no junk.
             (cd dist && python3 - "$NAME" "$MCP" <<'PY'
-import sys, zipfile
-for n in sys.argv[1:]:
-    with zipfile.ZipFile(f"../out/{n[:-4]}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        z.write(n, n)
-PY
-)
+          import sys, zipfile
+          for n in sys.argv[1:]:
+              with zipfile.ZipFile(f"../out/{n[:-4]}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+                  z.write(n, n)
+          PY
+            )
           else
             tar -C dist -czf "out/${NAME}.tar.gz" "$NAME"
             tar -C dist -czf "out/${MCP}.tar.gz" "$MCP"
