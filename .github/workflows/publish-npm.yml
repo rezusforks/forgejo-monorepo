@@ -94,6 +94,10 @@ jobs:
           ARCHIVE="fj-mcp-${GO}.tar.gz"
           gh release download "$GITHUB_REF_NAME" --clobber --pattern "$ARCHIVE"
           tar -xzf "$ARCHIVE"
+          # the archive carries the platform-suffixed member (the build names
+          # it fj-mcp-${goos}-${goarch}); measured on v17.0.4-rezus.5's live
+          # run: `test -x fj-mcp` failed instantly on all four targets
+          mv "fj-mcp-$GO" fj-mcp
           test -x fj-mcp
           mkdir -p "packages/npm/fj-mcp-$T"
           mv fj-mcp "packages/npm/fj-mcp-$T/fj-mcp"
@@ -123,7 +127,9 @@ jobs:
         run: |
           set -euo pipefail
           T="${{ matrix.target }}"
-          npm publish --access public --workspaces=false \
+          # prerelease-shaped versions (17.0.4-rezus.N) refuse dist-tag
+          # latest: npm requires an explicit --tag (measured by rehearsal)
+          npm publish --access public --workspaces=false --tag rezus \
             --if-present "packages/npm/fj-mcp-$T"
 
   publish-meta:
@@ -187,7 +193,7 @@ jobs:
       - name: publish meta package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
-        run: npm publish --access public --workspaces=false packages/npm/fj-mcp
+        run: npm publish --access public --workspaces=false --tag rezus packages/npm/fj-mcp
 
       - name: registry listing artifact
         # the entry is the reviewable artifact; submission to
