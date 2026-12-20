@@ -59,6 +59,11 @@ jobs:
       - name: publish gate (human prerequisite)
         env:
           REZUSFORKS_NPM_ACCESS_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
+          # setup-node writes the registry line with a ${NODE_AUTH_TOKEN}
+          # placeholder — whoami below is credential-less without it
+          # (measured live: ENEEDAUTH on v17.0.4-rezus.3, fixed by simulation
+          # against the real token: tibrez, exit 0)
+          NODE_AUTH_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "${REZUSFORKS_NPM_ACCESS_TOKEN:-}" ]; then
