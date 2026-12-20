@@ -1,5 +1,5 @@
 # npm distribution of fj-mcp (issue #215). Release-tag driven, and INERT until
-# the NPM_ACCESS_TOKEN repository secret is set (it mirrors the same-named
+# the REZUSFORKS_NPM_ACCESS_TOKEN repository secret is set (it mirrors the same-named
 # Bitwarden Secrets Manager key): without that secret the gate fails the
 # run with a readable message and publishes nothing. The platform packages
 # carry the exact binary the release assets carry, so npx and the tarball
@@ -8,9 +8,22 @@ name: publish-npm
 
 on:
   release:
-    # only real release lines publish; the dev channel has no npm channel
+    # only real release lines publish; the dev channel has no npm channel.
+    # NOTE: this fires only because release.yml creates the release with
+    # SYNC_TOKEN — releases created with the workflow's own GITHUB_TOKEN do
+    # NOT trigger on:release workflows (GitHub suppresses events created by
+    # GITHUB_TOKEN), which is why publish-npm never ran before 2026-12-16.
     tags:
       - "v*-rezus.*"
+
+# id-token: write enables OIDC trusted publishing: the npm CLI detects the
+# Actions OIDC context and exchanges it for a short-lived publish credential
+# (requires npm >= 11.5.1 on node >= 22.14 — hence node 24 below). While the
+# trusted-publisher configs are not yet set on npmjs.com, the publish steps
+# fall back to NODE_AUTH_TOKEN — npm tries OIDC first, then tokens.
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   publish:
@@ -33,17 +46,19 @@ jobs:
 
       - uses: actions/setup-node@4
         with:
-          node-version: "20"
+          # node >= 22.14 / npm >= 11.5.1 is required for OIDC trusted
+          # publishing; node 20's npm 10 silently has no OIDC path
+          node-version: "24"
           registry: https://registry.npmjs.org
           always-auth: true
 
       - name: publish gate (human prerequisite)
         env:
-          NPM_ACCESS_TOKEN: ${{ secrets.NPM_ACCESS_TOKEN }}
+          REZUSFORKS_NPM_ACCESS_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "${NPM_ACCESS_TOKEN:-}" ]; then
-            echo "::error::NPM_ACCESS_TOKEN repository secret is not set — publishing stays disabled. Mint an npm token for the account that will own @rezusforks (it must bypass 2FA: npm refuses publishes with a 2FA-gated token) and add it as NPM_ACCESS_TOKEN (see packages/npm/README.md)."
+          if [ -z "${REZUSFORKS_NPM_ACCESS_TOKEN:-}" ]; then
+            echo "::error::REZUSFORKS_NPM_ACCESS_TOKEN repository secret is not set — publishing stays disabled. Mint an npm token for the account that will own @rezusforks (it must bypass 2FA: npm refuses publishes with a 2FA-gated token) and add it as REZUSFORKS_NPM_ACCESS_TOKEN (see packages/npm/README.md)."
             exit 1
           fi
           # Sanity check: the token authenticates at all. This catches a revoked
@@ -86,6 +101,7 @@ jobs:
             "version": "$V",
             "description": "fj-mcp binary for $T (MCP server for the fj command surface).",
             "license": "MIT",
+            "repository": { "type": "git", "url": "https://github.com/rezusforks/forgejo-monorepo" },
             "os": ["${T%%-*}"],
             "arch": ["${T#*-}"],
             "bin": { "fj-mcp": "fj-mcp" }
@@ -94,7 +110,7 @@ jobs:
 
       - name: publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_ACCESS_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
           T="${{ matrix.target }}"
@@ -114,7 +130,8 @@ jobs:
 
       - uses: actions/setup-node@4
         with:
-          node-version: "20"
+          # see the publish job: OIDC needs npm >= 11.5.1 on node >= 22.14
+          node-version: "24"
           registry: https://registry.npmjs.org
           always-auth: true
 
@@ -160,7 +177,7 @@ jobs:
 
       - name: publish meta package
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_ACCESS_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
         run: npm publish --access public --workspaces=false packages/npm/fj-mcp
 
       - name: registry listing artifact
