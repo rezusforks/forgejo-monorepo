@@ -22,25 +22,32 @@ The shim prefers a `fj-mcp` already on `PATH` (a release-binary install), then
 the platform package's binary. Windows has no npm platform package here —
 Windows users take the release `.zip` asset.
 
-## Publishing (USER prerequisite)
+## Publishing
 
-Publishing is wired but inert: `.github/workflows/publish-npm.yml` runs on
-release tags only when the repository secret `NPM_ACCESS_TOKEN` exists (it mirrors
-the same-named Bitwarden Secrets Manager key). One thing must come from a human,
-since it is an account action:
+Publishing runs on release tags (`.github/workflows/publish-npm.yml`), two
+authentication paths, in order:
 
-1. an npm token for the account that will own the scope, added as the
-   `NPM_ACCESS_TOKEN` repository secret. It must be a token that **bypasses
-   2FA**: npm refuses publishes with a 2FA-gated token (it fails with `EOTP`,
-   raised only at publish time — `npm whoami` still passes with such a token,
-   so the gate cannot pre-check it).
+1. **Trusted publishing (OIDC)** — the target state. npm exchanges the
+   workflow's OIDC credential for a short-lived publish credential; no secret
+   exists to leak or rotate, and provenance attestations are published
+   automatically. Enabled per package on npmjs.com (Settings → Trusted
+   publisher → GitHub Actions: `rezusforks/forgejo-monorepo`, workflow
+   `publish-npm.yml`, allowed action **npm publish** — new configs default to
+   stage-only). Requires npm ≥ 11.5.1 (the workflow runs node 24), and a
+   fresh config must see a successful publish within 2 days or it expires.
+2. `REZUSFORKS_NPM_ACCESS_TOKEN` repository secret (mirrors the same-named Bitwarden
+   Secrets Manager key) — the bootstrap path while the packages do not exist
+   yet (a trusted publisher is configured on an existing package, so the
+   very first publish cannot be OIDC) and the fallback until the configs
+   validate. The token must bypass 2FA: npm refuses CI publishes with a
+   2FA-gated token (`EOTP`, raised only at publish time — `npm whoami` still
+   passes with such a token, so the gate cannot pre-check it), and by
+   January 2027 even bypass tokens lose direct publish. After the first
+   OIDC-validated release, revoke it.
 
-Whether the `@rezusforks` scope must be created before the first publish could
-not be confirmed here: the token that exists today is 2FA-gated, so npm stopped
-the publish with `EOTP` before any scope/org check was reached. npm's own
-documentation for organization-scoped packages describes publishing as an
-*organization member* action, so treat "create the scope" as a step to attempt,
-not an assumption to rely on — the publish attempt itself is the arbiter.
+The `@rezusforks` scope must exist on npmjs.com before the first publish.
+Until a working path is in place nothing is published and the gate fails
+loudly with a readable message.
 
 ## MCP registry listing
 
