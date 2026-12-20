@@ -1,7 +1,12 @@
-# npm distribution of fj-mcp (issue #215). Release-tag driven, and INERT until
-# the REZUSFORKS_NPM_ACCESS_TOKEN repository secret is set (it mirrors the same-named
-# Bitwarden Secrets Manager key): without that secret the gate fails the
-# run with a readable message and publishes nothing. The platform packages
+# npm distribution of fj-mcp (issue #215). Release-tag driven, and publishes
+# via OIDC trusted publishing ONLY — no npm token exists in this workflow:
+# npm exchanges the Actions OIDC credential (id-token: write) for a
+# short-lived publish credential bound to the per-package trusted-publisher
+# configs on npmjs.com (repo rezusforks/forgejo-monorepo, workflow
+# publish-npm.yml, no environment). A missing or expired config fails the
+# publish leg with npm's own readable error; provenance attestations are
+# attached automatically (first validated live on v17.0.4-rezus.7: all five
+# packages published with dist.attestations). The platform packages
 # carry the exact binary the release assets carry, so npx and the tarball
 # cannot diverge.
 name: publish-npm
@@ -22,9 +27,11 @@ on:
 
 # id-token: write enables OIDC trusted publishing: the npm CLI detects the
 # Actions OIDC context and exchanges it for a short-lived publish credential
-# (requires npm >= 11.5.1 on node >= 22.14 — hence node 24 below). While the
-# trusted-publisher configs are not yet set on npmjs.com, the publish steps
-# fall back to NODE_AUTH_TOKEN — npm tries OIDC first, then tokens.
+# (requires npm >= 11.5.1 on node >= 22.14 — hence node 24 below). npm tries
+# OIDC before any .npmrc credential. setup-node's registry-url writes a
+# ${NODE_AUTH_TOKEN} placeholder line that stays unexpanded (no secret feeds
+# it) — harmless: OIDC wins first, and a broken config surfaces at publish
+# as npm's own 4xx message.
 permissions:
   contents: read
   id-token: write
@@ -56,34 +63,9 @@ jobs:
           registry-url: https://registry.npmjs.org
           always-auth: true
 
-      - name: publish gate (human prerequisite)
-        env:
-          REZUSFORKS_NPM_ACCESS_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
-          # setup-node writes the registry line with a ${NODE_AUTH_TOKEN}
-          # placeholder — whoami below is credential-less without it
-          # (measured live: ENEEDAUTH on v17.0.4-rezus.3, fixed by simulation
-          # against the real token: tibrez, exit 0)
-          NODE_AUTH_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${REZUSFORKS_NPM_ACCESS_TOKEN:-}" ]; then
-            echo "::error::REZUSFORKS_NPM_ACCESS_TOKEN repository secret is not set — publishing stays disabled. Mint an npm token for the account that will own @rezusforks (it must bypass 2FA: npm refuses publishes with a 2FA-gated token) and add it as REZUSFORKS_NPM_ACCESS_TOKEN (see packages/npm/README.md)."
-            exit 1
-          fi
-          # Sanity check: the token authenticates at all. This catches a revoked
-          # or wrong-account token before the platform packages are fetched.
-          # It does NOT pre-check publish permission: npm reports a 2FA-gated
-          # token only at publish time (EOTP), so that stays publish's own
-          # failure — deliberately not guessed at here.
-          # setup-node (always-auth) already wired NODE_AUTH_TOKEN into .npmrc,
-          # so whoami needs no extra config and no token is written to disk
-          # beyond what setup-node manages.
-          npm whoami --registry=https://registry.npmjs.org
-          # how many packages already live under the scope (0 means the very
-          # first publish of this scope, whatever else it implies)
-          curl -s 'https://registry.npmjs.org/-/v1/search?text=scope:rezusforks&size=1' \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log("@rezusforks packages published:",JSON.parse(s).total))'
-
+      # no publish gate: there is no token to pre-validate. npm reports a
+      # missing/expired trusted-publisher config at publish time with its own
+      # message; the release act itself is the human gate.
       - name: fetch the release binary for this platform
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,8 +104,6 @@ jobs:
           JSON
 
       - name: publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
           T="${{ matrix.target }}"
@@ -191,8 +171,6 @@ jobs:
           '
 
       - name: publish meta package
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.REZUSFORKS_NPM_ACCESS_TOKEN }}
         run: npm publish --access public --workspaces=false --tag rezus packages/npm/fj-mcp
 
       - name: registry listing artifact

@@ -24,36 +24,47 @@ Windows users take the release `.zip` asset.
 
 ## Publishing
 
-Publishing runs on release tags (`.github/workflows/publish-npm.yml`), two
-authentication paths, in order:
+Publishing runs on release tags (`.github/workflows/publish-npm.yml`) via
+**OIDC trusted publishing only** — the workflow holds no npm secret. npm
+exchanges the Actions OIDC credential for a short-lived publish credential,
+bound per package on npmjs.com (Settings → Trusted publisher → GitHub
+Actions: `rezusforks/forgejo-monorepo`, workflow `publish-npm.yml`, no
+environment, allowed action **npm publish** — configs created after Sep 2026
+default to stage-only, so the action must be checked explicitly). Requires
+npm ≥ 11.5.1 (the workflow runs node 24). Provenance attestations are
+attached automatically (visible as `dist.attestations` in each packument;
+first validated on v17.0.4-rezus.7). A fresh config must see a successful
+publish within 2 days or it expires.
 
-1. **Trusted publishing (OIDC)** — the target state. npm exchanges the
-   workflow's OIDC credential for a short-lived publish credential; no secret
-   exists to leak or rotate, and provenance attestations are published
-   automatically. Enabled per package on npmjs.com (Settings → Trusted
-   publisher → GitHub Actions: `rezusforks/forgejo-monorepo`, workflow
-   `publish-npm.yml`, allowed action **npm publish** — new configs default to
-   stage-only). Requires npm ≥ 11.5.1 (the workflow runs node 24), and a
-   fresh config must see a successful publish within 2 days or it expires.
-2. `REZUSFORKS_NPM_ACCESS_TOKEN` repository secret (mirrors the same-named Bitwarden
-   Secrets Manager key) — the bootstrap path while the packages do not exist
-   yet (a trusted publisher is configured on an existing package, so the
-   very first publish cannot be OIDC) and the fallback until the configs
-   validate. The token must bypass 2FA: npm refuses CI publishes with a
-   2FA-gated token (`EOTP`, raised only at publish time — `npm whoami` still
-   passes with such a token, so the gate cannot pre-check it), and by
-   January 2027 even bypass tokens lose direct publish. After the first
-   OIDC-validated release, revoke it.
+The one-time bootstrap of the five package names (2026-12-20) could not run
+in CI: npm denies new-package publishes to CI tokens outright, and is
+retiring bypass-2FA tokens from publishing entirely (403 on `npm stage`,
+404 on new-package `npm publish`; gh.io/npm-gat-bypass2fa-deprecation). It
+ran through npm's staged-publishing flow instead: `npm stage publish` from a
+logged-in session (no OTP per package), then a batch **Approve** with one
+2FA challenge on npmjs.com. Any future NEW package name needs the same
+stage + approve treatment; releases of the existing five are fully
+automated.
 
-The `@rezusforks` scope must exist on npmjs.com before the first publish.
-Until a working path is in place nothing is published and the gate fails
-loudly with a readable message.
+### Why five packages
+
+`fj-mcp` is a compiled Go binary, so universal Node alone doesn't ship it.
+npm's standard for native code is optionalDependencies platform packages:
+the meta package is pure JS and declares the four `@rezusforks/fj-mcp-*`
+packages as optionalDependencies; npm reads their `os`/`arch` fields and
+installs only the one matching the machine, with zero lifecycle scripts.
+This is the same shape as esbuild, rollup, @swc/core, Biome and
+tailwind oxide. The binaries are static (CGO off), so — unlike
+esbuild/rollup — no gnu/musl libc split is needed. Windows has no npm
+platform package; Windows users take the release `.zip` asset.
 
 ### dist-tag
 
 Every published version is prerelease-shaped (`17.0.4-rezus.N`), and npm
 refuses to point `latest` at a prerelease — all publishes carry the
-`rezus` dist-tag. Install with:
+`rezus` dist-tag, which is the de-facto latest. (The stage bootstrap also
+left npm's `0.0.0-stage` placeholder under `latest` on all five packages;
+harmless — bare installs are not a documented path.) Install with:
 
     npm i @rezusforks/fj-mcp@rezus
 
