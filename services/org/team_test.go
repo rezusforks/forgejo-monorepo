@@ -15,8 +15,10 @@ import (
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/optional"
+	notify_service "forgejo.org/services/notify"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -36,16 +38,36 @@ func TestAddTeamMemberByCooptation(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
+			notifier := notify_service.NewMockNotifier(t)
+			notifier.On("Run").Return().Maybe()
+			notifier.On("AddTeamMember", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return()
+			notify_service.RegisterNotifier(notifier)
+			defer notify_service.UnregisterNotifier(notifier)
+
 			team := unittest.AssertExistsAndLoadBean(t, &organization.Team{ID: testCase.teamID})
 			invitedUser := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: testCase.userID})
 			inviterUser := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: testCase.inviterID})
-			require.NoError(t, AddTeamMemberByCooptation(db.DefaultContext, team, invitedUser, inviterUser))
+			require.NoError(t, AddTeamMemberByCooptation(db.DefaultContext, team, invitedUser, inviterUser, inviterUser))
 			if testCase.userID == 4 {
 				unittest.AssertExistsAndLoadBean(t, &organization.TeamUser{UID: testCase.userID, TeamID: testCase.teamID, Reason: organization.MembershipReasonAddedByUser, CreatedByUserID: optional.Some(testCase.inviterID)})
 			} else {
 				unittest.AssertExistsAndLoadBean(t, &organization.TeamUser{UID: testCase.userID, TeamID: testCase.teamID})
 			}
 			unittest.CheckConsistencyFor(t, &organization.Team{ID: testCase.teamID}, &user_model.User{ID: team.OrgID})
+
+			notifier.AssertNumberOfCalls(t, "AddTeamMember", 1)
+			notifier.AssertCalled(
+				t, "AddTeamMember", mock.Anything,
+				mock.MatchedBy(func(doer *user_model.User) bool {
+					return doer.ID == inviterUser.ID
+				}),
+				mock.MatchedBy(func(invited *user_model.User) bool {
+					return invited.ID == invitedUser.ID
+				}),
+				mock.MatchedBy(func(team *organization.Team) bool {
+					return team.ID == testCase.teamID
+				}),
+			)
 		})
 	}
 }
@@ -80,16 +102,40 @@ func TestAddTeamMemberByLoginSource(t *testing.T) {
 func TestTeam_RemoveMember(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
 
-	testSuccess := func(teamID, userID int64) {
+	testSuccess := func(teamID, userID, doerID int64) {
+		notifier := notify_service.NewMockNotifier(t)
+		notifier.On("Run").Return().Maybe()
+		notifier.On("RemoveTeamMember", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return()
+		notify_service.RegisterNotifier(notifier)
+		defer notify_service.UnregisterNotifier(notifier)
+
 		team := unittest.AssertExistsAndLoadBean(t, &organization.Team{ID: teamID})
 		user := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: userID})
-		require.NoError(t, RemoveTeamMember(db.DefaultContext, team, user, user))
+		doer := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: doerID})
+
+		require.NoError(t, RemoveTeamMember(db.DefaultContext, team, user, doer))
+
 		unittest.AssertNotExistsBean(t, &organization.TeamUser{UID: userID, TeamID: teamID})
 		unittest.CheckConsistencyFor(t, &organization.Team{ID: teamID})
+
+		notifier.AssertNumberOfCalls(t, "RemoveTeamMember", 1)
+		notifier.AssertCalled(
+			t, "RemoveTeamMember", mock.Anything,
+			mock.MatchedBy(func(doer *user_model.User) bool {
+				return doer.ID == doerID
+			}),
+			mock.MatchedBy(func(oldMember *user_model.User) bool {
+				return oldMember.ID == user.ID
+			}),
+			mock.MatchedBy(func(team *organization.Team) bool {
+				return team.ID == teamID
+			}),
+		)
 	}
-	testSuccess(1, 4)
-	testSuccess(2, 2)
-	testSuccess(3, 2)
+	testSuccess(1, 4, 4)
+	testSuccess(2, 2, 2)
+	testSuccess(3, 2, 2)
+	testSuccess(3, 2, 4)
 
 	team := unittest.AssertExistsAndLoadBean(t, &organization.Team{ID: 1})
 	user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
