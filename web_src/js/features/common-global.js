@@ -294,13 +294,13 @@ export async function initDropzone(dropzoneEl, zone = undefined) {
     thumbnailWidth: 480,
     thumbnailHeight: 480,
     init() {
-      this.on('success', initFilePreview);
+      this.on('success', (file, response, _event) => { initFilePreview(file, response, false) });
       this.on('removedfile', async (file) => {
         document.getElementById(file.uuid)?.remove();
         document.querySelector(`input[name="files_fullpath[${file.uuid}]"]`)?.remove();
         dropzoneEl.dispatchEvent(new Event(EVENT_CHECKFORM, {bubbles: true})); // re-check form inputs (is it still "dirty"? have we removed all file previews?)
         if (disableRemovedfileEvent) return;
-        if (dropzoneEl.getAttribute('data-remove-url') && !fileUuidDict[file.uuid].submitted) {
+        if (dropzoneEl.getAttribute('data-remove-url') && fileUuidDict[file.uuid] && !fileUuidDict[file.uuid].submitted) {
           try {
             await POST(dropzoneEl.getAttribute('data-remove-url'), {data: new URLSearchParams({file: file.uuid})});
           } catch (error) {

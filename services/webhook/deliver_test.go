@@ -140,7 +140,7 @@ func TestWebhookDeliverHookTask(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, `{"data": 42}`, string(body))
 
-		case "/webhook/LPP0zAXkl9caSV2A0XRtvOeA2J-WGp84rfJN5mosz4s":
+		case "/webhook/QdP7mbAxD2CqM6Wbtojaz01ZDkVEwCMaxaIP7BAC72E":
 			// Version 2
 			assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
 			body, err := io.ReadAll(r.Body)
@@ -191,7 +191,7 @@ func TestWebhookDeliverHookTask(t *testing.T) {
 	})
 
 	t.Run("Version 2", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages("commit message", "commit message")
 		data, err := p.JSONPayload()
 		require.NoError(t, err)
 
@@ -276,7 +276,7 @@ func TestWebhookDeliverSpecificTypes(t *testing.T) {
 	}))
 	t.Cleanup(s.Close)
 
-	p := pushTestPayload()
+	p := pushTestPayloadMessages("commit message", "commit message")
 	data, err := p.JSONPayload()
 	require.NoError(t, err)
 

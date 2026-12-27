@@ -23,6 +23,7 @@ import (
 	api "forgejo.org/modules/structs"
 	"forgejo.org/modules/templates/vars"
 	"forgejo.org/modules/util"
+	"forgejo.org/services/repository/locking"
 )
 
 // CreateRepoOptions contains the create repository options
@@ -97,7 +98,7 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 		log.Error("unable to expand template vars for repo README: %s, err: %v", opts.Readme, err)
 	}
 
-	if err = root.WriteFile("README.md", []byte(res), 0o644); err != nil {
+	if err = util.CreateFileInRoot(root, "README.md", []byte(res), 0o644); err != nil {
 		return fmt.Errorf("write README.md: %w", err)
 	}
 
@@ -116,7 +117,7 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 		}
 
 		if buf.Len() > 0 {
-			if err = root.WriteFile(".gitignore", buf.Bytes(), 0o644); err != nil {
+			if err = util.CreateFileInRoot(root, ".gitignore", buf.Bytes(), 0o644); err != nil {
 				return fmt.Errorf("write .gitignore: %w", err)
 			}
 		}
@@ -134,7 +135,7 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 			return fmt.Errorf("getLicense[%s]: %w", opts.License, err)
 		}
 
-		if err = root.WriteFile("LICENSE", data, 0o644); err != nil {
+		if err = util.CreateFileInRoot(root, "LICENSE", data, 0o644); err != nil {
 			return fmt.Errorf("write LICENSE: %w", err)
 		}
 	}
@@ -226,6 +227,9 @@ func CreateRepositoryDirectly(ctx context.Context, doer, u *user_model.User, opt
 		opts.ObjectFormatName = git.Sha1ObjectFormat.Name()
 	}
 
+	// Prevent any other identity-modifying operations on the new name until the creation is complete.
+	unlockName := locking.LockRepositoryNames(locking.RepoName{OwnerName: u.Name, RepositoryName: opts.Name})
+
 	repo := &repo_model.Repository{
 		OwnerID:                         u.ID,
 		Owner:                           u,
@@ -315,6 +319,7 @@ func CreateRepositoryDirectly(ctx context.Context, doer, u *user_model.User, opt
 		}
 		return nil
 	}); err != nil {
+		unlockName() // DeleteRepositoryDirectly will attempt to lock the same name, release lock first
 		if rollbackRepo != nil {
 			if errDelete := DeleteRepositoryDirectly(ctx, rollbackRepo.ID, DeleteRepositoryOpts{}); errDelete != nil {
 				log.Error("Rollback deleteRepository: %v", errDelete)
@@ -324,5 +329,6 @@ func CreateRepositoryDirectly(ctx context.Context, doer, u *user_model.User, opt
 		return nil, err
 	}
 
+	unlockName()
 	return repo, nil
 }
