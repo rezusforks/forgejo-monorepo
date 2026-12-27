@@ -109,6 +109,7 @@ var fxNamedFields = map[string]string{
 	"CommentBody":       "fxComment",
 	"IssueTitle":        "fxIssue",
 	"MilestoneTitle":    "fxMilestone",
+	"ProjectTitle":      "fxProject",
 	"StatusDescription": "fxStatus",
 	"PRTitle":           "fxPull",
 	"PRBranch":          "fxPRBranch",

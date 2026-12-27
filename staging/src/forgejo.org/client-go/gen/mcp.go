@@ -517,10 +517,10 @@ func genMCPHandler(where string, c PolishCommand, ref polishOpRef, spec *Swagger
 		p := &m.Params[i]
 		switch p.In {
 		case "path":
-			switch p.Name {
-			case "owner":
+			switch {
+			case p.Name == "owner" || (repoScoped && p.Name == "username"):
 				callArgs = append(callArgs, "owner")
-			case "repo":
+			case p.Name == "repo" || (repoScoped && p.Name == "reponame"):
 				callArgs = append(callArgs, "repo")
 			default:
 				if _, isArg := argNamed(c.Args, p.Name); isArg {

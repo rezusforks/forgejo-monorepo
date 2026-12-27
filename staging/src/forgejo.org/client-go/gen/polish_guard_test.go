@@ -18,7 +18,7 @@ var (
 	// panicked before the guard existed
 	bareDottedRe = regexp.MustCompile(`fmt\.Printf\([^)]*(?:it|res)\.[A-Z]\w*\.[A-Z]\w*`)
 	// the guarded-local prelude the generator must emit instead
-	guardedLocalRe = regexp.MustCompile(`v[A-Z]\w+ := func\(\) (?:string|int|bool) \{ if (?:it|res)\.[A-Z]\w+ != nil \{ return (?:it|res)\.[A-Z]\w+\.[A-Z]\w+ \}`)
+	guardedLocalRe = regexp.MustCompile(`v[A-Z]\w+ := func\(\) (?:string|int64|bool) \{ if (?:it|res)\.[A-Z]\w+ != nil \{ return (?:int64\()?(?:it|res)\.[A-Z]\w+\.[A-Z]\w+\)? \}`)
 )
 
 func TestDottedBindingsRenderNilGuarded(t *testing.T) {

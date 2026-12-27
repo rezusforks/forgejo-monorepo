@@ -1076,6 +1076,10 @@ func genCLISubcommand(svc string, m MD, spec *SwaggerSpec) string {
 // at parsing on every generated command while every polished command accepts it
 // (#178). No other param needs a shorthand.
 func shorthandFor(p Param) string {
+	// repo only: the shorthand works by SHADOWING the persistent -r (same
+	// flag name). upstream's reponame spelling cannot shadow — a different
+	// name would collide with the inherited r — so those commands are fed
+	// from the persistent -r through adoptRepoFlag instead.
 	if p.In == "path" && p.Name == "repo" {
 		return "r"
 	}
@@ -1179,6 +1183,7 @@ type fxRule struct {
 var fxRules = []fxRule{
 	// ── namespaces ──────────────────────────────────────────────────────
 	{"repos", "owner", "Owner", "", ""},
+	{"repos", "username", "Owner", "", ""}, // upstream's alias spelling (v18 project paths)
 	{"repos", "template_owner", "Owner", "", ""},
 	{"unadopted", "owner", "Owner", "", ""},
 	{"starred", "owner", "Owner", "fxStarring", ""},
@@ -1187,6 +1192,7 @@ var fxRules = []fxRule{
 	{"{}", "repo", "Repo", "fxStarring", "/starred/"},
 	// every /repos/{owner}/{repo}/… path: the segment before {repo} is {owner}
 	{"{}", "repo", "Repo", "fxRepo", ""},
+	{"{}", "reponame", "Repo", "fxRepo", ""}, // upstream's alias spelling (v18 project paths)
 	{"{}", "template_repo", "Repo", "fxRepo", "/generate"},
 	{"repos", "org", "Org", "fxOrg", "/teams/"},
 	{"orgs", "org", "Org", "fxOrg", ""},
@@ -1218,6 +1224,7 @@ var fxRules = []fxRule{
 	{"labels", "id", "LabelID", "fxLabel", ""},
 	{"labels", "identifier", "LabelID", "fxLabel", "/issues/"},
 	{"milestones", "id", "MilestoneID", "fxMilestone", ""},
+	{"projects", "project_id", "ProjectID", "fxProject", ""},
 	{"hooks", "id", "OrgHookID", "fxOrgHook", "/orgs/"},
 	{"hooks", "id", "AdminHookID", "fxAdminHook", "/admin/"},
 	{"hooks", "id", "UserHookID", "fxSelfHook", "/user/"},
@@ -1275,7 +1282,7 @@ var fxRules = []fxRule{
 // literal spells them as Go identifiers, so a name that drifts fails the build.
 var fxNeedNames = []string{
 	"fxRepo", "fxIssue", "fxComment", "fxIssueAsset", "fxCommentAsset", "fxTime",
-	"fxLabel", "fxMilestone", "fxPull", "fxReview", "fxReviewComment", "fxRelease",
+	"fxLabel", "fxMilestone", "fxProject", "fxProjectIssue", "fxPull", "fxReview", "fxReviewComment", "fxRelease",
 	"fxAsset", "fxStatus", "fxHook", "fxVariable", "fxSecret", "fxTopic", "fxWiki",
 	"fxBranchProtection", "fxTagProtection", "fxWorkflow", "fxDeployKey",
 	"fxNote", "fxBlob", "fxOrg", "fxOrgRepo", "fxTeam", "fxTeamRepo", "fxOrgHook",
@@ -2119,14 +2126,21 @@ func genPolishGroup(g PolishGroup, ops map[string]polishOpRef, spec *SwaggerSpec
 }
 
 // repoScopedOp reports whether an operation addresses a repository: its path
-// carries both {owner} and {repo}. Such a command resolves owner/repo (from
-// -r, flags or the git remote) and its tests run on a fixture clone; anything
-// else is host-scoped and resolves only the host.
+// carries both {owner} and {repo} — or upstream's alias spelling {username}
+// and {reponame}, which the newer project paths use. Such a command resolves
+// owner/repo (from -r, flags or the git remote) and its tests run on a
+// fixture clone; anything else is host-scoped and resolves only the host.
 func repoScopedOp(m MD) bool {
 	seen := map[string]bool{}
 	for _, p := range m.Params {
-		if p.In == "path" && (p.Name == "owner" || p.Name == "repo") {
-			seen[p.Name] = true
+		if p.In != "path" {
+			continue
+		}
+		switch p.Name {
+		case "owner", "username":
+			seen["owner"] = true
+		case "repo", "reponame":
+			seen["repo"] = true
 		}
 	}
 	return seen["owner"] && seen["repo"]
@@ -2433,15 +2447,22 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 			}
 			parts := strings.Split(rest, ".")
 			verb := ol.verbs[i]
-			zero := map[string]string{"s": "\"\"", "d": "0", "t": "false"}[verb]
-			if zero == "" {
+			// the closure returns the verb's canonical Go type — d casts through
+			// int64 because response ids are int64 while the verb covers int too
+			closure := map[string][4]string{
+				"s": {"string", "\"\"", "", ""},
+				"d": {"int64", "0", "int64(", ")"},
+				"t": {"bool", "false", "", ""},
+			}[verb]
+			if closure == [4]string{} {
 				polishFatal("dotted binding %q has verb %q, expected s/d/t", rest, verb)
 			}
 			parent := recv + "." + strings.Join(parts[:len(parts)-1], ".")
 			full := recv + "." + rest
 			varName := "v" + strings.ReplaceAll(rest, ".", "")
 			seen[rest] = varName
-			prelude = append(prelude, fmt.Sprintf("\t\t\t\t%s := func() %s { if %s != nil { return %s }; return %s }()\n", varName, map[string]string{"s": "string", "d": "int", "t": "bool"}[verb], parent, full, zero))
+			prelude = append(prelude, fmt.Sprintf("\t\t\t\t%s := func() %s { if %s != nil { return %s%s%s }; return %s }()\n",
+				varName, closure[0], parent, closure[2], full, closure[3], closure[1]))
 			ol.exprs[i] = varName
 		}
 		return prelude
@@ -2644,14 +2665,15 @@ func genPolishCommand(g PolishGroup, c PolishCommand, ops map[string]polishOpRef
 
 	// call args in spec order (mirrors the SDK signature exactly)
 	var callArgs []string
+	rs := repoScopedOp(m)
 	for i := range m.Params {
 		p := &m.Params[i]
 		switch p.In {
 		case "path":
-			switch p.Name {
-			case "owner":
+			switch {
+			case p.Name == "owner" || (rs && p.Name == "username"):
 				callArgs = append(callArgs, "owner")
-			case "repo":
+			case p.Name == "repo" || (rs && p.Name == "reponame"):
 				callArgs = append(callArgs, "repo")
 			default:
 				if _, ok := argVars[p.Name]; ok {

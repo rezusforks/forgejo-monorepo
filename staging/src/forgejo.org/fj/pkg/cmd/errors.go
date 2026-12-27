@@ -439,6 +439,18 @@ func flagUsagesWhere(c *cobra.Command, want bool) string {
 func adoptRepoFlag(c *cobra.Command) {
 	local := c.LocalFlags().Lookup("repo")
 	if local == nil {
+		// upstream's alias spelling (v18 project paths): a command declaring
+		// username/reponame instead of owner/repo is fed from the persistent
+		// -r — there is no local flag to shadow it (a different name cannot
+		// take the r shorthand), so the split happens here, before validation.
+		if c.LocalFlags().Lookup("reponame") != nil {
+			if owner, repo, ok := splitOwnerRepo(flagRepo); ok {
+				if f := c.Flags().Lookup("username"); f != nil && !c.Flags().Changed("username") {
+					_ = c.Flags().Set("username", owner)
+				}
+				_ = c.Flags().Set("reponame", repo)
+			}
+		}
 		return
 	}
 	owner, repo, ok := splitOwnerRepo(local.Value.String())
