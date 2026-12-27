@@ -34,6 +34,14 @@ SIGNATURES=(
   "routers/api/v1/repo/pull_review.go|createPullReviewCommentReply"
   "routers/api/v1/repo/action.go|LoadRunsAttributes"
   "models/actions/run.go|func LoadRunsAttributes"
+  # (#232): the GitHub release must be created by a real actor — a release
+  # created with the workflow's GITHUB_TOKEN fires no on:release workflows
+  # (GitHub suppresses GITHUB_TOKEN events), which kept publish-npm dead.
+  ".github/workflows/release.yml|secrets.SYNC_TOKEN"
+  # (#234): the runner image carries no zip binary — windows archives are
+  # python3 zipfile, and one leg failing must not cancel the other five
+  ".github/workflows/release.yml|zipfile.ZIP_DEFLATED"
+  ".github/workflows/release.yml|fail-fast: false"
   # (#220): the review-comment diff producer must be drained before the
   # function returns, or v17's Close() panics mid-response
   "services/pull/review.go|RZ(#220): the diff producer must finish before this function returns"
