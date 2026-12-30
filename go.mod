@@ -36,7 +36,7 @@ require (
 	github.com/djherbis/nio/v3 v3.0.1
 	github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707
 	github.com/dustin/go-humanize v1.1.0
-	github.com/editorconfig/editorconfig-core-go/v2 v2.6.5
+	github.com/editorconfig/editorconfig-core-go/v2 v2.7.0
 	github.com/emersion/go-imap v1.2.1
 	github.com/felixge/fgprof v0.9.5
 	github.com/fsnotify/fsnotify v1.10.1
@@ -49,7 +49,7 @@ require (
 	github.com/go-co-op/gocron/v2 v2.22.0
 	github.com/go-enry/go-enry/v2 v2.9.6
 	github.com/go-ldap/ldap/v3 v3.4.15
-	github.com/go-openapi/spec v1.0.4
+	github.com/go-openapi/spec v1.0.5
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/go-webauthn/webauthn v0.16.5
 	github.com/gobwas/glob v0.2.3
@@ -107,7 +107,7 @@ require (
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
 	golang.org/x/text v0.44.0
-	golang.org/x/tools v0.52.0
+	golang.org/x/tools v0.53.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/gomail.v2 v2.0.0-20160411212932-81ebce5c23df
 	gopkg.in/ini.v1 v1.68.0
@@ -172,16 +172,16 @@ require (
 	github.com/go-enry/go-oniguruma v1.2.1 // indirect
 	github.com/go-fed/httpsig v1.1.0 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
-	github.com/go-openapi/go-yaml v0.0.6 // indirect
-	github.com/go-openapi/jsonpointer v1.0.4 // indirect
-	github.com/go-openapi/jsonreference v1.0.4 // indirect
-	github.com/go-openapi/swag/conv v0.30.1 // indirect
-	github.com/go-openapi/swag/jsonutils v0.30.1 // indirect
-	github.com/go-openapi/swag/loading v0.30.1 // indirect
-	github.com/go-openapi/swag/pools v0.30.1 // indirect
-	github.com/go-openapi/swag/stringutils v0.30.1 // indirect
-	github.com/go-openapi/swag/typeutils v0.30.1 // indirect
-	github.com/go-openapi/swag/yamlutils v0.30.1 // indirect
+	github.com/go-openapi/go-yaml v0.0.8 // indirect
+	github.com/go-openapi/jsonpointer v1.0.5 // indirect
+	github.com/go-openapi/jsonreference v1.0.5 // indirect
+	github.com/go-openapi/swag/conv v0.31.0 // indirect
+	github.com/go-openapi/swag/jsonutils v0.31.0 // indirect
+	github.com/go-openapi/swag/loading v0.31.0 // indirect
+	github.com/go-openapi/swag/pools v0.31.0 // indirect
+	github.com/go-openapi/swag/stringutils v0.31.0 // indirect
+	github.com/go-openapi/swag/typeutils v0.31.0 // indirect
+	github.com/go-openapi/swag/yamlutils v0.31.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/go-webauthn/x v0.2.3 // indirect
 	github.com/golang/snappy v1.0.0 // indirect
@@ -263,7 +263,7 @@ require (
 	go.uber.org/zap/exp v0.3.0 // indirect
 	go.yaml.in/yaml/v4 v4.0.0-rc.3 // indirect
 	go4.org v0.0.0-20230225012048-214862532bf5 // indirect
-	golang.org/x/mod v0.42.0 // indirect
+	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
 	google.golang.org/grpc v1.84.0 // indirect
